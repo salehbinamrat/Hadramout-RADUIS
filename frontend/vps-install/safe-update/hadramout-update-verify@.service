@@ -1,6 +1,6 @@
 [Unit]
 Description=Verify Hadramout recovery after PM2 startup (%i)
-After=hadramout-update-recover.service pm2-%i.service mariadb.service freeradius.service
+After=hadramout-update-recover.service pm2-%i.service mariadb.service freeradius.service nginx.service
 Requires=hadramout-update-recover.service
 
 [Service]

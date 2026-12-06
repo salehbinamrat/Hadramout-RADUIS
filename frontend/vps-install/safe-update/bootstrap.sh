@@ -12,7 +12,7 @@ APP=/var/www/salfanet-radius
 [ "$(stat -c %u /var/www)" = 0 ] && [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge 22 ] || exit 1
 # Require a real Debian systemd/PM2 installation; do not alter production automatically.
 [ "$(ps -p 1 -o comm=)" = systemd ] && systemctl cat "pm2-$user.service" >/dev/null || exit 1
-for bin in sudo visudo git node pnpm pm2 mariadb mariadb-dump mariadb-install-db mariadbd mariadb-check curl rsync tar sha256sum freeradius flock; do command -v "$bin" >/dev/null || exit 1;done
+for bin in sudo visudo git node pnpm pm2 mariadb mariadb-dump mariadb-install-db mariadbd mariadb-check curl rsync tar sha256sum freeradius nginx flock; do command -v "$bin" >/dev/null || exit 1;done
 ROOT=$(git -C "$(dirname "$0")" rev-parse --show-toplevel)
 LIB=/usr/local/lib/hadramout-update
 STATE=/var/lib/hadramout-update

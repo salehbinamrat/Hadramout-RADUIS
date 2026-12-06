@@ -175,3 +175,15 @@ test('boot recovery retains the journal until post-PM2 health and original commi
   assert.ok(unit.includes('After=hadramout-update-recover.service pm2-%i.service mariadb.service freeradius.service'));
   assert.ok(unit.includes('--recover verify-boot'));
 });
+
+
+test('server success and recovered release require actual standard Nginx loopback proxy checks',()=>{
+  const read=p=>readFileSync(new URL(p, import.meta.url),'utf8');
+  const worker=read('../../frontend/vps-install/safe-update/worker.sh');
+  const boot=read('../../frontend/vps-install/safe-update/bootstrap.sh');
+  const unit=read('../../frontend/vps-install/safe-update/hadramout-update-verify@.service');
+  for(const check of ['systemctl is-active --quiet nginx','nginx -t','http://127.0.0.1/admin/login','http://127.0.0.1/api/health','v.commit!==e','v.dbReady!==true']) assert.ok(worker.includes(check),check);
+  assert.match(boot,/freeradius nginx flock/);
+  assert.match(unit,/After=.*nginx\.service/);
+  assert.ok(worker.indexOf('health "$TARGET"')<worker.indexOf('status done complete'));
+});

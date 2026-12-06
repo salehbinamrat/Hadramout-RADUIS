@@ -59,6 +59,11 @@ health() {
        curl --silent --fail --max-time 3 http://127.0.0.1:3001/api/health |
        node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{let v=JSON.parse(s);let e=process.argv[1];if(v.status!=="ok"||(e&&(v.commit!==e||v.dbReady!==true)))process.exit(1)}catch{process.exit(1)}})' "$expected" &&
        all_online "${SERVICES[@]}" &&
+       systemctl is-active --quiet nginx &&
+       nginx -t >/dev/null 2>&1 &&
+       [ "$(curl --noproxy '*' --silent --fail --max-time 3 --output /dev/null --write-out '%{http_code}' http://127.0.0.1/admin/login)" = 200 ] &&
+       curl --noproxy '*' --silent --fail --max-time 3 http://127.0.0.1/api/health |
+       node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{let v=JSON.parse(s);let e=process.argv[1];if(v.status!=="ok"||(e&&(v.commit!==e||v.dbReady!==true)))process.exit(1)}catch{process.exit(1)}})' "$expected" &&
        systemctl is-active --quiet freeradius &&
        mariadb --no-defaults --protocol=socket --socket=/run/mysqld/mysqld.sock -uroot --execute='SELECT 1' >/dev/null; then
       if [ -z "$expected" ] || curl --silent --fail --max-time 3 http://127.0.0.1:3000/api/hadramout-health |
@@ -126,7 +131,7 @@ step preflight
 [ -d "$APP/.git" ] && [ ! -L "$APP" ] && [ "$(stat -c %U "$APP")" = "$APP_USER" ] && [ -f "$APP/ecosystem.config.js" ] && [ -f "$APP/.env" ] || false
 [ "$(stat -c %u "$PARENT")" = 0 ]
 if as_app test -w "$PARENT"; then false;fi
-for cmd in git node pnpm pm2 mariadb mariadb-dump mariadb-install-db mariadbd mariadb-check curl rsync tar sha256sum freeradius; do command -v "$cmd" >/dev/null;done
+for cmd in git node pnpm pm2 mariadb mariadb-dump mariadb-install-db mariadbd mariadb-check curl rsync tar sha256sum freeradius nginx; do command -v "$cmd" >/dev/null;done
 [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge 22 ]
 as_app bash "$LIB/check-install-tree.sh" "$APP"
 LOCAL=$(as_app git -C "$APP" rev-parse HEAD)
