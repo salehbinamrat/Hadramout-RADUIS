@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { canReadTechnicianTicket, readTechnicianThread } from '../../backend/src/lib/technician-ticket-read.ts';
 import { planTechnicianClaim, executeTechnicianClaim } from '../../backend/src/lib/technician-ticket-claim.ts';
 import { sendWithRateLimit } from '../../backend/src/lib/utils/rateLimiter.ts';
 import { parseVoucherWhatsAppInput, normalizeVoucherRecipient, parseManualWhatsAppInput, normalizeStoredBroadcastRecipient } from '../../backend/src/lib/voucher-whatsapp-input.ts';
@@ -1926,4 +1927,35 @@ test('technician API keeps transaction boundaries and authorization for claims a
   const route = read('backend/src/app/api/technician/tickets/route.ts');
   for (const term of ['verifyTechnician(req)', 'planTechnicianClaim(ticket, tech.id)', "decision.kind === 'already'", 'prisma.$transaction(tx => executeTechnicianClaim(', 'where => tx.ticket.updateMany(', 'await tx.ticketMessage.create(', 'tx.ticket.findUniqueOrThrow(', 'if (!updated)', 'status: 409', "assignedToType: 'TECHNICIAN'", "status: { not: 'CLOSED' }", 'if (changed.count !== 1) return null', 'parseAttachmentInput(attachments)', 'customerId && !internal', "action === 'update_status'", 'status: 403', 'typeof message !== \'string\'']) assert.ok(route.includes(term), term);
   assert.ok(route.indexOf('if (!updated)') < route.indexOf('type: \'ticket_claimed\''));
+});
+
+
+test('technician read scope rejects malformed dispatch and foreign or admin assignments', () => {
+  const unassigned = { assignedToId: null, assignedToType: null, targetTechnicianIds: null };
+  assert.equal(canReadTechnicianTicket(unassigned, 'A'), true);
+  assert.equal(canReadTechnicianTicket(unassigned, 'A', true), false);
+  assert.equal(canReadTechnicianTicket({ ...unassigned, targetTechnicianIds: '["A"]' }, 'A'), true);
+  for (const targets of ['', '[]', '["AA"]', '["B"]', '{"A":true}', 'null', '["A",1]', '["A"']) {
+    assert.equal(canReadTechnicianTicket({ ...unassigned, targetTechnicianIds: targets }, 'A'), false);
+  }
+  assert.equal(canReadTechnicianTicket({ ...unassigned, assignedToId: 'A', assignedToType: 'TECHNICIAN' }, 'A', true), true);
+  assert.equal(canReadTechnicianTicket({ ...unassigned, assignedToId: 'A', assignedToType: 'ADMIN' }, 'A'), false);
+  assert.equal(canReadTechnicianTicket({ ...unassigned, assignedToId: 'B', assignedToType: 'TECHNICIAN', targetTechnicianIds: '["A"]' }, 'A'), false);
+});
+test('denied technician thread never invokes message reader; allowed empty thread is distinct from denial', async () => {
+  let reads = 0;
+  const read = async () => { reads++; return []; };
+  assert.equal(await readTechnicianThread('A', async () => null, read), null);
+  assert.equal(await readTechnicianThread('A', async () => ({ assignedToId: 'B', assignedToType: 'TECHNICIAN', targetTechnicianIds: null }), read), null);
+  assert.equal(await readTechnicianThread('A', async () => ({ assignedToId: null, assignedToType: null, targetTechnicianIds: '{' }), read), null);
+  assert.equal(reads, 0);
+  assert.deepEqual(await readTechnicianThread('A', async () => ({ assignedToId: 'A', assignedToType: 'TECHNICIAN', targetTechnicianIds: null }), read), []);
+  assert.equal(reads, 1);
+});
+test('technician read API uses a consistent snapshot and UI clears revoked threads', () => {
+  const route = read('backend/src/app/api/technician/tickets/route.ts');
+  for (const term of ['verifyTechnician(req)', 'prisma.$transaction(tx => readTechnicianThread(', 'tx.ticket.findUnique(', 'tx.ticketMessage.findMany(', "isolationLevel: 'RepeatableRead'", 'messages === null', 'status: 404, headers', 'tickets.filter(ticket => canReadTechnicianTicket(ticket, tech.id, mine))', "'Cache-Control': 'private, no-store'"]) assert.ok(route.includes(term), term);
+  assert.ok(!route.includes('ticketTargetsTechnician('));
+  const page = read('frontend/src/app/technician/(portal)/tickets/page.tsx');
+  for (const term of ['if (!isCurrent()) return', 'error instanceof ApiError && [401, 403, 404].includes(error.status)', 'closeDetail();', '++listRequestRef.current', 'error.status === 401 ? [] : prev.filter(ticket => ticket.id !== ticketId)', 'لم تعد لديك صلاحية الوصول إلى هذه التذكرة.']) assert.ok(page.includes(term), term);
 });

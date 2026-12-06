@@ -3,7 +3,7 @@ import { jwtVerify } from 'jose';
 import { prisma } from '@/server/db/client';
 import { TECH_JWT_SECRET } from '@/server/auth/technician-secret';
 import { createAdminNotification } from '@/server/services/notifications/admin-notification.service';
-import { ticketTargetsTechnician } from '@/server/services/technician-area.service';
+import { canReadTechnicianTicket, readTechnicianThread } from '@/lib/technician-ticket-read';
 import { encodeAttachments, messageText, parseAttachmentInput } from '@/lib/ticket-attachments';
 import { planTechnicianClaim, executeTechnicianClaim } from '@/lib/technician-ticket-claim';
 
@@ -42,19 +42,23 @@ export async function GET(req: NextRequest) {
   // messages API, which needs an admin session, so it always got 401.
   const ticketId = searchParams.get('ticketId');
   if (ticketId) {
-    const ticket = await prisma.ticket.findUnique({
-      where: { id: ticketId },
-      select: { assignedToId: true, assignedToType: true, targetTechnicianIds: true },
-    });
-    const visible = ticket && ((ticket.assignedToId === null && ticketTargetsTechnician(ticket.targetTechnicianIds, tech.id)) || (ticket.assignedToId === tech.id && ticket.assignedToType === 'TECHNICIAN'));
-    if (!visible) return NextResponse.json({ error: 'التذكرة غير موجودة' }, { status: 404 });
-    // Internal notes are part of the thread for a technician: they are how admin and technicians
-    // talk about a ticket without the customer reading it. The customer routes still leave them out.
-    const messages = await prisma.ticketMessage.findMany({
-      where: { ticketId },
-      orderBy: { createdAt: 'asc' },
-    });
-    return NextResponse.json(messages);
+    // A consistent snapshot prevents checking an old assignment and then reading
+    // messages written after the ticket has been reassigned.
+    const messages = await prisma.$transaction(tx => readTechnicianThread(
+      tech.id,
+      () => tx.ticket.findUnique({
+        where: { id: ticketId },
+        select: { assignedToId: true, assignedToType: true, targetTechnicianIds: true },
+      }),
+      () => tx.ticketMessage.findMany({
+        where: { ticketId },
+        orderBy: { createdAt: 'asc' },
+      }),
+    ), { isolationLevel: 'RepeatableRead' });
+    const headers = { 'Cache-Control': 'private, no-store' };
+    if (messages === null) return NextResponse.json({ error: 'التذكرة غير موجودة' }, { status: 404, headers });
+    // Internal notes remain available to authorized technicians.
+    return NextResponse.json(messages, { headers });
   }
 
   const status = searchParams.get('status') || undefined;
@@ -99,7 +103,10 @@ export async function GET(req: NextRequest) {
     take: 100,
   });
 
-  return NextResponse.json({ tickets });
+  // SQL substring matching is only a candidate filter; strict JSON and exact identity
+  // are required before returning any customer or ticket information.
+  const visibleTickets = tickets.filter(ticket => canReadTechnicianTicket(ticket, tech.id, mine));
+  return NextResponse.json({ tickets: visibleTickets }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 // PATCH — assign, update status, or add reply
