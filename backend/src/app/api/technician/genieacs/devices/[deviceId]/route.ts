@@ -209,7 +209,8 @@ export async function GET(
     if (!response.ok) throw new Error(`GenieACS returned ${response.status}`);
 
     const devicesRaw = await response.json();
-    if (!devicesRaw || devicesRaw.length === 0) {
+    if (!Array.isArray(devicesRaw)) return NextResponse.json({ success: false, error: 'استجابة GenieACS غير صالحة' }, { status: 502 });
+    if (devicesRaw.length === 0 || String(devicesRaw[0]?._id || '') !== deviceId) {
       return NextResponse.json({ success: false, error: 'Device not found' }, { status: 404 });
     }
 
@@ -248,7 +249,7 @@ export async function GET(
       wlanConfigs,
     };
 
-    return NextResponse.json({ success: true, device: detail });
+    return NextResponse.json({ success: true, device: detail }, { headers: { 'Cache-Control': 'private, no-store' } });
   } catch (error: any) {
     clearTimeout(timeoutId);
     const msg = error.name === 'AbortError' ? 'Connection timeout.' : error.message || 'Failed to fetch device';
@@ -308,6 +309,9 @@ export async function POST(
     return NextResponse.json({ error: 'Invalid request body' }, { status: 400 });
   }
 
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'بيانات الطلب غير صالحة' }, { status: 400 });
+  }
   const { action } = body;
 
   // Reboots and WiFi changes reach a customer's device, so each one is
@@ -341,7 +345,7 @@ export async function POST(
       clearTimeout(timeoutId);
       if (response.ok || response.status === 202) {
         await record(`Reboot ONT ${deviceId}`);
-        return NextResponse.json({ success: true, message: 'Reboot task sent successfully' });
+        return NextResponse.json({ success: true, queued: response.status === 202, message: 'تم قبول أمر إعادة التشغيل' });
       }
       if (response.status === 504) {
         return NextResponse.json({ success: false, error: 'Device offline atau tidak merespons' }, { status: 200 });
@@ -390,7 +394,7 @@ export async function POST(
       clearTimeout(timeoutId);
       if (response.ok || response.status === 202) {
         await record(`Ubah WiFi ${idx} ONT ${deviceId}${ssid ? ` (SSID: ${ssid})` : ''}${wifiPassword ? ', password diganti' : ''}`);
-        return NextResponse.json({ success: true, message: 'WiFi settings updated successfully' });
+        return NextResponse.json({ success: true, queued: response.status === 202, message: 'تم قبول أمر تعديل Wi-Fi' });
       }
       if (response.status === 504) {
         return NextResponse.json({ success: false, error: 'Device offline atau tidak merespons' }, { status: 200 });
