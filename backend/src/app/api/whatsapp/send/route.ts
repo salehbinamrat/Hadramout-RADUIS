@@ -2,6 +2,7 @@
 import { requirePermission } from '@/server/middleware/api-auth';
 import { WhatsAppService, WhatsAppSendError } from '@/server/services/notifications/whatsapp.service';
 import { rateLimit } from '@/server/middleware/rate-limit';
+import { parseManualWhatsAppInput } from '@/lib/voucher-whatsapp-input';
 
 export async function POST(request: NextRequest) {
   try {
@@ -16,18 +17,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const { phone, message } = await request.json();
-
-    if (!phone || !message) {
+    const input = parseManualWhatsAppInput(await request.json().catch(() => null));
+    if (!input) {
       return NextResponse.json(
-        { success: false, error: 'Phone and message are required' },
+        { success: false, error: 'أدخل رقمًا دوليًا صحيح الصيغة ورسالة غير فارغة.' },
         { status: 400 }
       );
     }
+    const { phone, message } = input;
 
     // Use WhatsApp failover service
     try {
-      const result = await WhatsAppService.sendMessage({ phone, message });
+      const result = await WhatsAppService.sendMessage({ phone, message, international: true });
       return NextResponse.json({
         success: true,
         provider: result.provider,

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseVoucherWhatsAppInput, normalizeVoucherRecipient } from '../../backend/src/lib/voucher-whatsapp-input.ts';
+import { parseVoucherWhatsAppInput, normalizeVoucherRecipient, parseManualWhatsAppInput } from '../../backend/src/lib/voucher-whatsapp-input.ts';
 import { printVouchersThermal } from '../src/lib/voucher-print.ts';
 import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient } from '../src/lib/customer-support-whatsapp.ts';
 
@@ -1822,4 +1822,18 @@ test('voucher backend keeps admin permission and uses explicit international del
   for (const term of ['international ? phone : this.cleanPhone(phone)', 'Invalid international recipient', 'this.sendViaProvider(provider, cleanPhone, message, international)', 'this.sendViaFonnte(provider, phone, message, international)', 'this.sendViaBaileys(provider, phone, message, international)', "countryCode: international ? '0' : '62'", 'JSON.stringify({ phone, message, international })']) assert.ok(svc.includes(term), term);
   const wa = read('backend/wa-service.js');
   for (const term of ['if (international === true)', 'Invalid international recipient', 'jid = phone;', "jid = jid + '@s.whatsapp.net'", 'sock.onWhatsApp(jid)', 'sock.sendMessage(jid, { text: message })']) assert.ok(wa.includes(term), term);
+});
+
+
+test('manual WhatsApp send validates a single international recipient and preserves message text', () => {
+  assert.deepEqual(parseManualWhatsAppInput({ phone: '+967 712 345 678', message: '  رسالة\nاختبار  ' }), { phone: '967712345678', message: '  رسالة\nاختبار  ' });
+  assert.deepEqual(parseManualWhatsAppInput({ phone: '00967 712345678', message: 'Test' }), { phone: '967712345678', message: 'Test' });
+  for (const body of [null, {}, { phone: '0712345678', message: 'Test' }, { phone: '+967712345678', message: '   ' }, { phone: '+967712345678', message: 123 }, { phone: '+967712345678,628123456789', message: 'Test' }]) assert.equal(parseManualWhatsAppInput(body), null);
+});
+test('manual WhatsApp and provider test preserve permissions, rate limit and explicit international delivery', () => {
+  const send = read('backend/src/app/api/whatsapp/send/route.ts');
+  for (const term of ["requirePermission('whatsapp.send')", 'if (!authCheck.authorized) return authCheck.response', 'max: 20, windowMs: 60 * 1000', 'status: 429', 'parseManualWhatsAppInput(await request.json().catch(() => null))', 'status: 400', 'sendMessage({ phone, message, international: true })', 'sendError.attempts']) assert.ok(send.includes(term), term);
+  const provider = read('backend/src/app/api/whatsapp/providers/[id]/test/route.ts');
+  for (const term of ["requirePermission('whatsapp.providers')", 'normalizeVoucherRecipient(body?.phone)', "countryCode: '0'", "case 'baileys':", 'http://127.0.0.1:${port}/send', 'message: testMessage, international: true', 'success = baileysRes.data.status === true', 'timeout: 30000', 'prisma.whatsapp_history.create', 'رسالة اختبار من حضرموت رايدوس']) assert.ok(provider.includes(term), term);
+  assert.ok(!provider.includes("countryCode: '62'"));
 });

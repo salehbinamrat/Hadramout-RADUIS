@@ -261,10 +261,12 @@ export default function SendMessagePage() {
                     type="text"
                     value={phoneNumber}
                     onChange={(e) => setPhoneNumber(e.target.value)}
-                    placeholder="628123456789"
+                    placeholder="+967XXXXXXXXX"
+                    dir="ltr"
                     className="w-full h-8 px-2.5 text-xs bg-card border border-border rounded-md focus:ring-1 focus:ring-primary focus:border-teal-500 text-foreground"
                     required
                   />
+                  <p className="text-[11px] text-muted-foreground mt-1">أدخل الرقم الدولي مع رمز الدولة، دون صفر الاتصال المحلي.</p>
                 </div>
                 <div>
                   <label className="block text-[11px] font-medium text-muted-foreground dark:text-muted-foreground mb-1">{t('whatsapp.message')}</label>

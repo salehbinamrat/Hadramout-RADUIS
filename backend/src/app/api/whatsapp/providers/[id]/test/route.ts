@@ -4,6 +4,7 @@ import axios from 'axios';
 import { nanoid } from 'nanoid';
 import { formatWIB } from '@/lib/timezone';
 import { requirePermission } from '@/server/middleware/api-auth';
+import { normalizeVoucherRecipient } from '@/lib/voucher-whatsapp-input';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -16,11 +17,12 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
     if (!authCheck.authorized) return authCheck.response;
 
     const { id } = await params;
-    const { phone } = await request.json();
+    const body = await request.json().catch(() => null);
+    const phone = normalizeVoucherRecipient(body?.phone);
 
     if (!phone) {
       return NextResponse.json(
-        { success: false, error: 'Phone number required' },
+        { success: false, error: 'أدخل رقم واتساب دوليًا صحيح الصيغة.' },
         { status: 400 }
       );
     }
@@ -36,14 +38,14 @@ export async function POST(request: NextRequest, { params }: RouteParams) {
       );
     }
 
-    const testMessage = `🧪 *Test Message from SALFANET RADIUS*
+    const testMessage = `🧪 *رسالة اختبار من حضرموت رايدوس*
 
-This is a test message from WhatsApp Provider: *${provider.name}*
+مزود واتساب: *${provider.name}*
 
-Provider Type: ${provider.type.toUpperCase()}
-Test Time: ${formatWIB(new Date())}
+نوع المزود: ${provider.type.toUpperCase()}
+وقت الاختبار: ${formatWIB(new Date())}
 
-If you receive this message, the provider is working correctly! ✅`;
+وصول هذه الرسالة يؤكد نجاح إرسال رسالة الاختبار. ✅`;
 
     let success = false;
     let responseData: any = null;
@@ -57,7 +59,7 @@ If you receive this message, the provider is working correctly! ✅`;
             {
               target: phone,
               message: testMessage,
-              countryCode: '62',
+              countryCode: '0',
             },
             {
               headers: {
@@ -179,6 +181,19 @@ If you receive this message, the provider is working correctly! ✅`;
           responseData = wablastRes.data;
           success = wablastRes.data.status !== false && wablastRes.data.status !== 'error';
           if (!success) errorMessage = wablastRes.data.message || 'WABlast: failed to send';
+          break;
+        }
+
+        case 'baileys': {
+          const port = process.env.WA_SERVICE_PORT || 4000;
+          const baileysRes = await axios.post(
+            `http://127.0.0.1:${port}/send`,
+            { phone, message: testMessage, international: true },
+            { timeout: 30000 },
+          );
+          responseData = baileysRes.data;
+          success = baileysRes.data.status === true;
+          if (!success) errorMessage = baileysRes.data.message || 'تعذر إرسال رسالة الاختبار';
           break;
         }
 

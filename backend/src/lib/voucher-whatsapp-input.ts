@@ -28,3 +28,12 @@ export function parseVoucherWhatsAppInput(body: unknown): { phone: string; vouch
   }
   return { phone, vouchers };
 }
+
+/** Manual send has one recipient and a non-blank text message. */
+export function parseManualWhatsAppInput(body: unknown): { phone: string; message: string } | null {
+  if (!body || typeof body !== 'object') return null;
+  const input = body as Record<string, unknown>;
+  const phone = normalizeVoucherRecipient(input.phone);
+  if (!phone || typeof input.message !== 'string' || !input.message.trim()) return null;
+  return { phone, message: input.message };
+}
