@@ -70,8 +70,10 @@ health() {
   done
   return 1
 }
+source "$LIB/verify-recovery.sh"
 recover() {
   local boot=$1
+  case "$boot" in boot|runtime|verify-boot) ;; *) return 2;; esac
   if [ ! -f "$PRIVATE/swap.journal" ]; then
     if [ -f "$STATE/status.json" ] && grep -q '"phase":"running"' "$STATE/status.json"; then
       status error preflight interrupted ""
@@ -90,18 +92,22 @@ recover() {
      [ "$(as_app git -C "$APP" rev-parse HEAD)" = "$TARGET" ]; then
     rm -f "$PRIVATE/swap.journal";sync -f "$PRIVATE";return 0
   fi
+  if [ "$boot" = verify-boot ]; then
+    finish_recovery
+    return $?
+  fi
   status running rollback "" ""
   if [ "$boot" != boot ]; then
     if ! stop_services "${SERVICES[@]}"; then status error rollback rollback "";return 1;fi
   fi
   if ! bash "$LIB/swap-dirs.sh" restore "$APP" "$stage" "$previous"; then status error rollback rollback "";return 1;fi
-  sync -f "$PARENT"
-  if [ "$boot" != boot ]; then
-    if ! start_services "${SERVICES[@]}" || ! health "" || ! pm save; then status error rollback rollback "";return 1;fi
+  if ! sync -f "$PARENT" || ! verify_restored_head; then status error rollback rollback "";return 1;fi
+  if [ "$boot" = boot ]; then
+    # PM2 is ordered after this unit. Keep the journal and wait for the post-PM2 verifier.
+    return 0
   fi
-  rm -f "$PRIVATE/swap.journal"
-  sync -f "$PRIVATE"
-  status error rollback recovered ""
+  if ! start_services "${SERVICES[@]}"; then status error rollback rollback "";return 1;fi
+  finish_recovery
 }
 if [ "$#" -gt 0 ]; then
   if [ "$1" = --recover ]; then recover "${2:-runtime}";exit $?;fi

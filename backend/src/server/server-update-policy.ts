@@ -76,7 +76,7 @@ const names: Record<string,string> = { preflight:'فحص التوافق والم
 const errors: Record<string,string> = { preflight:'البيئة أو المساحة أو التوافق غير مناسب.',verify:'تعذر إثبات المصدر أو سلامة الحزمة.',
  stage:'فشل التجهيز؛ لم يتم تبديل النسخة.',backup:'فشل النسخ أو اختبار الاستعادة؛ أوقف التحديث.',switch:'تعذر تبديل الإصدار.',
  health:'فشل فحص الصحة.',rollback:'تعذرت الاستعادة؛ يلزم تدخل مسؤول الخادم.',interrupted:'توقف التحديث قبل اكتماله.',
- recovered:'فشل التحديث وأعيد الإصدار السابق. تحقق من حالته.' };
+ recovered:'فشل التحديث وأعيد الإصدار السابق واجتاز فحص الصحة.' };
 export function publicUpdateStatus(raw: unknown) {
   if (!raw || typeof raw !== 'object') return { phase:'idle' };
   const v = raw as Record<string,unknown>;

@@ -157,3 +157,21 @@ test('worker accepts only unstaged permission drift and panel invalidates old po
  assert.ok(guard.includes('-c core.fileMode=false diff --quiet --no-ext-diff HEAD --'));
  for(const term of ['request!==generation.current','++generation.current','setFresh(false)','setStatusError(\'\')','setOffer(null)','res.status.targetCommit!==confirmed.commit','canConfirmUpdate({fresh','disabled={busy||!allowed}'])assert.ok(panel.includes(term),term);
 });
+
+
+test('boot recovery retains the journal until post-PM2 health and original commit are verified',()=>{
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+  const worker=read('../../frontend/vps-install/safe-update/worker.sh');
+  const helper=read('../../frontend/vps-install/safe-update/verify-recovery.sh');
+  const boot=read('../../frontend/vps-install/safe-update/bootstrap.sh');
+  const unit=read('../../frontend/vps-install/safe-update/hadramout-update-verify@.service');
+  assert.ok(worker.includes('source "$LIB/verify-recovery.sh"'));
+  assert.ok(worker.includes('if [ "$boot" = verify-boot ]; then'));
+  assert.ok(worker.includes('if [ "$boot" = boot ]; then'));
+  assert.ok(worker.includes('! verify_restored_head'));
+  assert.ok(helper.includes('[ "$actual" = "$LOCAL" ]'));
+  assert.ok(helper.indexOf('! health "" || ! pm save')<helper.indexOf('rm -f -- "$PRIVATE/swap.journal"'));
+  assert.ok(boot.includes('Wants=hadramout-update-verify@%s.service'));
+  assert.ok(unit.includes('After=hadramout-update-recover.service pm2-%i.service mariadb.service freeradius.service'));
+  assert.ok(unit.includes('--recover verify-boot'));
+});

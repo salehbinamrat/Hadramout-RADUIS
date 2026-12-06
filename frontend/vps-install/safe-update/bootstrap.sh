@@ -36,15 +36,16 @@ install -d -m 755 "$LIB" "$STATE" /etc/hadramout-update
 install -d -m 700 "$STATE/private"
 printf '%s\n' "$user" >/etc/hadramout-update/app-user
 chmod 600 /etc/hadramout-update/app-user
-for f in worker.sh db-backup-verify.sh swap-dirs.sh verify-approval.mjs copy-install-config.sh check-install-tree.sh check-origin.sh; do
+for f in worker.sh db-backup-verify.sh swap-dirs.sh verify-approval.mjs copy-install-config.sh check-install-tree.sh verify-recovery.sh check-origin.sh; do
   install -m 755 "$ROOT/frontend/vps-install/safe-update/$f" "$LIB/$f"
 done
 install -m 644 "$ROOT/backend/src/server/server-update-policy.ts" "$LIB/server-update-policy.ts"
 install -m 755 "$ROOT/frontend/vps-install/safe-update/request.sh" /usr/local/sbin/hadramout-update-request
 install -m 644 "$ROOT/frontend/vps-install/safe-update/hadramout-update.service" /etc/systemd/system/hadramout-update.service
 install -m 644 "$ROOT/frontend/vps-install/safe-update/hadramout-update-recover.service" /etc/systemd/system/hadramout-update-recover.service
+install -m 644 "$ROOT/frontend/vps-install/safe-update/hadramout-update-verify@.service" /etc/systemd/system/hadramout-update-verify@.service
 install -d -m 755 "/etc/systemd/system/pm2-$user.service.d"
-printf '[Unit]\nRequires=hadramout-update-recover.service\nAfter=hadramout-update-recover.service\n' >"/etc/systemd/system/pm2-$user.service.d/hadramout-update.conf"
+printf '[Unit]\nRequires=hadramout-update-recover.service\nAfter=hadramout-update-recover.service\nWants=hadramout-update-verify@%s.service\n' "$user" >"/etc/systemd/system/pm2-$user.service.d/hadramout-update.conf"
 rule=$(mktemp)
 printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/hadramout-update-request\n' "$user" >"$rule"
 visudo -cf "$rule" >/dev/null

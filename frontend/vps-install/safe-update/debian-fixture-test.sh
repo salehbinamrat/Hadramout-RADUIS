@@ -66,6 +66,38 @@ if bash "$tool/check-install-tree.sh" "$DIR/legacy-git"; then exit 1;fi
 git -C "$DIR/legacy-git" reset -q HEAD -- run.sh
 rm "$DIR/legacy-git/run.sh"
 if bash "$tool/check-install-tree.sh" "$DIR/legacy-git"; then exit 1;fi
+# Exercise the actual journal-finalization helper with real Git and controlled service health.
+(
+  APP="$DIR/legacy-git"
+  git -C "$APP" checkout -- run.sh
+  LOCAL=$(git -C "$APP" rev-parse HEAD)
+  PRIVATE="$DIR/recovery"
+  mkdir "$PRIVATE"
+  touch "$PRIVATE/swap.journal"
+  source "$tool/verify-recovery.sh"
+  as_app() { "$@"; }
+  health_ok=0
+  save_ok=1
+  health() { [ "$health_ok" = 1 ]; }
+  pm() { [ "$1" = save ] && [ "$save_ok" = 1 ]; }
+  status() { printf '%s %s %s\n' "$1" "$2" "$3" >"$PRIVATE/status"; }
+  if finish_recovery; then exit 1;fi
+  [ -f "$PRIVATE/swap.journal" ]
+  [ "$(cat "$PRIVATE/status")" = 'error rollback rollback' ]
+  health_ok=1
+  save_ok=0
+  if finish_recovery; then exit 1;fi
+  [ -f "$PRIVATE/swap.journal" ]
+  save_ok=1
+  actual=$LOCAL
+  LOCAL=$(printf '%040d' 0)
+  if finish_recovery; then exit 1;fi
+  [ -f "$PRIVATE/swap.journal" ]
+  LOCAL=$actual
+  finish_recovery
+  [ ! -e "$PRIVATE/swap.journal" ]
+  [ "$(cat "$PRIVATE/status")" = 'error rollback recovered' ]
+)
 service mariadb start
 mariadb -uroot -e "CREATE DATABASE hadramout_fixture; USE hadramout_fixture; CREATE TABLE subscribers(id INT PRIMARY KEY, name VARCHAR(80)) ENGINE=InnoDB; INSERT INTO subscribers VALUES(1,'test-only');"
 mkdir "$DIR/backup"
