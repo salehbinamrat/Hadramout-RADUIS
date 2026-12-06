@@ -77,3 +77,35 @@ test('Keep workspace identifiers and upstream copyright', () => {
   assert.equal(JSON.parse(read('frontend/package.json')).name, '@salfanet/frontend');
   assert.ok(read('LICENSE').includes('Copyright (c) 2026 s4lfanet'));
 });
+
+// Branding must not remove customer-specific names or alter PWA navigation.
+for (const [path, expected] of [
+  [
+    "frontend/src/lib/manifest.ts",
+    "const companyName = company?.name || FALLBACK_NAME;"
+  ],
+  [
+    "frontend/src/lib/manifest.ts",
+    "start_url: config.start_url"
+  ],
+  [
+    "frontend/src/lib/manifest.ts",
+    "scope: config.scope"
+  ],
+  [
+    "frontend/src/app/manifest.json/route.ts",
+    "start_url: '/customer'"
+  ],
+  [
+    "frontend/src/app/manifest.json/route.ts",
+    "scope: '/'"
+  ],
+  [
+    "frontend/src/app/layout.tsx",
+    "manifest: \"/manifest.json\""
+  ]
+]) {
+  test(`Preserve existing behavior: ${path} — ${expected}`, () => {
+    assert.ok(read(path).includes(expected));
+  });
+}
