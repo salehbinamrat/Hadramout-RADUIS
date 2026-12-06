@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { sendWithRateLimit } from '../../backend/src/lib/utils/rateLimiter.ts';
 import { parseVoucherWhatsAppInput, normalizeVoucherRecipient, parseManualWhatsAppInput, normalizeStoredBroadcastRecipient } from '../../backend/src/lib/voucher-whatsapp-input.ts';
 import { printVouchersThermal } from '../src/lib/voucher-print.ts';
-import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient } from '../src/lib/customer-support-whatsapp.ts';
+import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient, normalizeStoredCustomerWhatsApp } from '../src/lib/customer-support-whatsapp.ts';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const brandingChecks = [
@@ -1869,4 +1869,19 @@ test('broadcast routes retain permission and record invalid recipients and per-r
   for (const term of ['international: true', 'invoiceId: r.data?.invoiceId', 'sendWithRateLimit(', 'data: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber }']) assert.ok(invoice.includes(term), term);
   const svc = read('backend/src/server/services/notifications/whatsapp.service.ts');
   for (const term of ['this.sendBroadcastViaKirimi(provider, messages, international)', 'international ? msg.phone : this.cleanPhone(msg.phone)', 'reference: msg.reference', 'reference: g.reference', 'international && group.length === 1', 'this.sendMessage({ phone: msg.phone, message: msg.message, international })']) assert.ok(svc.includes(term), term);
+});
+
+
+test('technician customer WhatsApp requires an explicit international prefix', () => {
+  assert.equal(normalizeStoredCustomerWhatsApp('+967 712 345 678'), '967712345678');
+  assert.equal(normalizeStoredCustomerWhatsApp('00967712345678'), '967712345678');
+  for (const bad of [null, undefined, '0712345678', '967712345678', '+967712345678?text=x', '+123']) assert.equal(normalizeStoredCustomerWhatsApp(bad), null);
+});
+test('technician ticket UI keeps latest list and isolates active ticket thread and claim result', () => {
+  const page = read('frontend/src/app/technician/(portal)/tickets/page.tsx');
+  for (const term of ['++listRequestRef.current', 'request !== listRequestRef.current', 'activeTicketRef.current !== ticketId', 'activeTicketRef.current === ticketId && request === threadRequestRef.current', 'if (!isCurrent()) return', 'activeTicketRef.current = ticket.id', 'activeTicketRef.current = null', '++threadRequestRef.current', 'if (isCurrent()) setMessagesLoading(false)', "if (e.key === 'Escape') closeDetail()", 'result.ticket?.id === ticketId', 'prev?.id === ticketId', 'assignedToId: updated.assignedToId', 'normalizeStoredCustomerWhatsApp(detailTicket?.customerPhone)', 'https://wa.me/${whatsappNumber}', 'role="alert"', 'إعادة المحاولة', "action: 'reply'", "detailTicket.status !== 'CLOSED'", 'allowInternal', 'allowPdf={false}', 'maxBytes={5 * 1024 * 1024}', 'navigator.geolocation.getCurrentPosition(', 'encodeURIComponent(ticketId)']) assert.ok(page.includes(term), term);
+  assert.ok(!page.includes("assignedToId: action === 'claim' ? ticketId"));
+  assert.ok(!page.includes('function waLink('));
+  const dash = read('frontend/src/app/technician/(portal)/dashboard/page.tsx');
+  for (const term of ['++requestRef.current', 'request !== requestRef.current', 'Array.isArray(data.tickets)', 'getPriorityLabel(ticket.priority)', 'تعذر تحميل المهام', "handleAction(ticket.id, 'claim')", 'JSON.stringify({ ticketId, action, status })']) assert.ok(dash.includes(term), term);
 });

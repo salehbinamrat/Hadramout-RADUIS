@@ -16,3 +16,9 @@ export function normalizeVoucherWhatsAppRecipient(value: unknown): string | null
   const digits = raw.replace(/^(?:\+|00)/, '').replace(/[ ()-]/g, '');
   return /^[1-9][0-9]{7,14}$/.test(digits) ? digits : null;
 }
+
+/** Stored customer phones need a verified explicit international prefix. */
+export function normalizeStoredCustomerWhatsApp(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^(?:\+|00)/.test(value.trim())) return null;
+  return normalizeVoucherWhatsAppRecipient(value);
+}
