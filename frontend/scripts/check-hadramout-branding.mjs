@@ -182,7 +182,7 @@ test('Arabic dictionary preserves all keys and placeholders in translated sectio
       }
     }
   }
-  for (const section of ['common', 'auth', 'nav', 'dashboard', 'invoices', 'sessions', 'table', 'time', 'errors', 'customerNav', 'hotspot', 'evoucher', 'agent']) {
+  for (const section of ['common', 'auth', 'nav', 'dashboard', 'invoices', 'sessions', 'table', 'time', 'errors', 'customerNav', 'hotspot', 'evoucher', 'agent', 'pppoe']) {
     checkSection(id[section], ar[section], section);
   }
   assert.match(read('frontend/src/hooks/useTranslation.ts'), /getNestedValue\(arTranslations, key\)/);
