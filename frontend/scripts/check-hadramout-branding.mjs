@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { printVouchersThermal } from '../src/lib/voucher-print.ts';
 import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient } from '../src/lib/customer-support-whatsapp.ts';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
@@ -1744,4 +1745,47 @@ test('voucher WhatsApp recipient preserves international entry and blocks malfor
   const page = read('frontend/src/app/agent/vouchers/page.tsx');
   for (const term of ['normalizeVoucherWhatsAppRecipient(whatsappPhone)', 'if (!recipient)', 'https://wa.me/${recipient}?text=${encodedMessage}', "window.open(waUrl, '_blank', 'noopener,noreferrer')", 'encodeURIComponent(message)', 'selectedVouchers.includes(v.id)', 'printVouchersThermal(', 'code: v.code', "v.status === 'WAITING'"]) assert.ok(page.includes(term), term);
   assert.ok(!page.includes('https://wa.me/${whatsappPhone}'));
+});
+
+
+test('Arabic agent voucher labels preserve operational identifiers and selected voucher contents', () => {
+  const page = read('frontend/src/app/agent/vouchers/page.tsx');
+  for (const term of ['طباعة حرارية', 'أول استخدام:', 'إجمالي الكروت:', 'voucherStatusLabel(v.status)', 'voucherStatusLabel(voucher.status)', "case 'WAITING':", "case 'ACTIVE':", "case 'EXPIRED':", "case 'SOLD':", 'default: return status', 'dir="ltr">{voucher.code}', 'selectedVouchers.includes(v.id)', "v.status === 'WAITING'", '/api/agent/dashboard?', 'params.append(\'status\', status)', 'printVouchersThermal(', 'code: v.code', 'sellingPrice: v.sellingPrice', 'encodeURIComponent(message)']) assert.ok(page.includes(term), term);
+});
+test('thermal voucher print supports Arabic RTL, both widths, literal codes and escaped customer data', () => {
+  const previousWindow = globalThis.window;
+  try {
+    let html = '';
+    let closed = 0;
+    let opened = 0;
+    globalThis.window = { open: () => {
+      opened++;
+      return { document: { write: value => { html = value; }, close: () => { closed++; } } };
+    } };
+    const vouchers = [{ code: 'AB-12<>&"', profileName: '<script>alert(1)</script>', sellingPrice: 12000 }, { code: 'CD34', profileName: 'باقة تجريبية', sellingPrice: 0 }];
+    assert.equal(printVouchersThermal([]), false);
+    assert.equal(opened, 0);
+    assert.equal(printVouchersThermal(vouchers, { agentName: 'A & B', title: '<عنوان>' }), true);
+    assert.ok(html.includes('<html lang="ar" dir="rtl">'));
+    assert.ok(html.includes('@page { size: 58mm auto;'));
+    assert.ok(html.includes('class="code" dir="ltr">AB-12&lt;&gt;&amp;&quot;'));
+    assert.ok(html.includes('class="code" dir="ltr">CD34'));
+    assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+    assert.ok(!html.includes('<script>alert(1)</script>'));
+    assert.ok(html.includes('A &amp; B'));
+    assert.ok(html.includes('&lt;عنوان&gt;'));
+    assert.ok(html.includes('Rp 12.000'));
+    assert.equal((html.match(/class="ticket"/g) || []).length, 2);
+    assert.equal((html.match(/<span>السعر<\/span>/g) || []).length, 1);
+    assert.ok(html.includes('window.print()'));
+    assert.equal(printVouchersThermal(vouchers, { width: '80mm' }), true);
+    assert.ok(html.includes('@page { size: 80mm auto;'));
+    assert.ok(html.includes('كرت إنترنت'));
+    assert.equal(closed, 2);
+    globalThis.window = { open: () => null };
+    assert.equal(printVouchersThermal(vouchers), false);
+  } finally {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  }
 });
