@@ -242,3 +242,60 @@ test('Web sign-in screens display Arabic authentication copy', () => {
     for (const message of expected) assert.ok(source.includes(message), path + ': ' + message);
   }
 });
+
+
+test('Shared portal navigation and search expose Arabic display labels', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/app/admin/AdminClientLayout.tsx",
+    "expected": [
+      "company.name || 'حضرموت رايدوس'",
+      "company.name?.charAt(0) || 'ح'",
+      "aria-label=\"إغلاق البحث\""
+    ]
+  },
+  {
+    "path": "frontend/src/app/collector/CollectorPortalLayout.tsx",
+    "expected": [
+      "aria-label=\"قائمة بوابة المحصلين\"",
+      "title: 'المشتركون المعزولون'",
+      "title: 'إثباتات التحويل'"
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/CustomerClientLayout.tsx",
+    "expected": [
+      "aria-label=\"إغلاق الإشعارات\"",
+      "aria-label=\"حذف الإشعار\"",
+      "aria-label=\"التنقل السريع\""
+    ]
+  },
+  {
+    "path": "frontend/src/app/technician/TechnicianPortalLayout.tsx",
+    "expected": [
+      "aria-label=\"التنقل الرئيسي\"",
+      "aria-label=\"الإشعارات\"",
+      "aria-label=\"إغلاق القائمة\""
+    ]
+  },
+  {
+    "path": "frontend/src/components/ao/GlobalSearch.tsx",
+    "expected": [
+      "بحث عن مشترك أو فاتورة أو تذكرة أو قائمة…",
+      "بحث عن مشترك أو فاتورة أو تذكرة أو قائمة",
+      "اكتب حرفين على الأقل…"
+    ]
+  },
+  {
+    "path": "frontend/src/components/admin/LoginLinks.tsx",
+    "expected": [
+      "label: 'الإدارة وموظفو المكتب'",
+      "نسخ رابط تسجيل دخول ${label}",
+      "فتح صفحة تسجيل دخول ${label}"
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
+  }
+});

@@ -4,11 +4,11 @@ import { useEffect, useState } from 'react';
 import { Check, Copy, ExternalLink, KeyRound } from 'lucide-react';
 
 const PORTALS = {
-  admin: { label: 'Admin & staf kantor', path: '/admin/login' },
-  technician: { label: 'Teknisi', path: '/technician/login' },
-  collector: { label: 'Kolektor', path: '/collector/login' },
-  agent: { label: 'Agen voucher', path: '/agent' },
-  customer: { label: 'Pelanggan', path: '/customer/login' },
+  admin: { label: 'الإدارة وموظفو المكتب', path: '/admin/login' },
+  technician: { label: 'الفنيون', path: '/technician/login' },
+  collector: { label: 'المحصلون', path: '/collector/login' },
+  agent: { label: 'موزعو الكروت', path: '/agent' },
+  customer: { label: 'المشتركون', path: '/customer/login' },
 } as const;
 
 export type PortalKey = keyof typeof PORTALS;
@@ -18,7 +18,7 @@ export type PortalKey = keyof typeof PORTALS;
  * from the address this panel is open on, since every installation runs
  * on its own domain.
  */
-export function LoginLinks({ portals, title = 'Alamat login' }: { portals: PortalKey[]; title?: string }) {
+export function LoginLinks({ portals, title = 'روابط تسجيل الدخول' }: { portals: PortalKey[]; title?: string }) {
   const [origin, setOrigin] = useState('');
   const [copied, setCopied] = useState<string | null>(null);
 
@@ -62,17 +62,17 @@ export function LoginLinks({ portals, title = 'Alamat login' }: { portals: Porta
               <button
                 type="button"
                 onClick={() => copy(key, url)}
-                aria-label={`Salin alamat login ${label}`}
+                aria-label={`نسخ رابط تسجيل دخول ${label}`}
                 className="shrink-0 inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 rounded-md border border-border text-xs text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 {copied === key ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
-                <span className="hidden sm:inline">{copied === key ? 'Disalin' : 'Salin'}</span>
+                <span className="hidden sm:inline">{copied === key ? 'تم النسخ' : 'نسخ'}</span>
               </button>
               <a
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label={`Buka halaman login ${label}`}
+                aria-label={`فتح صفحة تسجيل دخول ${label}`}
                 className="shrink-0 inline-flex items-center justify-center min-h-[36px] px-2.5 rounded-md border border-border text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               >
                 <ExternalLink className="w-3.5 h-3.5" />

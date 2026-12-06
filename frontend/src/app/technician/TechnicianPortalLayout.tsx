@@ -129,7 +129,7 @@ function NotificationBell() {
       playNotifSound();
       setNotifications(prev => [{
         id: `push-${tag || Date.now()}`,
-        title: title || 'Notifikasi Baru',
+        title: title || 'إشعار جديد',
         message: body || '',
         isRead: false,
         createdAt: new Date().toISOString(),
@@ -138,7 +138,7 @@ function NotificationBell() {
       // Show toast
       addToast({
         type: 'info',
-        title: title || 'Notifikasi Baru',
+        title: title || 'إشعار جديد',
         description: body,
         duration: 7000,
       });
@@ -166,7 +166,7 @@ function NotificationBell() {
       <button
         onClick={handleOpen}
         className="relative p-2 rounded-xl bg-muted hover:bg-accent border border-border transition"
-        aria-label="Notifications"
+        aria-label="الإشعارات"
       >
         <Bell className="w-4 h-4 text-muted-foreground" />
         {count > 0 && (
@@ -180,16 +180,16 @@ function NotificationBell() {
           <div className="fixed inset-0 z-40 touch-none" onClick={() => setOpen(false)} />
           <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 bg-card border border-border rounded-xl shadow-lg z-50 overflow-hidden">
             <div className="px-3 py-2 border-b border-border flex items-center justify-between">
-              <p className="text-xs font-bold text-foreground">Notifikasi</p>
+              <p className="text-xs font-bold text-foreground">الإشعارات</p>
               {notifications.length > 0 && (
                 <button onClick={() => { setNotifications([]); setCount(0); }} className="text-[11px] text-muted-foreground hover:text-foreground transition">
-                  Bersihkan
+                  مسح
                 </button>
               )}
             </div>
             <div className="max-h-72 overflow-y-auto divide-y divide-border">
               {notifications.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-6">Tidak ada notifikasi</p>
+                <p className="text-xs text-muted-foreground text-center py-6">لا توجد إشعارات</p>
               ) : (
                 notifications.map((n) => (
                   <Link key={n.id} href="/technician/tickets" onClick={() => setOpen(false)} className="block px-3 py-2.5 hover:bg-accent transition">
@@ -206,7 +206,7 @@ function NotificationBell() {
             </div>
             <div className="px-3 py-2 border-t border-border">
               <Link href="/technician/tickets" onClick={() => setOpen(false)} className="text-[11px] text-brand-500 hover:underline font-medium">
-                Lihat semua tiket →
+                عرض جميع التذاكر →
               </Link>
             </div>
           </div>
@@ -281,7 +281,7 @@ function TechSidebar({
             <button
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden p-2 hover:bg-sidebar-accent rounded-lg transition-colors"
-              aria-label="Close menu"
+              aria-label="إغلاق القائمة"
             >
               <X className="w-4 h-4 text-sidebar-foreground/60" />
             </button>
@@ -309,7 +309,7 @@ function TechSidebar({
         )}
 
         {/* Navigation */}
-        <nav aria-label="Main navigation" className="flex-1 px-3 py-1 space-y-0.5 overflow-y-auto">
+        <nav aria-label="التنقل الرئيسي" className="flex-1 px-3 py-1 space-y-0.5 overflow-y-auto">
           {MENU_ITEMS.map((item, navIdx) => {
             const isActive = pathname === item.href;
             return (
@@ -504,7 +504,7 @@ function TechnicianPortalInner({ children }: { children: React.ReactNode }) {
               <button
                 onClick={() => setSidebarOpen(true)}
                 className="p-2.5 hover:bg-card rounded-xl transition"
-                aria-label="Open menu"
+                aria-label="فتح القائمة"
               >
                 <Menu className="w-5 h-5 text-foreground" />
               </button>
