@@ -35,6 +35,16 @@ interface Voucher {
   createdAt: string;
 }
 
+function voucherStatusLabel(status: string): string {
+  switch (status) {
+    case 'WAITING': return 'بانتظار الاستخدام';
+    case 'ACTIVE': return 'نشط';
+    case 'EXPIRED': return 'منتهي الصلاحية';
+    case 'SOLD': return 'مباع';
+    default: return status;
+  }
+}
+
 export default function AgentVouchersPage() {
   const router = useRouter();
   const { t } = useTranslation();
@@ -160,19 +170,19 @@ export default function AgentVouchersPage() {
   const handlePrintThermal = async () => {
     const chosen = vouchers.filter((v) => selectedVouchers.includes(v.id));
     if (chosen.length === 0) {
-      await showError('Pilih voucher terlebih dahulu');
+      await showError('اختر الكروت أولًا');
       return;
     }
     const ok = printVouchersThermal(
       chosen.map((v) => ({ code: v.code, profileName: v.profileName, sellingPrice: v.sellingPrice })),
       { agentName: agent?.name },
     );
-    if (!ok) await showError('Jendela cetak diblokir browser. Izinkan pop-up lalu coba lagi.');
+    if (!ok) await showError('حظر المتصفح نافذة الطباعة. اسمح بالنوافذ المنبثقة ثم حاول مجددًا.');
   };
 
   const handleSendWhatsApp = () => {
     if (selectedVouchers.length === 0) {
-      showError('Pilih voucher terlebih dahulu');
+      showError('اختر الكروت أولًا');
       return;
     }
     setShowWhatsAppDialog(true);
@@ -188,16 +198,16 @@ export default function AgentVouchersPage() {
     setSendingWhatsApp(true);
     try {
       const selectedVoucherData = vouchers.filter(v => selectedVouchers.includes(v.id));
-      let message = `*Voucher Internet Anda*\n\n`;
+      let message = `*كروت الإنترنت الخاصة بك*\n\n`;
       
       selectedVoucherData.forEach((v, idx) => {
-        message += `${idx + 1}. Kode: *${v.code}*\n`;
-        message += `   Paket: ${v.profileName}\n`;
-        message += `   Status: ${v.status}\n\n`;
+        message += `${idx + 1}. الرمز: *${v.code}*\n`;
+        message += `   الباقة: ${v.profileName}\n`;
+        message += `   الحالة: ${voucherStatusLabel(v.status)}\n\n`;
       });
 
-      message += `Total: ${selectedVoucherData.length} voucher\n\n`;
-      message += `Terima kasih!`;
+      message += `إجمالي الكروت: ${selectedVoucherData.length}\n\n`;
+      message += `شكرًا لك!`;
 
       const encodedMessage = encodeURIComponent(message);
       const waUrl = `https://wa.me/${recipient}?text=${encodedMessage}`;
@@ -221,7 +231,7 @@ export default function AgentVouchersPage() {
         <div className="min-h-[50vh] flex items-center justify-center">
           <div className="text-center">
             <div className="w-10 h-10 border-4 border-cyan-500 border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-            <p className="text-muted-foreground">Loading...</p>
+            <p className="text-muted-foreground">جارٍ التحميل...</p>
           </div>
         </div>
       </div>
@@ -245,7 +255,7 @@ export default function AgentVouchersPage() {
                 className="flex items-center gap-1.5 px-3 py-1.5 ao-gradient-primary hover:brightness-110 text-white rounded-xl text-xs transition font-bold shadow-sm"
               >
                 <Printer className="h-3.5 w-3.5" />
-                Cetak Termal ({selectedVouchers.length})
+                طباعة حرارية ({selectedVouchers.length})
               </button>
               <button
                 onClick={handleSendWhatsApp}
@@ -319,7 +329,7 @@ export default function AgentVouchersPage() {
               </button>
             )}
             <div className="flex items-center gap-1 ml-auto">
-              <span className="text-xs text-muted-foreground">Per halaman:</span>
+              <span className="text-xs text-muted-foreground">لكل صفحة:</span>
               <select
                 value={perPage}
                 onChange={(e) => handlePerPageChange(parseInt(e.target.value))}
@@ -356,8 +366,8 @@ export default function AgentVouchersPage() {
                       />
                     )}
                     <div className="min-w-0">
-                      <p className="font-mono font-bold text-sm text-foreground">{voucher.code}</p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-500">Batch: {voucher.batchCode || '-'}</p>
+                      <p className="font-mono font-bold text-sm text-foreground"><bdi dir="ltr">{voucher.code}</bdi></p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-500">الدفعة: {voucher.batchCode || '-'}</p>
                     </div>
                   </div>
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-bold flex-shrink-0 ${
@@ -369,24 +379,24 @@ export default function AgentVouchersPage() {
                           ? 'bg-cyan-100 text-cyan-700 border border-cyan-300 dark:bg-cyan-500/20 dark:text-cyan-400 dark:border-cyan-500/40'
                           : 'bg-pink-100 text-pink-700 border border-pink-300 dark:bg-pink-500/20 dark:text-pink-400 dark:border-pink-500/40'
                   }`}>
-                    {voucher.status}
+                    {voucherStatusLabel(voucher.status)}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px]">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground/70">Paket:</span>
+                    <span className="text-muted-foreground/70">الباقة:</span>
                     <span className="text-foreground font-medium truncate ml-1">{voucher.profileName}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground/70">Router:</span>
+                    <span className="text-muted-foreground/70">الراوتر:</span>
                     <span className="text-muted-foreground truncate ml-1">{voucher.routerName || '-'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground/70">First Used:</span>
+                    <span className="text-muted-foreground/70">أول استخدام:</span>
                     <span className="text-muted-foreground">{voucher.firstLoginAt ? formatLocal(voucher.firstLoginAt, 'dd MMM HH:mm') : '-'}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground/70">Expired:</span>
+                    <span className="text-muted-foreground/70">انتهاء الصلاحية:</span>
                     <span className={voucher.expiresAt && isExpiredWIB(voucher.expiresAt) ? 'text-red-500 dark:text-red-400' : 'text-muted-foreground'}>
                       {voucher.expiresAt ? formatLocal(voucher.expiresAt, 'dd MMM HH:mm') : '-'}
                     </span>
@@ -440,7 +450,7 @@ export default function AgentVouchersPage() {
                         />
                       )}
                     </td>
-                    <td className="px-4 py-3 font-mono font-bold text-sm text-foreground">{voucher.code}</td>
+                    <td className="px-4 py-3 font-mono font-bold text-sm text-foreground"><bdi dir="ltr">{voucher.code}</bdi></td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{voucher.batchCode || '-'}</td>
                     <td className="px-4 py-3 text-xs text-foreground">{voucher.profileName}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">{voucher.routerName || '-'}</td>
@@ -454,7 +464,7 @@ export default function AgentVouchersPage() {
                               ? 'bg-cyan-100 text-cyan-700 border border-cyan-300 dark:bg-cyan-500/20 dark:text-cyan-400 dark:border-cyan-500/40'
                               : 'bg-pink-100 text-pink-700 border border-pink-300 dark:bg-pink-500/20 dark:text-pink-400 dark:border-pink-500/40'
                       }`}>
-                        {voucher.status}
+                        {voucherStatusLabel(voucher.status)}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-xs text-muted-foreground">
