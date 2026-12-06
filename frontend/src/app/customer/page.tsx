@@ -14,76 +14,76 @@ import { formatCurrency } from '@/lib/utils';
 import { apiCustomer, ApiError } from '@/lib/api';
 import PromoBannerSlider from '@/components/customer/PromoBannerSlider';
 
-// Hardcoded Indonesian translations
+// Arabic display labels for the customer dashboard
 const translations: Record<string, string> = {
-  'auth.logout': 'Keluar',
-  'common.name': 'Nama',
-  'common.phone': 'Telepon',
-  'common.status': 'Status',
-  'common.save': 'Simpan',
-  'common.edit': 'Edit',
-  'auth.username': 'Username',
-  'customer.accountInfo': 'Info Akun',
-  'customer.package': 'Paket',
-  'customer.speed': 'Kecepatan',
-  'customer.expired': 'Expired',
-  'customer.active': 'Aktif',
-  'customer.expiredDate': 'Tanggal Expired',
-  'customer.daysLeft': 'hari lagi',
-  'customer.changePackage': 'Ubah Paket',
-  'customer.depositBalance': 'Saldo Deposit',
-  'customer.currentBalance': 'Saldo Saat Ini',
-  'customer.packagePrice': 'Harga Paket',
-  'customer.lowBalanceWarning': 'Saldo tidak cukup untuk perpanjangan otomatis!',
-  'customer.autoRenewal': 'Perpanjangan Otomatis',
-  'customer.autoRenewalInfo': 'Paket akan otomatis diperpanjang saat expired',
-  'customer.topUpDirect': 'Top-Up Langsung (Otomatis)',
-  'customer.requestManual': 'Request Manual',
-  'customer.whatsappAdmin': 'WA Admin',
+  'auth.logout': 'تسجيل الخروج',
+  'common.name': 'الاسم',
+  'common.phone': 'الهاتف',
+  'common.status': 'الحالة',
+  'common.save': 'حفظ',
+  'common.edit': 'تعديل',
+  'auth.username': 'اسم المستخدم',
+  'customer.accountInfo': 'بيانات الحساب',
+  'customer.package': 'الباقة',
+  'customer.speed': 'السرعة',
+  'customer.expired': 'منتهية الصلاحية',
+  'customer.active': 'نشط',
+  'customer.expiredDate': 'تاريخ انتهاء الصلاحية',
+  'customer.daysLeft': 'أيام متبقية',
+  'customer.changePackage': 'تغيير الباقة',
+  'customer.depositBalance': 'الرصيد المودع',
+  'customer.currentBalance': 'الرصيد الحالي',
+  'customer.packagePrice': 'سعر الباقة',
+  'customer.lowBalanceWarning': 'الرصيد غير كافٍ للتجديد التلقائي!',
+  'customer.autoRenewal': 'التجديد التلقائي',
+  'customer.autoRenewalInfo': 'تُجدد الباقة تلقائيًا عند انتهاء صلاحيتها',
+  'customer.topUpDirect': 'شحن مباشر (تلقائي)',
+  'customer.requestManual': 'طلب يدوي',
+  'customer.whatsappAdmin': 'واتساب الإدارة',
   'customer.ontWifi': 'ONT / WiFi',
-  'customer.ontNotFound': 'ONT tidak ditemukan atau belum terhubung',
-  'customer.model': 'Model',
-  'customer.serialNumber': 'Serial Number',
-  'customer.ontStatus': 'Status ONT',
-  'customer.connected': 'Terhubung',
-  'customer.disconnected': 'Terputus',
-  'customer.ipPppoe': 'IP PPPoE',
-  'customer.softwareVer': 'Software Ver',
-  'customer.rxPower': 'RX Power',
-  'customer.temperature': 'Temperature',
-  'customer.uptime': 'Uptime',
-  'customer.deviceId': 'Device ID',
-  'customer.connectedDevices': 'Perangkat Terhubung',
-  'customer.wifiSettings': 'Pengaturan WiFi',
-  'customer.deviceConnected': 'perangkat',
-  'customer.wifiName': 'Nama WiFi (SSID)',
-  'customer.wifiNamePlaceholder': 'Masukkan nama WiFi',
-  'customer.wifiPassword': 'Password WiFi',
-  'customer.wifiPasswordPlaceholder': 'Minimal 8 karakter',
-  'customer.securityModeNote': 'Keamanan: WPA2-PSK/WPA3',
+  'customer.ontNotFound': 'لم يُعثر على جهاز ONT أو لم يتصل بعد',
+  'customer.model': 'الطراز',
+  'customer.serialNumber': 'الرقم التسلسلي',
+  'customer.ontStatus': 'حالة ONT',
+  'customer.connected': 'متصل',
+  'customer.disconnected': 'غير متصل',
+  'customer.ipPppoe': 'عنوان IP لـ PPPoE',
+  'customer.softwareVer': 'إصدار البرنامج',
+  'customer.rxPower': 'قدرة الاستقبال RX',
+  'customer.temperature': 'درجة الحرارة',
+  'customer.uptime': 'مدة التشغيل',
+  'customer.deviceId': 'معرف الجهاز',
+  'customer.connectedDevices': 'الأجهزة المتصلة',
+  'customer.wifiSettings': 'إعدادات WiFi',
+  'customer.deviceConnected': 'جهاز',
+  'customer.wifiName': 'اسم WiFi (SSID)',
+  'customer.wifiNamePlaceholder': 'أدخل اسم WiFi',
+  'customer.wifiPassword': 'كلمة مرور WiFi',
+  'customer.wifiPasswordPlaceholder': '8 أحرف على الأقل',
+  'customer.securityModeNote': 'الأمان: WPA2-PSK/WPA3',
   'customer.ssid': 'SSID',
-  'customer.connectedDevicesTitle': 'Perangkat Terhubung',
-  'customer.unknownDevice': 'Perangkat Tidak Dikenal',
-  'customer.online': 'Online',
-  'customer.offline': 'Offline',
-  'customer.invoices': 'Tagihan',
-  'customer.noInvoices': 'Tidak ada tagihan',
-  'customer.paid': 'Lunas',
-  'customer.cancelled': 'Dibatalkan',
-  'customer.overdue': 'Terlambat',
-  'customer.unpaid': 'Belum Bayar',
-  'customer.dueDate': 'Jatuh Tempo',
-  'customer.payNow': 'Bayar Sekarang',
-  'customer.processing': 'Memproses',
-  'customer.generateLink': 'Buat Link',
-  'customer.noGatewayAvailable': 'Payment gateway belum tersedia. Hubungi admin untuk top-up manual.',
-  'customer.failedGeneratePaymentLink': 'Gagal membuat link pembayaran',
-  'customer.failedContactServer': 'Gagal menghubungi server',
-  'customer.ssidRequired': 'SSID wajib diisi',
-  'customer.passwordLength': 'Password minimal 8 karakter',
-  'customer.deviceNotFound': 'Device tidak ditemukan',
-  'customer.wifiUpdateSuccess': 'WiFi berhasil diupdate',
-  'customer.failedUpdateWifi': 'Gagal update WiFi',
+  'customer.connectedDevicesTitle': 'الأجهزة المتصلة',
+  'customer.unknownDevice': 'جهاز غير معروف',
+  'customer.online': 'متصل',
+  'customer.offline': 'غير متصل',
+  'customer.invoices': 'الفواتير',
+  'customer.noInvoices': 'لا توجد فواتير',
+  'customer.paid': 'مسددة',
+  'customer.cancelled': 'ملغاة',
+  'customer.overdue': 'متأخرة',
+  'customer.unpaid': 'غير مسددة',
+  'customer.dueDate': 'تاريخ الاستحقاق',
+  'customer.payNow': 'ادفع الآن',
+  'customer.processing': 'جارٍ المعالجة',
+  'customer.generateLink': 'إنشاء رابط',
+  'customer.noGatewayAvailable': 'بوابة الدفع غير متاحة. تواصل مع الإدارة للشحن اليدوي.',
+  'customer.failedGeneratePaymentLink': 'تعذر إنشاء رابط الدفع',
+  'customer.failedContactServer': 'تعذر الاتصال بالخادم',
+  'customer.ssidRequired': 'اسم الشبكة SSID مطلوب',
+  'customer.passwordLength': 'كلمة المرور من 8 إلى 63 حرفًا',
+  'customer.deviceNotFound': 'لم يُعثر على الجهاز',
+  'customer.wifiUpdateSuccess': 'تم تحديث WiFi',
+  'customer.failedUpdateWifi': 'تعذر تحديث WiFi',
 };
 
 const t = (key: string) => translations[key] || key;
@@ -221,7 +221,7 @@ export default function CustomerDashboard() {
 
   const handleRegeneratePayment = async (invoiceId: string, _invoiceNumber: string) => {
     if (paymentGateways.length === 0) {
-      toast('warning', 'Gateway Tidak Tersedia', t('customer.noGatewayAvailable'));
+      toast('warning', 'بوابة الدفع غير متاحة', t('customer.noGatewayAvailable'));
       return;
     }
 
@@ -243,12 +243,12 @@ export default function CustomerDashboard() {
         // Open payment URL
         window.open(data.paymentUrl, '_blank', 'noopener,noreferrer');
       } else {
-        toast('error', 'Gagal', data.error || t('customer.failedGeneratePaymentLink'));
+        toast('error', 'فشل', data.error || t('customer.failedGeneratePaymentLink'));
       }
     } catch (error) {
       console.error('Regenerate payment error:', error);
-      if (error instanceof ApiError) toast('error', 'Gagal', error.message);
-      else toast('error', 'Gagal', t('customer.failedContactServer'));
+      if (error instanceof ApiError) toast('error', 'فشل', error.message);
+      else toast('error', 'فشل', t('customer.failedContactServer'));
     } finally {
       setGeneratingPayment(null);
     }
@@ -323,17 +323,17 @@ export default function CustomerDashboard() {
         body,
       });
       if (data.success) {
-        toast('success', 'Bukti Transfer Terkirim', 'Admin akan mengkonfirmasi dalam 1×24 jam');
+        toast('success', 'تم إرسال إثبات التحويل', 'ستؤكد الإدارة دفعتك خلال 24 ساعة');
         setManualPayModal(null);
         setManualForm({ bankName: '', accountName: '', notes: '', file: null });
         setSelectedAdminBank(null);
         loadInvoices();
       } else {
-        toast('error', 'Gagal', data.error || 'Gagal mengirim bukti transfer');
+        toast('error', 'فشل', data.error || 'تعذر إرسال إثبات التحويل');
       }
     } catch (error) {
-      if (error instanceof ApiError) toast('error', 'Gagal', error.message);
-      else toast('error', 'Error', 'Terjadi kesalahan. Silakan coba lagi.');
+      if (error instanceof ApiError) toast('error', 'فشل', error.message);
+      else toast('error', 'خطأ', 'حدث خطأ. يرجى المحاولة مجددًا.');
     } finally {
       setSubmittingManual(false);
     }
@@ -359,17 +359,17 @@ export default function CustomerDashboard() {
 
   const handleUpdateWifi = async () => {
     if (!wifiForm.ssid) { 
-      toast('warning', 'Wajib Diisi', t('customer.ssidRequired'));
+      toast('warning', 'حقل مطلوب', t('customer.ssidRequired'));
       return; 
     }
     
     if (wifiForm.password && (wifiForm.password.length < 8 || wifiForm.password.length > 63)) {
-      toast('warning', 'Password Tidak Valid', t('customer.passwordLength'));
+      toast('warning', 'كلمة مرور غير صالحة', t('customer.passwordLength'));
       return;
     }
 
     if (!ontDevice?._id) {
-      toast('error', 'Gagal', t('customer.deviceNotFound'));
+      toast('error', 'فشل', t('customer.deviceNotFound'));
       return;
     }
 
@@ -385,16 +385,16 @@ export default function CustomerDashboard() {
         }),
       });
       if (data.success) {
-        toast('success', 'WiFi Berhasil Diperbarui', t('customer.wifiUpdateSuccess'));
+        toast('success', 'تم تحديث WiFi', t('customer.wifiUpdateSuccess'));
         setEditingWifi(null);
         setWifiForm({ ssid: '', password: '' });
         setTimeout(() => loadOntDevice(), 3000);
       } else {
-        toast('error', 'Gagal', data.error || t('customer.failedUpdateWifi'));
+        toast('error', 'فشل', data.error || t('customer.failedUpdateWifi'));
       }
     } catch (error) { 
-      if (error instanceof ApiError) toast('error', 'Gagal', error.message || t('customer.failedUpdateWifi'));
-      else toast('error', 'Gagal', t('customer.failedUpdateWifi'));
+      if (error instanceof ApiError) toast('error', 'فشل', error.message || t('customer.failedUpdateWifi'));
+      else toast('error', 'فشل', t('customer.failedUpdateWifi'));
     } finally { 
       setUpdatingWifi(false); 
     }
@@ -419,16 +419,16 @@ export default function CustomerDashboard() {
       <section className="ao-hero ao-card p-5 sm:p-6 [&>*]:relative">
         <div className="flex items-start justify-between gap-3 min-w-0">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">Selamat datang,</p>
+            <p className="text-sm text-muted-foreground">مرحبًا بك،</p>
             <h1 className="mt-0.5 truncate text-[1.5rem] font-bold leading-tight tracking-tight text-foreground sm:text-[1.75rem]">{user.name}</h1>
             <p className="text-xs text-muted-foreground font-mono">@{user.username}</p>
           </div>
           {isExpired
-            ? <StatusPill tone="red">Expired</StatusPill>
+            ? <StatusPill tone="red">منتهية الصلاحية</StatusPill>
             : user.status === 'active'
-            ? <StatusPill tone="emerald">Aktif</StatusPill>
+            ? <StatusPill tone="emerald">نشط</StatusPill>
             : user.status === 'isolated'
-            ? <StatusPill tone="amber">Terisolir</StatusPill>
+            ? <StatusPill tone="amber">معزول</StatusPill>
             : <StatusPill tone="slate">{user.status}</StatusPill>
           }
         </div>
@@ -436,16 +436,16 @@ export default function CustomerDashboard() {
           <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/70 p-3">
             <span className="ao-tone-blue ao-tone-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"><Package className="h-5 w-5" /></span>
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Paket aktif</p>
+              <p className="text-xs text-muted-foreground">الباقة النشطة</p>
               <p className="truncate text-sm font-semibold text-foreground">{user.profile.name}</p>
             </div>
           </div>
           <div className="flex items-center gap-3 rounded-2xl border border-border bg-card/70 p-3">
             <span className={`${isExpired ? 'ao-tone-red' : daysLeft <= 7 ? 'ao-tone-amber' : 'ao-tone-emerald'} ao-tone-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-xl`}><CalendarClock className="h-5 w-5" /></span>
             <div className="min-w-0">
-              <p className="text-xs text-muted-foreground">Berlaku s/d {formatWIB(user.expiredAt, 'd MMM yyyy')}</p>
+              <p className="text-xs text-muted-foreground">صالحة حتى {formatWIB(user.expiredAt, 'd MMM yyyy')}</p>
               <p className={`text-sm font-semibold ${isExpired ? 'text-red-600 dark:text-red-400' : 'text-foreground'}`}>
-                {isExpired ? 'Sudah expired' : daysLeft <= 0 ? 'Berakhir hari ini' : `Sisa ${daysLeft} hari`}
+                {isExpired ? 'انتهت الصلاحية' : daysLeft <= 0 ? 'تنتهي اليوم' : `الأيام المتبقية: ${daysLeft}`}
               </p>
             </div>
           </div>
@@ -456,14 +456,14 @@ export default function CustomerDashboard() {
             className="ao-focus ao-gradient-primary flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-white shadow-sm transition hover:brightness-110"
           >
             <RefreshCw className="h-4 w-4" />
-            Perpanjang
+            تجديد
           </button>
           <button
             onClick={() => router.push('/customer/invoices')}
             className="ao-focus flex h-11 flex-1 items-center justify-center gap-1.5 rounded-xl border border-border bg-card text-sm font-semibold text-foreground transition-colors hover:border-primary/40 hover:text-primary"
           >
             <FileText className="h-4 w-4" />
-            Tagihan
+            الفواتير
           </button>
         </div>
       </section>
@@ -471,7 +471,7 @@ export default function CustomerDashboard() {
       {/* -- Pending Invoice Alert --------------------------------------- */}
       {invoices.filter(inv => inv.status === 'PENDING' || inv.status === 'OVERDUE').length > 0 && (
         <div className="space-y-2">
-          <p className="text-sm font-semibold text-foreground px-1">Tagihan belum dibayar</p>
+          <p className="text-sm font-semibold text-foreground px-1">الفواتير غير المسددة</p>
           {invoices.filter(inv => inv.status === 'PENDING' || inv.status === 'OVERDUE').slice(0, 3).map(invoice => (
             <div key={invoice.id} className={`ao-stat rounded-2xl p-3 flex items-center gap-3 ${invoice.status === 'OVERDUE' ? 'ao-tone-red' : 'ao-tone-amber'}`}>
               <div className={`p-2 rounded-lg flex-shrink-0 ${invoice.status === 'OVERDUE' ? 'bg-destructive/20' : 'bg-warning/20'}`}>
@@ -479,29 +479,29 @@ export default function CustomerDashboard() {
               </div>
               <div className="flex-1 min-w-0">
                 <p className="text-xs font-bold text-foreground font-mono">{invoice.invoiceNumber}</p>
-                <p className="text-[11px] text-muted-foreground">{formatCurrency(invoice.amount)} · JT {formatWIB(invoice.dueDate, 'd MMM')}</p>
+                <p className="text-[11px] text-muted-foreground">{formatCurrency(invoice.amount)} · الاستحقاق: {formatWIB(invoice.dueDate, 'd MMM')}</p>
               </div>
               <div className="flex flex-col gap-1 flex-shrink-0">
                 {invoice.manualPaymentStatus === 'pending' ? (
-                  <span className="text-[11px] text-warning font-medium">Menunggu...</span>
+                  <span className="text-[11px] text-warning font-medium">بانتظار التأكيد...</span>
                 ) : (
                   <>
                     {invoice.paymentLink && !invoice.paymentLink.includes('localhost') ? (
                       <button onClick={() => window.open(invoice.paymentLink ?? undefined, '_blank', 'noopener,noreferrer')}
                         className="px-3 py-2.5 min-h-[40px] ao-gradient-primary text-white text-xs font-semibold rounded-xl flex items-center gap-1">
-                        Bayar <ExternalLink className="w-3 h-3" />
+                        دفع <ExternalLink className="w-3 h-3" />
                       </button>
                     ) : (
                       <button onClick={() => handleRegeneratePayment(invoice.id, invoice.invoiceNumber)}
                         disabled={generatingPayment === invoice.id}
                         className="px-3 py-2.5 min-h-[40px] bg-amber-500 text-amber-950 text-xs font-semibold rounded-xl flex items-center gap-1 disabled:opacity-50">
                         {generatingPayment === invoice.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3" />}
-                        Buat Link
+                        إنشاء رابط
                       </button>
                     )}
                     <button onClick={() => setManualPayModal({ id: invoice.id, invoiceNumber: invoice.invoiceNumber, amount: invoice.amount })}
                       className="px-3 py-2.5 min-h-[40px] border border-border bg-card text-foreground text-xs font-semibold rounded-xl flex items-center gap-1 hover:border-primary/40">
-                      <Banknote className="w-3 h-3" /> Bukti
+                      <Banknote className="w-3 h-3" /> إثبات الدفع
                     </button>
                   </>
                 )}
@@ -510,7 +510,7 @@ export default function CustomerDashboard() {
           ))}
           {invoices.filter(inv => inv.status === 'PENDING' || inv.status === 'OVERDUE').length > 3 && (
             <button onClick={() => router.push('/customer/invoices')} className="w-full text-center text-xs text-primary py-1 hover:underline">
-              Lihat semua tagihan
+              عرض جميع الفواتير
             </button>
           )}
         </div>
@@ -521,16 +521,16 @@ export default function CustomerDashboard() {
 
       {/* -- Quick Actions Grid ------------------------------------------ */}
       <div>
-        <p className="text-sm font-semibold text-foreground mb-2 px-1">Menu cepat</p>
+        <p className="text-sm font-semibold text-foreground mb-2 px-1">القائمة السريعة</p>
         <div className="grid grid-cols-4 lg:grid-cols-8 gap-2">
           {([
-            { name: 'Riwayat',      href: '/customer/history',       icon: Receipt,       color: 'text-primary',  bg: 'bg-primary/10 border-border' },
+            { name: 'السجل',      href: '/customer/history',       icon: Receipt,       color: 'text-primary',  bg: 'bg-primary/10 border-border' },
             { name: 'WiFi',         href: '/customer/wifi',          icon: Wifi,          color: 'text-blue-600 dark:text-blue-400',    bg: 'bg-blue-500/10 border-blue-500/30' },
-            { name: 'Speed Test',   href: '/customer/speedtest',     icon: Gauge,         color: 'text-cyan-700 dark:text-cyan-300',    bg: 'bg-cyan-500/10 border-cyan-500/30' },
-            { name: 'Bantuan',      href: '/customer/tickets',       icon: MessageSquare, color: 'text-yellow-600 dark:text-yellow-400',  bg: 'bg-yellow-500/10 border-yellow-500/30' },
-            { name: 'Upgrade',      href: '/customer/upgrade',       icon: Package,       color: 'text-orange-600 dark:text-orange-400',  bg: 'bg-orange-500/10 border-orange-500/30' },
-            { name: 'Ajak Teman',   href: '/customer/referral',      icon: Gift,          color: 'text-pink-400',    bg: 'bg-pink-500/10 border-pink-500/30' },
-            { name: 'Profil',       href: '/customer/profile',       icon: User,          color: 'text-slate-400',   bg: 'bg-slate-500/10 border-slate-500/30' },
+            { name: 'اختبار السرعة',   href: '/customer/speedtest',     icon: Gauge,         color: 'text-cyan-700 dark:text-cyan-300',    bg: 'bg-cyan-500/10 border-cyan-500/30' },
+            { name: 'الدعم',      href: '/customer/tickets',       icon: MessageSquare, color: 'text-yellow-600 dark:text-yellow-400',  bg: 'bg-yellow-500/10 border-yellow-500/30' },
+            { name: 'ترقية الباقة',      href: '/customer/upgrade',       icon: Package,       color: 'text-orange-600 dark:text-orange-400',  bg: 'bg-orange-500/10 border-orange-500/30' },
+            { name: 'دعوة الأصدقاء',   href: '/customer/referral',      icon: Gift,          color: 'text-pink-400',    bg: 'bg-pink-500/10 border-pink-500/30' },
+            { name: 'الملف الشخصي',       href: '/customer/profile',       icon: User,          color: 'text-slate-400',   bg: 'bg-slate-500/10 border-slate-500/30' },
           ] as const).map(({ name, href, icon: Icon, color, bg }) => (
             <button
               key={href}
@@ -556,7 +556,7 @@ export default function CustomerDashboard() {
               <h2 className="text-[15px] font-semibold text-foreground">{t('customer.ontWifi')}</h2>
             </div>
             {ontDevice && (
-              <button onClick={() => router.push('/customer/wifi')} className="text-[11px] text-primary hover:underline">Detail</button>
+              <button onClick={() => router.push('/customer/wifi')} className="text-[11px] text-primary hover:underline">التفاصيل</button>
             )}
           </div>
           
@@ -567,7 +567,7 @@ export default function CustomerDashboard() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                 <div className="bg-muted/20 rounded-lg p-2"><span className="text-muted-foreground block text-xs font-medium">{t('customer.model')}</span><span className="font-medium text-foreground text-xs">{ontDevice.manufacturer} {ontDevice.model}</span></div>
                 <div className="bg-muted/20 rounded-lg p-2"><span className="text-muted-foreground block text-xs font-medium">{t('customer.ontStatus')}</span>
-                  <span className={`text-xs font-bold ${ontDevice.status === 'Online' ? 'text-success' : 'text-destructive'}`}>{ontDevice.status}</span>
+                  <span className={`text-xs font-bold ${ontDevice.status === 'Online' ? 'text-success' : 'text-destructive'}`}>{ontDevice.status === 'Online' ? 'متصل' : ontDevice.status === 'Offline' ? 'غير متصل' : ontDevice.status}</span>
                 </div>
                 <div className="bg-muted/20 rounded-lg p-2"><span className="text-muted-foreground block text-xs font-medium">{t('customer.rxPower')}</span><span className="text-xs text-red-700 dark:text-red-300">{ontDevice.signalStrength?.rxPower || '-'}</span></div>
                 <div className="bg-muted/20 rounded-lg p-2"><span className="text-muted-foreground block text-xs font-medium">{t('customer.connectedDevices')}</span><span className="text-xs font-bold text-primary">{Array.isArray(ontDevice.connectedHosts) ? ontDevice.connectedHosts.length : 0}</span></div>
@@ -585,7 +585,7 @@ export default function CustomerDashboard() {
                         <div className="flex items-center justify-between">
                           <div className="flex items-center gap-1.5">
                             <Wifi className="w-3 h-3 text-accent" />
-                            <span className="text-[11px] font-bold text-foreground truncate max-w-[130px]">{wlan.ssid || '(belum ada SSID)'}</span>
+                            <span className="text-[11px] font-bold text-foreground truncate max-w-[130px]">{wlan.ssid || '(لا يوجد SSID)'}</span>
                             <span className={`text-[11px] px-1.5 py-0.5 rounded font-bold ${wlan.enabled ? 'bg-success/20 text-success' : 'bg-muted text-muted-foreground'}`}>{wlan.band || (wlan.index >= 5 ? '5GHz' : '2.4GHz')}</span>
                           </div>
                           {!isEditing && (
@@ -609,13 +609,13 @@ export default function CustomerDashboard() {
                               <button onClick={handleUpdateWifi} disabled={updatingWifi} className="flex-1 px-2 py-1 ao-gradient-primary text-white text-[11px] rounded disabled:opacity-50 flex items-center justify-center gap-1">
                                 {updatingWifi ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}{t('common.save')}
                               </button>
-                              <button onClick={() => { setEditingWifi(null); setWifiForm({ ssid: '', password: '' }); }} className="px-2 py-1 border text-[11px] rounded" aria-label="Cancel"><X className="w-3 h-3" /></button>
+                              <button onClick={() => { setEditingWifi(null); setWifiForm({ ssid: '', password: '' }); }} className="px-2 py-1 border text-[11px] rounded" aria-label="إلغاء"><X className="w-3 h-3" /></button>
                             </div>
                           </div>
                         )}
                         {wlanDevices.length > 0 && (
                           <div className="pt-1 border-t border-border/50 space-y-1">
-                            <p className="text-[11px] text-muted-foreground">{wlanDevices.length} perangkat terhubung</p>
+                            <p className="text-[11px] text-muted-foreground">الأجهزة المتصلة: {wlanDevices.length}</p>
                             {wlanDevices.map((device: ConnectedDevice, idx: number) => (
                               <div key={idx} className="flex items-center gap-2 bg-muted/50 rounded px-2 py-1">
                                 <div className="w-1.5 h-1.5 rounded-full bg-green-500 shrink-0" />
@@ -646,7 +646,7 @@ export default function CustomerDashboard() {
               </div>
               <h2 className="text-[15px] font-semibold text-foreground">{t('customer.invoices')}</h2>
             </div>
-            <button onClick={() => router.push('/customer/invoices')} className="text-[11px] text-primary hover:underline">Semua</button>
+            <button onClick={() => router.push('/customer/invoices')} className="text-[11px] text-primary hover:underline">الكل</button>
           </div>
           
           {invoices.length === 0 ? <div className="text-center py-4 text-muted-foreground text-xs"><Receipt className="w-8 h-8 mx-auto mb-1 opacity-30" /><p>{t('customer.noInvoices')}</p></div>
@@ -663,13 +663,13 @@ export default function CustomerDashboard() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center justify-between mb-0.5">
                           <p className="font-mono text-xs font-semibold text-foreground truncate">{invoice.invoiceNumber}</p>
-                          {isPaid ? <span className="px-1.5 py-0.5 bg-success/20 text-success text-[11px] rounded-full font-bold flex-shrink-0">Lunas</span>
-                          : isCancelled ? <span className="px-1.5 py-0.5 bg-muted text-muted-foreground text-[11px] rounded-full font-bold flex-shrink-0">Batal</span>
-                          : isOverdue ? <span className="px-1.5 py-0.5 bg-destructive/20 text-destructive text-[11px] rounded-full font-bold flex-shrink-0">Terlambat</span>
-                          : <span className="px-1.5 py-0.5 bg-warning/20 text-warning text-[11px] rounded-full font-bold flex-shrink-0">Belum Bayar</span>}
+                          {isPaid ? <span className="px-1.5 py-0.5 bg-success/20 text-success text-[11px] rounded-full font-bold flex-shrink-0">مسددة</span>
+                          : isCancelled ? <span className="px-1.5 py-0.5 bg-muted text-muted-foreground text-[11px] rounded-full font-bold flex-shrink-0">ملغاة</span>
+                          : isOverdue ? <span className="px-1.5 py-0.5 bg-destructive/20 text-destructive text-[11px] rounded-full font-bold flex-shrink-0">متأخرة</span>
+                          : <span className="px-1.5 py-0.5 bg-warning/20 text-warning text-[11px] rounded-full font-bold flex-shrink-0">غير مسددة</span>}
                         </div>
                         <div className="flex items-center justify-between">
-                          <p className="text-[11px] text-muted-foreground">JT {formatWIB(invoice.dueDate, 'd MMM yyyy')}</p>
+                          <p className="text-[11px] text-muted-foreground">الاستحقاق: {formatWIB(invoice.dueDate, 'd MMM yyyy')}</p>
                           <p className="text-xs font-bold text-foreground">{formatCurrency(invoice.amount)}</p>
                         </div>
                       </div>
@@ -677,7 +677,7 @@ export default function CustomerDashboard() {
                         <div className="flex flex-col gap-1 ml-1 flex-shrink-0">
                           {invoice.paymentLink && !invoice.paymentLink.includes('localhost') ? (
                             <button onClick={() => window.open(invoice.paymentLink ?? undefined, '_blank', 'noopener,noreferrer')} className="px-2.5 py-2 min-h-[36px] ao-gradient-primary text-white text-[11px] font-bold rounded-lg flex items-center gap-0.5">
-                              Bayar <ExternalLink className="w-3 h-3" />
+                              دفع <ExternalLink className="w-3 h-3" />
                             </button>
                           ) : (
                             <button onClick={() => handleRegeneratePayment(invoice.id, invoice.invoiceNumber)} disabled={generatingPayment === invoice.id} className="px-2.5 py-2 min-h-[36px] bg-yellow-500 text-black text-[11px] font-bold rounded-lg disabled:opacity-50">
@@ -690,7 +690,7 @@ export default function CustomerDashboard() {
                         </div>
                       )}
                       {!isPaid && !isCancelled && invoice.manualPaymentStatus === 'pending' && (
-                        <span className="text-[11px] text-warning font-medium ml-1">Menunggu...</span>
+                        <span className="text-[11px] text-warning font-medium ml-1">بانتظار التأكيد...</span>
                       )}
                     </div>
                   </div>
@@ -708,17 +708,17 @@ export default function CustomerDashboard() {
             <div className="p-5">
               <div className="flex items-center justify-between mb-4">
                 <div>
-                  <h3 className="text-sm font-bold text-foreground">Kirim Bukti Transfer</h3>
+                  <h3 className="text-sm font-bold text-foreground">إرسال إثبات التحويل</h3>
                   <p className="text-[11px] text-muted-foreground mt-0.5">{manualPayModal.invoiceNumber} - {formatCurrency(manualPayModal.amount)}</p>
                 </div>
-                <button onClick={() => setManualPayModal(null)} className="p-1.5 rounded-lg bg-muted/20 hover:bg-muted/40 border border-border/50" aria-label="Tutup">
+                <button onClick={() => setManualPayModal(null)} className="p-1.5 rounded-lg bg-muted/20 hover:bg-muted/40 border border-border/50" aria-label="إغلاق">
                   <X className="w-4 h-4 text-muted-foreground" />
                 </button>
               </div>
               <div className="space-y-3">
                 {/* Admin bank account selector */}
                 <div>
-                  <label className="text-xs font-bold text-foreground mb-1.5 block">Transfer ke Rekening *</label>
+                  <label className="text-xs font-bold text-foreground mb-1.5 block">التحويل إلى الحساب *</label>
                   {adminBankAccounts.length > 0 ? (
                     <div className="space-y-2">
                       {adminBankAccounts.map((acc, i) => (
@@ -738,36 +738,36 @@ export default function CustomerDashboard() {
                           <div>
                             <p className="text-xs font-bold text-foreground">{acc.bankName}</p>
                             <p className="font-mono text-sm text-cyan-700 dark:text-cyan-300 tracking-wider mt-0.5">{acc.accountNumber}</p>
-                            <p className="text-[11px] text-muted-foreground mt-0.5">a/n {acc.accountName}</p>
+                            <p className="text-[11px] text-muted-foreground mt-0.5">باسم {acc.accountName}</p>
                           </div>
                           {selectedAdminBank === acc && <Check className="w-4 h-4 text-cyan-600 dark:text-cyan-400 flex-shrink-0" />}
                         </button>
                       ))}
                     </div>
                   ) : (
-                    <input type="text" placeholder="Contoh: BCA, BNI, Mandiri..." value={manualForm.bankName} onChange={e => setManualForm(f => ({ ...f, bankName: e.target.value }))} className="w-full px-3 py-2 bg-muted/20 border border-border/50 rounded-lg text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60" />
+                    <input type="text" placeholder="مثل BCA أو BNI أو Mandiri..." value={manualForm.bankName} onChange={e => setManualForm(f => ({ ...f, bankName: e.target.value }))} className="w-full px-3 py-2 bg-muted/20 border border-border/50 rounded-lg text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60" />
                   )}
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-foreground mb-1.5 block">Nama Pengirim *</label>
-                  <input type="text" placeholder="Nama sesuai rekening" value={manualForm.accountName} onChange={e => setManualForm(f => ({ ...f, accountName: e.target.value }))} className="w-full px-3 py-2 bg-muted/20 border border-border/50 rounded-lg text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60" />
+                  <label className="text-xs font-bold text-foreground mb-1.5 block">اسم المرسل *</label>
+                  <input type="text" placeholder="الاسم المطابق للحساب" value={manualForm.accountName} onChange={e => setManualForm(f => ({ ...f, accountName: e.target.value }))} className="w-full px-3 py-2 bg-muted/20 border border-border/50 rounded-lg text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60" />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-foreground mb-1.5 block">Catatan <span className="text-muted-foreground font-normal">(opsional)</span></label>
-                  <textarea placeholder="Catatan tambahan..." value={manualForm.notes} onChange={e => setManualForm(f => ({ ...f, notes: e.target.value }))} rows={2} className="w-full px-3 py-2 bg-muted/20 border border-border/50 rounded-lg text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60 resize-none" />
+                  <label className="text-xs font-bold text-foreground mb-1.5 block">ملاحظات <span className="text-muted-foreground font-normal">(اختياري)</span></label>
+                  <textarea placeholder="ملاحظات إضافية..." value={manualForm.notes} onChange={e => setManualForm(f => ({ ...f, notes: e.target.value }))} rows={2} className="w-full px-3 py-2 bg-muted/20 border border-border/50 rounded-lg text-xs text-foreground placeholder-muted-foreground focus:outline-none focus:border-primary/60 resize-none" />
                 </div>
                 <div>
-                  <label className="text-xs font-bold text-foreground mb-1.5 block">Bukti Transfer *</label>
+                  <label className="text-xs font-bold text-foreground mb-1.5 block">إثبات التحويل *</label>
                   <input type="file" accept="image/*" onChange={e => setManualForm(f => ({ ...f, file: e.target.files?.[0] ?? null }))} className="w-full text-xs text-muted-foreground file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-primary/20 file:text-primary hover:file:bg-primary/30 cursor-pointer" />
                   {manualForm.file && <p className="text-[11px] text-success mt-1 flex items-center gap-1"><Check className="w-3 h-3" /> {manualForm.file.name}</p>}
                 </div>
               </div>
               <div className="flex gap-2 mt-4">
                 <button onClick={() => { setManualPayModal(null); setManualForm({ bankName: '', accountName: '', notes: '', file: null }); setSelectedAdminBank(null); }} className="flex-1 py-2.5 bg-muted/20 hover:bg-muted/30 border border-border/50 rounded-lg text-xs font-bold text-muted-foreground transition-colors">
-                  Batal
+                  إلغاء
                 </button>
                 <button onClick={handleSubmitManual} disabled={submittingManual || !(selectedAdminBank || manualForm.bankName.trim()) || !manualForm.accountName.trim() || !manualForm.file} className="flex-1 py-2.5 bg-primary/20 hover:bg-primary/30 border border-primary/40 rounded-lg text-xs font-bold text-primary transition-colors disabled:opacity-50 flex items-center justify-center gap-1.5">
-                  {submittingManual ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />Mengirim...</> : <><Upload className="w-3.5 h-3.5" />Kirim Bukti</>}
+                  {submittingManual ? <><Loader2 className="w-3.5 h-3.5 animate-spin" />جارٍ الإرسال...</> : <><Upload className="w-3.5 h-3.5" />إرسال الإثبات</>}
                 </button>
               </div>
             </div>

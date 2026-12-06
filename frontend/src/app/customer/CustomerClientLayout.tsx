@@ -27,16 +27,16 @@ interface MenuItem {
 }
 
 const menuItems: MenuItem[] = [
-  { name: 'Beranda',             href: '/customer',           icon: Home },
-  { name: 'Riwayat Bayar',      href: '/customer/history',   icon: Receipt },
-  { name: 'Tagihan',            href: '/customer/invoices',  icon: FileText },
-  { name: 'Perpanjang Paket',   href: '/customer/renewal',   icon: RefreshCcw },
+  { name: 'الرئيسية',             href: '/customer',           icon: Home },
+  { name: 'سجل المدفوعات',      href: '/customer/history',   icon: Receipt },
+  { name: 'الفواتير',            href: '/customer/invoices',  icon: FileText },
+  { name: 'تجديد الباقة',   href: '/customer/renewal',   icon: RefreshCcw },
   { name: 'WiFi',               href: '/customer/wifi',      icon: Wifi },
-  { name: 'Speed Test',         href: '/customer/speedtest', icon: Gauge },
-  { name: 'Bantuan',            href: '/customer/tickets',   icon: MessageSquare },
-  { name: 'Ajak Teman',         href: '/customer/referral',  icon: Gift },
-  { name: 'Berhenti Langganan', href: '/customer/suspend',   icon: PauseCircle },
-  { name: 'Akun',        href: '/customer/profile',   icon: User },
+  { name: 'اختبار السرعة',         href: '/customer/speedtest', icon: Gauge },
+  { name: 'الدعم',            href: '/customer/tickets',   icon: MessageSquare },
+  { name: 'دعوة الأصدقاء',         href: '/customer/referral',  icon: Gift },
+  { name: 'إيقاف الاشتراك', href: '/customer/suspend',   icon: PauseCircle },
+  { name: 'الحساب',        href: '/customer/profile',   icon: User },
 ];
 
 interface NotifEvent {
