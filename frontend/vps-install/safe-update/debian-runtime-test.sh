@@ -90,6 +90,8 @@ pm2 jlist | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on(
 route="$origin/api/admin/system/changelog"
 [ "$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' "$route?action=status")" = 401 ]
 [ "$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"action":"update"}' "$route")" = 401 ]
+# Real authenticated authorization using synthetic DB users and short-lived signed fixture sessions.
+node "$ROOT/backend/tests/server-update-auth-fixture.mjs" "$origin"
 # Actual DB outage must make the real health API fail closed, then recover.
 service mariadb stop
 failed=false
