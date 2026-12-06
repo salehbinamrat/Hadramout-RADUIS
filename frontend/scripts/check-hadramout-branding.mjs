@@ -165,10 +165,10 @@ for (const [name, urls] of [
 }
 
 
-test('Arabic dictionary preserves all keys and placeholders in translated sections', () => {
+test('Arabic dictionary covers every original key and preserves placeholders', () => {
   const id = JSON.parse(read('frontend/src/locales/id.json'));
   const ar = JSON.parse(read('frontend/src/locales/ar.json'));
-  const placeholders = (s) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  const placeholders = (s) => [...s.matchAll(/\{\{[^{}]+\}\}|\{[^{}]+\}/g)].map(m => m[0]).sort();
   function checkSection(source, translated, prefix) {
     assert.deepEqual(Object.keys(translated).sort(), Object.keys(source).sort(), prefix);
     for (const key of Object.keys(source)) {
@@ -182,8 +182,6 @@ test('Arabic dictionary preserves all keys and placeholders in translated sectio
       }
     }
   }
-  for (const section of ['common', 'auth', 'nav', 'dashboard', 'invoices', 'sessions', 'table', 'time', 'errors', 'customerNav', 'hotspot', 'evoucher', 'agent', 'pppoe', 'network', 'settings', 'system', 'radius', 'management', 'keuangan', 'paymentGateway', 'manualPayment', 'manualPayments', 'payment', 'topup', 'laporan', 'invoicesImport', 'notifications', 'customer', 'whatsapp', 'emailSettings', 'customerPush', 'pushNotif', 'technician', 'task', 'ticket', 'inventory', 'techPortal', 'isolation', 'profile', 'userModal', 'referrals', 'isolatedUsers', 'suspendRequests', 'fiberCable', 'fiberCore', 'splicePoint', 'infrastruktur', 'olt', 'error']) {
-    checkSection(id[section], ar[section], section);
-  }
+  checkSection(id, ar, 'locale');
   assert.match(read('frontend/src/hooks/useTranslation.ts'), /getNestedValue\(arTranslations, key\)/);
 });
