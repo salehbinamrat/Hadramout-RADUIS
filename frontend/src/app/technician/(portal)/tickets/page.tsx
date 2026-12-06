@@ -18,7 +18,7 @@ import {
 import { useToast } from '@/components/cyberpunk/CyberToast';
 import { formatWIB } from '@/lib/timezone';
 import { useTranslation } from '@/hooks/useTranslation';
-import { apiAdmin } from '@/lib/api/client';
+import { apiAdmin, ApiError } from '@/lib/api/client';
 import { normalizeStoredCustomerWhatsApp } from '@/lib/customer-support-whatsapp';
 import {
   CategoryBadge,
@@ -134,8 +134,18 @@ export default function TechnicianTicketsPage() {
       if (!Array.isArray(data)) throw new Error('استجابة الرسائل غير صالحة');
       setMessages(data);
       if (!silent) setTimeout(() => { if (isCurrent()) threadEndRef.current?.scrollIntoView({ block: 'end' }); }, 50);
-    } catch {
-      if (isCurrent() && !silent) addToast({ type: 'error', title: 'تعذر تحميل رسائل التذكرة' });
+    } catch (error) {
+      if (!isCurrent()) return;
+      if (error instanceof ApiError && [401, 403, 404].includes(error.status)) {
+        // Revoked access must clear the active thread even during silent polling.
+        closeDetail();
+        ++listRequestRef.current;
+        setLoading(false);
+        setTickets(prev => error.status === 401 ? [] : prev.filter(ticket => ticket.id !== ticketId));
+        addToast({ type: 'error', title: 'لم تعد لديك صلاحية الوصول إلى هذه التذكرة.' });
+      } else if (!silent) {
+        addToast({ type: 'error', title: 'تعذر تحميل رسائل التذكرة' });
+      }
     } finally {
       if (isCurrent()) setMessagesLoading(false);
     }
