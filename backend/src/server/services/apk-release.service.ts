@@ -3,6 +3,7 @@ import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'fs';
 import { join } from 'path';
 import { getAppDir } from '@/server/app-version';
+import { apkGithubBase, selectApkAsset } from '@/server/update-source';
 import { readApkMeta, type ApkMeta } from '@/server/services/apk-meta';
 
 /**
@@ -199,9 +200,7 @@ export function saveApkRelease(target: ApkTarget, bytes: Buffer, uploadedBy?: st
 export type ApkSource = 'upload' | 'github';
 
 const SOURCE_PATH = join(DATA_DIR, 'source.json');
-const GITHUB_REPO = process.env.APK_GITHUB_REPO || 's4lfanet/salfanet-radius';
-const GITHUB_BASE = `https://github.com/${GITHUB_REPO}/releases/download/apk-latest`;
-const GITHUB_ASSET = /^salfanet-[a-z]+-[a-z0-9_-]+\.apk$/;
+const GITHUB_BASE = apkGithubBase(process.env.APK_GITHUB_REPO);
 const GITHUB_CACHE_MS = 10 * 60 * 1000;
 
 export function getApkSource(): ApkSource {
@@ -226,6 +225,7 @@ interface GithubManifest {
 const githubCache = new Map<ApkTarget, { at: number; manifest: GithubManifest | null }>();
 
 async function githubManifest(target: ApkTarget): Promise<GithubManifest | null> {
+  if (!GITHUB_BASE) return null;
   const hit = githubCache.get(target);
   if (hit && Date.now() - hit.at < GITHUB_CACHE_MS) return hit.manifest;
   let manifest: GithubManifest | null = null;
@@ -243,13 +243,12 @@ async function githubManifest(target: ApkTarget): Promise<GithubManifest | null>
   return manifest;
 }
 
-/** The GitHub build for this phone's ABI (arm64 when unknown), or null when none can be offered. */
+/** The GitHub build for this phone's ABI (arm64 when unspecified), or null when none can be offered. */
 export async function githubReleaseInfo(target: ApkTarget, abi?: string | null): Promise<ApkReleaseInfo | null> {
   const manifest = await githubManifest(target);
-  if (!manifest) return null;
-  const key = abi && manifest.files[abi] ? abi : 'arm64-v8a';
-  const file = manifest.files[key];
-  if (!file || !GITHUB_ASSET.test(file.name)) return null;
+  if (!manifest || !GITHUB_BASE) return null;
+  const file = selectApkAsset(manifest, target, abi);
+  if (!file) return null;
   return {
     target,
     label: APK_RELEASES[target].label,
