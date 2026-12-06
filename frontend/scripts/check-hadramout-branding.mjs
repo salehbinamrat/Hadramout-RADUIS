@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { parseVoucherWhatsAppInput, normalizeVoucherRecipient, parseManualWhatsAppInput } from '../../backend/src/lib/voucher-whatsapp-input.ts';
+import { sendWithRateLimit } from '../../backend/src/lib/utils/rateLimiter.ts';
+import { parseVoucherWhatsAppInput, normalizeVoucherRecipient, parseManualWhatsAppInput, normalizeStoredBroadcastRecipient } from '../../backend/src/lib/voucher-whatsapp-input.ts';
 import { printVouchersThermal } from '../src/lib/voucher-print.ts';
 import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient } from '../src/lib/customer-support-whatsapp.ts';
 
@@ -1836,4 +1837,36 @@ test('manual WhatsApp and provider test preserve permissions, rate limit and exp
   const provider = read('backend/src/app/api/whatsapp/providers/[id]/test/route.ts');
   for (const term of ["requirePermission('whatsapp.providers')", 'normalizeVoucherRecipient(body?.phone)', "countryCode: '0'", "case 'baileys':", 'http://127.0.0.1:${port}/send', 'message: testMessage, international: true', 'success = baileysRes.data.status === true', 'timeout: 30000', 'prisma.whatsapp_history.create', 'رسالة اختبار من حضرموت رايدوس']) assert.ok(provider.includes(term), term);
   assert.ok(!provider.includes("countryCode: '62'"));
+});
+
+
+test('stored broadcast phones require explicit country code, never infer from ambiguous digits', () => {
+  assert.equal(normalizeStoredBroadcastRecipient('+967 712 345 678'), '967712345678');
+  assert.equal(normalizeStoredBroadcastRecipient('00967 712345678'), '967712345678');
+  assert.equal(normalizeStoredBroadcastRecipient('+628123456789'), '628123456789');
+  for (const bad of [null, undefined, '', '712345678', '967712345678', '628123456789', '08123456789', '+0123456789', '+967712345678,628123456789', '+123']) assert.equal(normalizeStoredBroadcastRecipient(bad), null, String(bad));
+});
+test('rate limiter correlates duplicate phone results with distinct invoice identities', async () => {
+  const messages = [{ phone: '967712345678', message: 'first', data: { invoiceId: 'A' } }, { phone: '967712345678', message: 'second', data: { invoiceId: 'B' } }];
+  const result = await sendWithRateLimit(messages, async m => { if (m.data.invoiceId === 'A') throw new Error('test failure'); }, { messagesPerBatch: 2, delayBetweenMessages: 0, delayBetweenBatches: 0 });
+  assert.equal(result.sent, 1);
+  assert.equal(result.failed, 1);
+  assert.deepEqual(result.results.map(r => [r.data.invoiceId, r.success]), [['A', false], ['B', true]]);
+});
+test('broadcast routes retain permission and record invalid recipients and per-record results', () => {
+  const general = read('backend/src/app/api/whatsapp/broadcast/route.ts');
+  const invoice = read('backend/src/app/api/whatsapp/broadcast-invoice/route.ts');
+  for (const page of [general, invoice]) {
+    assert.ok(page.includes("requirePermission('whatsapp.broadcast')"));
+    assert.ok(page.includes('normalizeStoredBroadcastRecipient('));
+    assert.ok(page.includes('results.whatsapp.failed++'));
+    assert.ok(page.includes('results.whatsapp.failed += waResult.failed'));
+    assert.ok(page.includes('results.whatsapp.details.push('));
+    assert.ok(!page.includes('messagesToSend.find(m => m.phone === r.phone)'));
+    assert.ok(page.includes("channel === 'email' || channel === 'both'"));
+  }
+  for (const term of ['sendBroadcast(messagesToSend, true)', 'reference: user.id', "detailsById.get(r.reference ?? '')"]) assert.ok(general.includes(term), term);
+  for (const term of ['international: true', 'invoiceId: r.data?.invoiceId', 'sendWithRateLimit(', 'data: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber }']) assert.ok(invoice.includes(term), term);
+  const svc = read('backend/src/server/services/notifications/whatsapp.service.ts');
+  for (const term of ['this.sendBroadcastViaKirimi(provider, messages, international)', 'international ? msg.phone : this.cleanPhone(msg.phone)', 'reference: msg.reference', 'reference: g.reference', 'international && group.length === 1', 'this.sendMessage({ phone: msg.phone, message: msg.message, international })']) assert.ok(svc.includes(term), term);
 });

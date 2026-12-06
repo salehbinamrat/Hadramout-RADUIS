@@ -5,6 +5,7 @@ import { requirePermission } from '@/server/middleware/api-auth';
 import { formatWIB } from '@/lib/timezone';
 import { randomBytes } from 'crypto';
 import { WhatsAppService } from '@/server/services/notifications/whatsapp.service';
+import { normalizeStoredBroadcastRecipient } from '@/lib/voucher-whatsapp-input';
 import { EmailService } from '@/server/services/notifications/email.service';
 
 interface BroadcastInvoiceRequest {
@@ -164,12 +165,24 @@ export async function POST(request: NextRequest) {
             invoiceId: invoice.id,
             invoiceNumber: invoice.invoiceNumber,
             customerName: invoice.customerName,
+            data: { invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber },
           };
+        }).flatMap(msg => {
+          const phone = normalizeStoredBroadcastRecipient(msg.phone);
+          if (!phone) {
+            results.whatsapp.failed++;
+            results.whatsapp.details.push({ ...msg.data, phone: msg.phone, success: false, error: 'رقم الهاتف المخزن يحتاج صيغة دولية صريحة (+ أو 00)' });
+            return [];
+          }
+          return [{ ...msg, phone }];
         });
 
-      // Track invoices without phone numbers
+      // Track invoices without phone numbers, even when none can be sent.
       const invoicesWithoutPhone = invoiceDataList.filter(({ invoice }) => !invoice.customerPhone);
       results.whatsapp.skipped = invoicesWithoutPhone.length;
+      results.whatsapp.details.push(...invoicesWithoutPhone.map(({ invoice }) => ({
+        invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, phone: null, success: false, error: 'لا يوجد رقم هاتف',
+      })));
 
       if (messagesToSend.length > 0) {
         console.log(`[Invoice Broadcast] Sending WhatsApp to ${messagesToSend.length} customers`);
@@ -182,6 +195,7 @@ export async function POST(request: NextRequest) {
             const sendResult = await WhatsAppService.sendMessage({
               phone: msg.phone,
               message: msg.message,
+              international: true,
             });
             return sendResult;
           },
@@ -191,15 +205,15 @@ export async function POST(request: NextRequest) {
           }
         );
 
-        results.whatsapp.sent = waResult.sent;
-        results.whatsapp.failed = waResult.failed;
-        results.whatsapp.details = waResult.results.map(r => ({
-          invoiceId: messagesToSend.find(m => m.phone === r.phone)?.invoiceId,
-          invoiceNumber: messagesToSend.find(m => m.phone === r.phone)?.invoiceNumber,
+        results.whatsapp.sent += waResult.sent;
+        results.whatsapp.failed += waResult.failed;
+        results.whatsapp.details.push(...waResult.results.map(r => ({
+          invoiceId: r.data?.invoiceId,
+          invoiceNumber: r.data?.invoiceNumber,
           phone: r.phone,
           success: r.success,
           error: r.error,
-        }));
+        })));
       }
     }
 

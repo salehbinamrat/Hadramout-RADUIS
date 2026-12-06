@@ -37,3 +37,9 @@ export function parseManualWhatsAppInput(body: unknown): { phone: string; messag
   if (!phone || typeof input.message !== 'string' || !input.message.trim()) return null;
   return { phone, message: input.message };
 }
+
+/** Stored contacts are not necessarily international; require an explicit country prefix. */
+export function normalizeStoredBroadcastRecipient(value: unknown): string | null {
+  if (typeof value !== 'string' || !/^(?:\+|00)/.test(value.trim())) return null;
+  return normalizeVoucherRecipient(value);
+}
