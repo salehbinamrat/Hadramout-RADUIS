@@ -1,6 +1,6 @@
 #!/bin/bash
 # Real systemd lifecycle on a disposable hosted CI runner, not a production VM.
-# Only the request wrapper and pre-swap recovery are production implementations.
+# Request, boot recovery and directory restoration use production implementations.
 # The running update itself is simulated, so no release is approved or installed.
 set -Eeuo pipefail
 umask 077
@@ -21,10 +21,13 @@ for unit in "${units[@]}"; do
 done
 # 'nobody' exists on hosted runners and cannot be used for privileged commands.
 id nobody >/dev/null
+fixture_paths=()
 cleanup() {
+  if [ -n "${app_user:-}" ]; then systemctl stop "hadramout-update-verify@$app_user.service" >/dev/null 2>&1 || true;fi
   systemctl stop hadramout-update.service hadramout-update-failure-recover.service hadramout-update-recover.service hadramout-update-verify@nobody.service >/dev/null 2>&1 || true
   for unit in "${units[@]}"; do rm -f -- "/etc/systemd/system/$unit";done
   rm -f -- "$REQUEST"
+  if [ "${#fixture_paths[@]}" -gt 0 ];then rm -rf -- "${fixture_paths[@]}";fi
   rm -rf -- "$STATE" "$LIB" "$CONFIG"
   systemctl daemon-reload >/dev/null 2>&1 || true
 }
@@ -43,6 +46,7 @@ install -m 755 "$tool/request.sh" "$REQUEST"
 install -m 755 "$tool/worker.sh" "$LIB/actual-worker.sh"
 install -m 755 "$tool/http-health.sh" "$LIB/http-health.sh"
 install -m 755 "$tool/verify-recovery.sh" "$LIB/verify-recovery.sh"
+install -m 755 "$tool/swap-dirs.sh" "$LIB/swap-dirs.sh"
 install -m 755 "$tool/failure-recover.sh" "$LIB/failure-recover.sh"
 # Preserve exact service and recovery unit files. The worker fixture holds the
 # real worker lock and delegates recovery to the unmodified production worker.
@@ -129,3 +133,4 @@ printf '{"phase":"running","step":"preflight","targetCommit":"%s"}\n' "$b" >"$ST
 systemctl start hadramout-update-recover.service
 assert_status error "$b" interrupted
 echo 'PASS: real systemd asynchronous request, duplicate/invalid/non-root denial, whole-cgroup SIGKILL and independent OnFailure recovery, next request, journal guard and boot recovery unit. No real directory swap or reboot.'
+source "$tool/systemd-boot-swap-test.sh"
