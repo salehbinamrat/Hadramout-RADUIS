@@ -28,27 +28,27 @@ class _MainShellState extends State<MainShell> {
   static const _tabs = <(Widget, NavigationDestination, String?)>[
     (
       GuideScope(path: '/admin', child: DashboardScreen()),
-      NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded), label: 'Beranda'),
+      NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded), label: 'الرئيسية'),
       null,
     ),
     (
       GuideScope(path: '/admin/pppoe/users', child: PppoeListScreen()),
-      NavigationDestination(icon: Icon(Icons.people_alt_outlined), selectedIcon: Icon(Icons.people_alt_rounded), label: 'Pelanggan'),
+      NavigationDestination(icon: Icon(Icons.people_alt_outlined), selectedIcon: Icon(Icons.people_alt_rounded), label: 'المشتركون'),
       'customers.view',
     ),
     (
       GuideScope(path: '/admin/network/unified-map', child: NetworkHubScreen()),
-      NavigationDestination(icon: Icon(Icons.hub_outlined), selectedIcon: Icon(Icons.hub_rounded), label: 'Jaringan'),
+      NavigationDestination(icon: Icon(Icons.hub_outlined), selectedIcon: Icon(Icons.hub_rounded), label: 'الشبكات'),
       'network.view',
     ),
     (
       GuideScope(path: '/admin/tickets', child: TicketListScreen()),
-      NavigationDestination(icon: Icon(Icons.support_agent_outlined), selectedIcon: Icon(Icons.support_agent_rounded), label: 'Tiket'),
+      NavigationDestination(icon: Icon(Icons.support_agent_outlined), selectedIcon: Icon(Icons.support_agent_rounded), label: 'التذاكر'),
       'customers.view',
     ),
     (
       MoreMenuScreen(),
-      NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Lainnya'),
+      NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'المزيد'),
       null,
     ),
   ];

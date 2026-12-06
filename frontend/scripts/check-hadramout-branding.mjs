@@ -163,3 +163,19 @@ for (const [name, urls] of [
     }
   });
 }
+
+
+test('Arabic dictionary covers the complete common, auth and navigation sections', () => {
+  const id = JSON.parse(read('frontend/src/locales/id.json'));
+  const ar = JSON.parse(read('frontend/src/locales/ar.json'));
+  const placeholders = (s) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
+  for (const section of ['common', 'auth', 'nav']) {
+    assert.deepEqual(Object.keys(ar[section]).sort(), Object.keys(id[section]).sort());
+    for (const key of Object.keys(id[section])) {
+      assert.equal(typeof ar[section][key], 'string');
+      assert.ok(ar[section][key].trim());
+      assert.deepEqual(placeholders(ar[section][key]), placeholders(id[section][key]), section + '.' + key);
+    }
+  }
+  assert.match(read('frontend/src/hooks/useTranslation.ts'), /getNestedValue\(arTranslations, key\)/);
+});

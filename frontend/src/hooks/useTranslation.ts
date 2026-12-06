@@ -1,10 +1,12 @@
 'use client';
 
 import idTranslations from '@/locales/id.json';
+import arTranslations from '@/locales/ar.json';
 
-export type Locale = 'id';
+export type Locale = 'ar' | 'id';
 
 const translations = {
+  ar: arTranslations,
   id: idTranslations,
 } as const;
 
@@ -26,12 +28,13 @@ function getNestedValue(obj: unknown, path: string): string {
   return typeof result === 'string' ? result : path;
 }
 
-// Translation function with interpolation (Indonesian only)
+// Arabic first during staged localization; untranslated keys retain their original values.
 function translate(
   key: string,
   params?: Record<string, string | number>
 ): string {
-  let text = getNestedValue(idTranslations, key);
+  let text = getNestedValue(arTranslations, key);
+  if (text === key) text = getNestedValue(idTranslations, key);
   
   if (params) {
     Object.entries(params).forEach(([k, v]) => {
@@ -50,9 +53,10 @@ export function useTranslation() {
   
   return {
     t,
-    locale: 'id' as const,
+    locale: 'ar' as const,
     setLocale: (_newLocale: string) => {},
-    isID: true,
+    isID: false,
+    isAR: true,
     isEN: false,
   };
 }
