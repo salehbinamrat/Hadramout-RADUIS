@@ -9,10 +9,14 @@ String? normalizeHadramoutServer(String raw) {
   final uri = Uri.tryParse(candidate);
   if (uri == null || !['http', 'https'].contains(uri.scheme) ||
       uri.host.isEmpty || uri.userInfo.isNotEmpty || uri.hasQuery ||
-      uri.hasFragment || (uri.path.isNotEmpty && uri.path != '/')) return null;
+      uri.hasFragment || (uri.path.isNotEmpty && uri.path != '/')) {
+    return null;
+  }
   final host = uri.host.toLowerCase().replaceAll(RegExp(r'\.+$'), '');
   if (host.isEmpty || host.endsWith('.invalid') || host == 'invalid' ||
-      host == 'salfa.my.id' || host.endsWith('.salfa.my.id')) return null;
+      host == 'salfa.my.id' || host.endsWith('.salfa.my.id')) {
+    return null;
+  }
   try {
     return uri.origin;
   } on StateError {
