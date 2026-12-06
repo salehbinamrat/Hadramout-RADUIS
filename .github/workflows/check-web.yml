@@ -35,10 +35,12 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Install isolated fixture dependencies
-        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client util-linux
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client util-linux nginx curl nodejs
       - uses: actions/checkout@v4
       - name: Verify backup restore and rollback on synthetic Debian fixture
         run: bash frontend/vps-install/safe-update/debian-fixture-test.sh
+      - name: Verify actual Nginx proxy and fail-closed health checks
+        run: bash frontend/vps-install/safe-update/nginx-fixture-test.sh
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15

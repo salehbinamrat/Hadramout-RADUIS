@@ -182,7 +182,11 @@ test('server success and recovered release require actual standard Nginx loopbac
   const worker=read('../../frontend/vps-install/safe-update/worker.sh');
   const boot=read('../../frontend/vps-install/safe-update/bootstrap.sh');
   const unit=read('../../frontend/vps-install/safe-update/hadramout-update-verify@.service');
-  for(const check of ['systemctl is-active --quiet nginx','nginx -t','http://127.0.0.1/admin/login','http://127.0.0.1/api/health','v.commit!==e','v.dbReady!==true']) assert.ok(worker.includes(check),check);
+  const proxy=read('../../frontend/vps-install/safe-update/http-health.sh');
+  for(const check of ['systemctl is-active --quiet nginx','nginx -t','verify_proxy_health "$expected" http://127.0.0.1']) assert.ok(worker.includes(check),check);
+  for(const check of ['/admin/login','/api/health','v.commit!==e','v.dbReady!==true']) assert.ok(proxy.includes(check),check);
+  assert.ok(boot.includes('http-health.sh'));
+  assert.ok(worker.includes('source "$LIB/http-health.sh"'));
   assert.match(boot,/freeradius nginx flock/);
   assert.match(unit,/After=.*nginx\.service/);
   assert.ok(worker.indexOf('health "$TARGET"')<worker.indexOf('status done complete'));

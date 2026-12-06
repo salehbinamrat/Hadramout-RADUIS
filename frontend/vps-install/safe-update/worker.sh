@@ -52,21 +52,20 @@ status() {
   sync -f "$STATE"
 }
 step() { STEP=$1;status running "$STEP" "" ""; }
+source "$LIB/http-health.sh"
 health() {
   local expected=$1
   for i in $(seq 1 45); do
-    if curl --silent --fail --max-time 3 http://127.0.0.1:3000/admin/login >/dev/null &&
-       curl --silent --fail --max-time 3 http://127.0.0.1:3001/api/health |
+    if [ "$(curl --noproxy '*' --silent --fail --max-time 3 --output /dev/null --write-out '%{http_code}' http://127.0.0.1:3000/admin/login)" = 200 ] &&
+       curl --noproxy '*' --silent --fail --max-time 3 http://127.0.0.1:3001/api/health |
        node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{let v=JSON.parse(s);let e=process.argv[1];if(v.status!=="ok"||(e&&(v.commit!==e||v.dbReady!==true)))process.exit(1)}catch{process.exit(1)}})' "$expected" &&
        all_online "${SERVICES[@]}" &&
        systemctl is-active --quiet nginx &&
        nginx -t >/dev/null 2>&1 &&
-       [ "$(curl --noproxy '*' --silent --fail --max-time 3 --output /dev/null --write-out '%{http_code}' http://127.0.0.1/admin/login)" = 200 ] &&
-       curl --noproxy '*' --silent --fail --max-time 3 http://127.0.0.1/api/health |
-       node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{let v=JSON.parse(s);let e=process.argv[1];if(v.status!=="ok"||(e&&(v.commit!==e||v.dbReady!==true)))process.exit(1)}catch{process.exit(1)}})' "$expected" &&
+       verify_proxy_health "$expected" http://127.0.0.1 &&
        systemctl is-active --quiet freeradius &&
        mariadb --no-defaults --protocol=socket --socket=/run/mysqld/mysqld.sock -uroot --execute='SELECT 1' >/dev/null; then
-      if [ -z "$expected" ] || curl --silent --fail --max-time 3 http://127.0.0.1:3000/api/hadramout-health |
+      if [ -z "$expected" ] || curl --noproxy '*' --silent --fail --max-time 3 http://127.0.0.1:3000/api/hadramout-health |
         node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{if(JSON.parse(s).commit!==process.argv[1])process.exit(1)}catch{process.exit(1)}})' "$expected"; then
         freeradius -XC >/dev/null 2>&1 && return 0
       fi
