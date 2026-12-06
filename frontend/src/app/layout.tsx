@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono, Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { ClientProviders } from "@/components/client-providers";
 import { QueryProvider } from "@/components/providers/QueryProvider";
@@ -7,32 +6,6 @@ import { getCompanyInfo } from "@/lib/api/server";
 import { displayCompanyName } from "@/lib/hadramout-display-brand";
 
 export const dynamic = 'force-dynamic';
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-  preload: false,
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-  preload: false,
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  variable: "--font-jakarta",
-  subsets: ["latin"],
-  weight: "variable",
-  display: "swap",
-});
-
-const outfit = Outfit({
-  variable: "--font-outfit",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600", "700"],
-  preload: false,
-});
 
 export async function generateMetadata(): Promise<Metadata> {
   const company = await getCompanyInfo();
@@ -114,7 +87,7 @@ export default function RootLayout({
         <link rel="apple-touch-icon" href="/api/pwa/icon?size=180&maskable=1" />
       </head>
       <body
-        className={`${jakarta.variable} ${geistSans.variable} ${geistMono.variable} ${outfit.variable} antialiased`}
+        className="antialiased"
       >
         <QueryProvider>
           {children}
