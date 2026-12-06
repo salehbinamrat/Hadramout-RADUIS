@@ -19,7 +19,7 @@ export default function TicketAttachments({ attachments }: { attachments?: strin
     <div>
       <div className="flex items-center gap-2 mb-2">
         <Paperclip size={14} className="text-cyan-400" />
-        <p className="text-xs text-muted-foreground">Lampiran ({files.length})</p>
+        <p className="text-xs text-muted-foreground">المرفقات ({files.length})</p>
       </div>
       <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
         {files.map((url, idx) =>
@@ -38,7 +38,7 @@ export default function TicketAttachments({ attachments }: { attachments?: strin
             <a key={url} href={url} target="_blank" rel="noopener noreferrer" className="block aspect-square">
               <img
                 src={url}
-                alt={`Lampiran ${idx + 1}`}
+                alt={`مرفق ${idx + 1}`}
                 loading="lazy"
                 className="w-full h-full object-cover rounded-lg border border-border hover:border-cyan-500/40"
               />

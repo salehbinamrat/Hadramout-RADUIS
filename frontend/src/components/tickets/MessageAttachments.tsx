@@ -18,7 +18,7 @@ export default function MessageAttachments({ attachments }: { attachments?: stri
     <div className="mt-2 flex flex-wrap gap-2">
       {files.map((url, index) => {
         const isPdf = url.toLowerCase().endsWith('.pdf');
-        const label = isPdf ? `Buka PDF ${index + 1}` : `Buka foto ${index + 1}`;
+        const label = isPdf ? `فتح PDF ${index + 1}` : `فتح الصورة ${index + 1}`;
         return (
           <a
             key={url}
@@ -34,7 +34,7 @@ export default function MessageAttachments({ attachments }: { attachments?: stri
                 PDF {index + 1}
               </span>
             ) : (
-              <img src={url} alt={`Foto ${index + 1}`} loading="lazy" className="h-full w-full object-cover" />
+              <img src={url} alt={`صورة ${index + 1}`} loading="lazy" className="h-full w-full object-cover" />
             )}
           </a>
         );

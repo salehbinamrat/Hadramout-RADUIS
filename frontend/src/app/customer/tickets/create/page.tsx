@@ -20,7 +20,7 @@ export default function CreateTicketPage() {
   const { t } = useTranslation();
   const router = useRouter();
   const { addToast } = useToast();
-  const toastError = (msg: string) => addToast({ type: 'error', title: 'Gagal', description: msg, duration: 8000 });
+  const toastError = (msg: string) => addToast({ type: 'error', title: 'فشل', description: msg, duration: 8000 });
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
   const [ticketNumber, setTicketNumber] = useState('');
@@ -130,7 +130,7 @@ export default function CreateTicketPage() {
 
   const handleGetGPS = () => {
     if (!navigator.geolocation) {
-      toastError('Browser tidak mendukung GPS');
+      toastError('لا يدعم المتصفح تحديد الموقع GPS');
       return;
     }
     setGpsLoading(true);
@@ -144,7 +144,7 @@ export default function CreateTicketPage() {
         setGpsLoading(false);
       },
       () => {
-        toastError('Gagal mendapatkan lokasi GPS. Pastikan izin lokasi diaktifkan.');
+        toastError('تعذر تحديد موقع GPS. تأكد من السماح بالوصول إلى الموقع.');
         setGpsLoading(false);
       },
       { enableHighAccuracy: true, timeout: 10000 }
@@ -182,14 +182,14 @@ export default function CreateTicketPage() {
 
         const data = await res.json();
         if (!res.ok || !data.success) {
-          toastError(data.error || `Gagal upload ${file.name}`);
+          toastError(data.error || `تعذر رفع ${file.name}`);
           continue;
         }
 
         setUploadedFiles(prev => [...prev, { url: data.url, name: file.name, type: data.fileType }]);
       }
     } catch (_err) {
-      toastError('Gagal mengupload file');
+      toastError('تعذر رفع الملف');
     } finally {
       setUploading(false);
       // Reset input so same file can be re-selected
@@ -407,20 +407,20 @@ export default function CreateTicketPage() {
           <div>
             <label className="block text-sm font-medium text-cyan-600 dark:text-cyan-400 mb-2">
               <MapPin size={14} className="inline mr-1" />
-              Lokasi / Alamat Rumah
+              الموقع / عنوان المنزل
             </label>
             <input
               type="text"
               value={formData.locationTag}
               onChange={(e) => setFormData({ ...formData, locationTag: e.target.value })}
               className="w-full bg-background dark:bg-slate-900/50 border border-cyan-500/30 rounded-lg px-4 py-2.5 text-foreground placeholder:text-muted-foreground/50 focus:ring-2 focus:ring-cyan-500/50 focus:border-cyan-500/50 transition"
-              placeholder="Contoh: Jl. Merdeka No. 10, dekat warung Pak Budi"
+              placeholder="مثال: اسم الشارع ورقم المنزل وأقرب معلم"
             />
 
             {/* Coordinate inputs + action buttons */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
               <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Latitude</label>
+                <label className="text-xs text-muted-foreground mb-1 block" >خط العرض</label>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -431,7 +431,7 @@ export default function CreateTicketPage() {
                 />
               </div>
               <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Longitude</label>
+                <label className="text-xs text-muted-foreground mb-1 block">خط الطول</label>
                 <input
                   type="text"
                   inputMode="decimal"
@@ -451,9 +451,9 @@ export default function CreateTicketPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border border-cyan-500/40 text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 hover:bg-cyan-500/20 transition disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {gpsLoading ? (
-                  <><div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" /> Mendapatkan lokasi�</>
+                  <><div className="w-3 h-3 border border-cyan-400 border-t-transparent rounded-full animate-spin" /> جارٍ تحديد الموقع...</>
                 ) : (
-                  <><Navigation size={12} /> Ambil GPS Sekarang</>
+                  <><Navigation size={12} /> تحديد الموقع الحالي</>
                 )}
               </button>
               {customerCoords.lat != null && customerCoords.lng != null && (
@@ -462,7 +462,7 @@ export default function CreateTicketPage() {
                   onClick={handleUseCustomerCoords}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-lg border border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20 transition"
                 >
-                  <MapPinned size={12} /> Dari Data Pelanggan
+                  <MapPinned size={12} /> من بيانات المشترك
                 </button>
               )}
               {formData.latitude && formData.longitude && (
@@ -472,12 +472,12 @@ export default function CreateTicketPage() {
                   rel="noopener noreferrer"
                   className="text-xs text-cyan-600 dark:text-cyan-400 hover:text-cyan-300 underline"
                 >
-                  ?? Lihat di Maps
+                  عرض على الخريطة
                 </a>
               )}
             </div>
             <p className="text-xs text-muted-foreground mt-1">
-              Opsional � membantu teknisi menemukan lokasi rumah Anda. Bisa diisi manual, ambil GPS, atau dari data pelanggan.
+              اختياري — يساعد الفني على العثور على منزلك. يمكنك إدخال الموقع يدويًا أو تحديده عبر GPS أو استخدام بيانات المشترك.
             </p>
           </div>
 
@@ -485,7 +485,7 @@ export default function CreateTicketPage() {
           <div>
             <label className="block text-sm font-medium text-cyan-600 dark:text-cyan-400 mb-2">
               <Upload size={14} className="inline mr-1" />
-              Lampiran (Foto / Dokumen)
+              المرفقات (صور / مستندات)
             </label>
             <label
               className={`flex flex-col items-center justify-center w-full border-2 border-dashed rounded-lg px-4 py-6 cursor-pointer transition ${
@@ -505,16 +505,16 @@ export default function CreateTicketPage() {
               {uploading ? (
                 <div className="flex flex-col items-center gap-2">
                   <div className="w-6 h-6 border border-cyan-400 border-t-transparent rounded-full animate-spin" />
-                  <span className="text-xs text-cyan-600 dark:text-cyan-400">Mengupload�</span>
+                  <span className="text-xs text-cyan-600 dark:text-cyan-400">جارٍ الرفع...</span>
                 </div>
               ) : (
                 <div className="flex flex-col items-center gap-1.5">
                   <Upload size={24} className="text-cyan-400/60" />
                   <span className="text-sm text-muted-foreground">
-                    Klik untuk pilih file
+                    اضغط لاختيار الملفات
                   </span>
                   <span className="text-xs text-muted-foreground/70">
-                    JPG, PNG, WebP, PDF � maks 10MB per file
+                    JPG، PNG، WebP، PDF — 10 MB كحد أقصى لكل ملف
                   </span>
                 </div>
               )}
@@ -548,7 +548,7 @@ export default function CreateTicketPage() {
                       type="button"
                       onClick={() => handleRemoveFile(index)}
                       className="p-1.5 rounded-lg hover:bg-red-500/10 text-red-600 dark:text-red-400 transition-colors flex-shrink-0"
-                      aria-label="Hapus file"
+                      aria-label="حذف الملف"
                     >
                       <X size={16} />
                     </button>
@@ -557,7 +557,7 @@ export default function CreateTicketPage() {
               </div>
             )}
             <p className="text-xs text-muted-foreground mt-1">
-              Opsional � lampirkan foto kerusakan, screenshot error, atau dokumen pendukung lainnya
+              اختياري — أرفق صور العطل أو لقطة شاشة للخطأ أو مستندات داعمة أخرى.
             </p>
           </div>
 

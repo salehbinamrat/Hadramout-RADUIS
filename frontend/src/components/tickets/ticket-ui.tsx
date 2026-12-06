@@ -10,25 +10,25 @@ export type TicketPriority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
 export type SenderType = 'CUSTOMER' | 'ADMIN' | 'TECHNICIAN' | 'SYSTEM';
 
 export const STATUS_LABEL: Record<TicketStatus, string> = {
-  OPEN: 'Terbuka',
-  IN_PROGRESS: 'Dikerjakan',
-  WAITING_CUSTOMER: 'Menunggu pelanggan',
-  RESOLVED: 'Selesai',
-  CLOSED: 'Ditutup',
+  OPEN: 'مفتوحة',
+  IN_PROGRESS: 'قيد المعالجة',
+  WAITING_CUSTOMER: 'بانتظار المشترك',
+  RESOLVED: 'تم الحل',
+  CLOSED: 'مغلقة',
 };
 
 export const PRIORITY_LABEL: Record<TicketPriority, string> = {
-  LOW: 'Rendah',
-  MEDIUM: 'Sedang',
-  HIGH: 'Tinggi',
-  URGENT: 'Mendesak',
+  LOW: 'منخفضة',
+  MEDIUM: 'متوسطة',
+  HIGH: 'مرتفعة',
+  URGENT: 'عاجلة',
 };
 
 export const SENDER_LABEL: Record<SenderType, string> = {
-  CUSTOMER: 'Pelanggan',
-  ADMIN: 'Admin',
-  TECHNICIAN: 'Teknisi',
-  SYSTEM: 'Sistem',
+  CUSTOMER: 'المشترك',
+  ADMIN: 'الإدارة',
+  TECHNICIAN: 'الفني',
+  SYSTEM: 'النظام',
 };
 
 const BADGE = 'inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium ring-1 ring-inset';
@@ -58,7 +58,7 @@ export function StatusBadge({ status, label }: { status: string; label?: string 
 export function PriorityBadge({ priority, label, withPrefix }: { priority: string; label?: string; withPrefix?: boolean }) {
   const key = (priority in PRIORITY_CLASS ? priority : 'MEDIUM') as TicketPriority;
   const text = label ?? PRIORITY_LABEL[key] ?? priority;
-  return <span className={`${BADGE} ${PRIORITY_CLASS[key]}`}>{withPrefix ? `Prioritas ${text.toLowerCase()}` : text}</span>;
+  return <span className={`${BADGE} ${PRIORITY_CLASS[key]}`}>{withPrefix ? `الأولوية: ${text.toLowerCase()}` : text}</span>;
 }
 
 /** The dot carries the colour the admin picked for the category; the text stays readable on any theme. */
@@ -135,14 +135,14 @@ export function TicketThread({ messages, viewer, opening, loading }: ThreadProps
   if (loading && messages.length === 0) {
     return (
       <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Memuat percakapan
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> جارٍ تحميل المحادثة
       </div>
     );
   }
 
   let lastDay = '';
   return (
-    <ol className="space-y-3" aria-label="Percakapan tiket">
+    <ol className="space-y-3" aria-label="محادثة التذكرة">
       {items.map((msg) => {
         const day = dayKey(msg.createdAt);
         const separator = day !== lastDay ? (
@@ -185,10 +185,10 @@ export function TicketThread({ messages, viewer, opening, loading }: ThreadProps
                 <header className={`mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs ${own ? 'justify-end text-right' : ''}`}>
                   <span className="font-semibold text-foreground">{msg.senderName}</span>
                   <span className="text-muted-foreground">{SENDER_LABEL[msg.senderType as SenderType] ?? msg.senderType}</span>
-                  {isOpening && <span className="text-muted-foreground">· Laporan awal</span>}
+                  {isOpening && <span className="text-muted-foreground">· البلاغ الأول</span>}
                   {msg.isInternal && (
                     <span className="inline-flex items-center gap-1 font-medium text-amber-800 dark:text-amber-300">
-                      <Lock className="h-3 w-3" aria-hidden="true" /> Catatan internal
+                      <Lock className="h-3 w-3" aria-hidden="true" /> ملاحظة داخلية
                     </span>
                   )}
                 </header>
@@ -205,7 +205,7 @@ export function TicketThread({ messages, viewer, opening, loading }: ThreadProps
       {items.length === 0 && (
         <li className="flex flex-col items-center gap-2 py-10 text-center text-sm text-muted-foreground">
           <MessageSquare className="h-6 w-6" aria-hidden="true" />
-          Belum ada balasan. Pesan pertama akan tampil di sini.
+          لا توجد ردود بعد. ستظهر الرسالة الأولى هنا.
         </li>
       )}
     </ol>
@@ -253,16 +253,16 @@ export function ReplyComposer({ onSend, onReject, allowInternal, allowPdf = true
     const next = [...files];
     for (const file of Array.from(picked)) {
       if (next.length >= MAX_REPLY_FILES) {
-        onReject(`Paling banyak ${MAX_REPLY_FILES} lampiran per balasan.`);
+        onReject(`الحد الأقصى ${MAX_REPLY_FILES} مرفقات لكل رد.`);
         break;
       }
       const isPdf = file.type === 'application/pdf';
       if (!file.type.startsWith('image/') && !(allowPdf && isPdf)) {
-        onReject(`${file.name}: ${allowPdf ? 'hanya foto atau PDF' : 'hanya foto'}.`);
+        onReject(`${file.name}: ${allowPdf ? 'صور أو PDF فقط' : 'صور فقط'}.`);
         continue;
       }
       if (file.size > maxBytes) {
-        onReject(`${file.name}: lebih dari ${limitMb} MB.`);
+        onReject(`${file.name}: يتجاوز ${limitMb} MB.`);
         continue;
       }
       next.push(file);
@@ -299,10 +299,10 @@ export function ReplyComposer({ onSend, onReject, allowInternal, allowPdf = true
     >
       {allowInternal && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-border px-3 py-2">
-          <div role="radiogroup" aria-label="Jenis balasan" className="inline-flex rounded-lg bg-muted p-0.5 text-sm">
+          <div role="radiogroup" aria-label="نوع الرد" className="inline-flex rounded-lg bg-muted p-0.5 text-sm">
             {[
-              { value: false, label: 'Balasan ke pelanggan' },
-              { value: true, label: 'Catatan internal' },
+              { value: false, label: 'رد على المشترك' },
+              { value: true, label: 'ملاحظة داخلية' },
             ].map((opt) => (
               <button
                 key={opt.label}
@@ -319,11 +319,11 @@ export function ReplyComposer({ onSend, onReject, allowInternal, allowPdf = true
               </button>
             ))}
           </div>
-          {internal && <p className="text-xs text-amber-800 dark:text-amber-300">Hanya admin dan teknisi yang melihat catatan ini.</p>}
+          {internal && <p className="text-xs text-amber-800 dark:text-amber-300">لا يرى هذه الملاحظة إلا مسؤولو الإدارة والفنيون.</p>}
         </div>
       )}
 
-      <label htmlFor="ticket-reply" className="sr-only">{internal ? 'Catatan internal' : 'Balasan'}</label>
+      <label htmlFor="ticket-reply" className="sr-only">{internal ? 'ملاحظة داخلية' : 'الرد'}</label>
       <textarea
         id="ticket-reply"
         ref={textRef}
@@ -332,12 +332,12 @@ export function ReplyComposer({ onSend, onReject, allowInternal, allowPdf = true
         onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit(); } }}
         rows={3}
         disabled={busy}
-        placeholder={internal ? 'Tulis catatan untuk tim...' : 'Tulis balasan...'}
+        placeholder={internal ? 'اكتب ملاحظة للفريق...' : 'اكتب ردًا...'}
         className="block w-full resize-y border-0 bg-transparent px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-0 disabled:opacity-60"
       />
 
       {files.length > 0 && (
-        <ul className="flex flex-wrap gap-3 px-4 pb-3" aria-label="Lampiran yang akan dikirim">
+        <ul className="flex flex-wrap gap-3 px-4 pb-3" aria-label="المرفقات المراد إرسالها">
           {files.map((file, index) => (
             <li key={`${file.name}-${index}`} className="relative">
               {file.type === 'application/pdf' ? (
@@ -346,20 +346,20 @@ export function ReplyComposer({ onSend, onReject, allowInternal, allowPdf = true
                 </span>
               ) : (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={previews[index]} alt={`Pratinjau ${file.name}`} className="h-16 w-16 rounded-lg border border-border object-cover" />
+                <img src={previews[index]} alt={`معاينة ${file.name}`} className="h-16 w-16 rounded-lg border border-border object-cover" />
               )}
               <button
                 type="button"
                 onClick={() => setFiles(files.filter((_, i) => i !== index))}
                 disabled={busy}
-                aria-label={`Hapus ${file.name}`}
+                aria-label={`حذف ${file.name}`}
                 className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-foreground text-background before:absolute before:-inset-2.5 before:content-[''] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50"
               >
                 <X size={12} aria-hidden="true" />
               </button>
             </li>
           ))}
-          <li className="self-center text-xs text-muted-foreground">Belum terkirim. Tekan Kirim.</li>
+          <li className="self-center text-xs text-muted-foreground">لم تُرسل بعد. اضغط إرسال.</li>
         </ul>
       )}
 
@@ -371,7 +371,7 @@ export function ReplyComposer({ onSend, onReject, allowInternal, allowPdf = true
           className="inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Camera className="h-4 w-4" aria-hidden="true" />
-          Foto
+          صورة
         </button>
         <input
           ref={inputRef}
@@ -384,7 +384,7 @@ export function ReplyComposer({ onSend, onReject, allowInternal, allowPdf = true
           onChange={(e) => addFiles(e.target.files)}
         />
         {tools?.(insert, busy)}
-        <span className="ml-auto hidden text-xs text-muted-foreground md:inline">Ctrl+Enter untuk kirim</span>
+        <span className="ml-auto hidden text-xs text-muted-foreground md:inline">Ctrl+Enter للإرسال</span>
         <button
           type="submit"
           disabled={!canSend}
@@ -393,7 +393,7 @@ export function ReplyComposer({ onSend, onReject, allowInternal, allowPdf = true
           }`}
         >
           {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Send className="h-4 w-4" aria-hidden="true" />}
-          {busy ? 'Mengirim' : internal ? 'Simpan catatan' : 'Kirim'}
+          {busy ? 'جارٍ الإرسال' : internal ? 'حفظ الملاحظة' : 'إرسال'}
         </button>
       </div>
     </form>
@@ -407,7 +407,7 @@ export async function uploadAll(files: File[], upload: (form: FormData) => Promi
     const form = new FormData();
     form.append('file', file);
     const res = await upload(form);
-    if (!res.url) throw new Error(res.error || `${file.name} gagal diunggah`);
+    if (!res.url) throw new Error(res.error || `تعذر رفع ${file.name}`);
     paths.push(res.url);
   }
   return paths;
