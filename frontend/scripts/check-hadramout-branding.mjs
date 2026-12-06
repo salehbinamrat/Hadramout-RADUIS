@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { finishPendingOntTask, pendingOntScope, parseOntTaskAction } from '../../backend/src/lib/ont-task-transition.ts';
 import { validGenieDeviceList, validGenieDeviceDetail, genieTaskMessage } from '../src/lib/genieacs-field-response.ts';
 import { validMonitorStats } from '../src/lib/monitor-summary.ts';
 import { validCustomerCoordinates, parseCustomerCoordinates } from '../src/lib/customer-map-coordinates.ts';
@@ -2051,4 +2052,44 @@ test('technician GenieACS keeps authorization and explicit commands while guardi
   for (const term of ['listGate.current(request)', 'detailGate.current(request)', 'detailGate.invalidate()', 'activeDevice.current !== deviceId', 'validGenieDeviceList(devData)', 'validGenieDeviceDetail(data, deviceId)', '!isConfigured && !loading && !devicesError', 'operationLock.current = true', 'genieTaskMessage(data.queued === true)', 'activeDevice.current === edit.deviceId', 'showConfirm(', "action: 'reboot'", "action: 'setWifi'", 'encodeURIComponent(deviceId)']) assert.ok(page.includes(term), term);
   const route = read('backend/src/app/api/technician/genieacs/devices/[deviceId]/route.ts');
   for (const term of ['verifyTechnician(req)', 'queued: response.status === 202', 'Array.isArray(devicesRaw)', 'String(devicesRaw[0]?._id', "name: 'reboot'", "name: 'setParameterValues'", 'logActivity(', 'idx < 1 || idx > 8', "'Cache-Control': 'private, no-store'"]) assert.ok(route.includes(term), term);
+});
+
+
+test('ONT task action input preserves collector cancellation reason and rejects malformed types', () => {
+  assert.deepEqual(parseOntTaskAction({ action: 'complete', notes: '  done  ' }), { action: 'complete', notes: 'done' });
+  assert.deepEqual(parseOntTaskAction({ action: 'cancel' }), { action: 'cancel', notes: '' });
+  assert.equal(parseOntTaskAction({ action: 'cancel', notes: '   ' }, true), null);
+  assert.deepEqual(parseOntTaskAction({ action: 'cancel', notes: 'reason' }, true), { action: 'cancel', notes: 'reason' });
+  for (const invalid of [null, [], {}, { action: 'remove' }, { action: 'complete', notes: {} }]) assert.equal(parseOntTaskAction(invalid), null);
+});
+test('ONT conditional transition permits a single winner and rejects a changed assignment', async () => {
+  const initial = { id: 'T', username: 'U', status: 'PENDING', assignedTechnicianId: 'A', assignedCollectorId: 'B', updatedAt: new Date(0) };
+  let row = { ...initial };
+  const run = (status) => finishPendingOntTask(initial, async where => {
+    if (!Object.keys(where).every(key => row[key] === where[key])) return { count: 0 };
+    row = { ...row, status, updatedAt: new Date(1) };
+    return { count: 1 };
+  }, async () => row);
+  const results = await Promise.all([run('COMPLETED'), run('CANCELLED'), run('COMPLETED')]);
+  assert.equal(results.filter(Boolean).length, 1);
+  row = { ...initial, assignedTechnicianId: 'C' };
+  assert.equal(await run('COMPLETED'), null);
+  assert.equal(pendingOntScope(initial).status, 'PENDING');
+  assert.equal(await finishPendingOntTask({ ...initial, status: 'COMPLETED' }, async () => { throw Error('unexpected update'); }, async () => row), null);
+});
+test('ONT task routes conditionally transition before sending notices and preserve authorization', () => {
+  for (const path of ['technician/ont-removal-tasks/[id]', 'collector/ont-removals/[id]', 'admin/ont-removal-tasks/[id]']) {
+    const route = read('backend/src/app/api/' + path + '/route.ts');
+    for (const term of ['prisma.$transaction(tx => finishPendingOntTask(', 'tx.ontRemovalTask.updateMany(', 'if (!updated)', 'status: 409', 'tx.ontRemovalTask.findUniqueOrThrow(']) assert.ok(route.includes(term), path + ': ' + term);
+    assert.ok(!route.includes('prisma.ontRemovalTask.update({'));
+  }
+  const tech = read('backend/src/app/api/technician/ont-removal-tasks/[id]/route.ts');
+  assert.ok(tech.includes('current.assignedTechnicianId !== tech.id'));
+  const coll = read('backend/src/app/api/collector/ont-removals/[id]/route.ts');
+  assert.ok(coll.includes('current.assignedCollectorId !== collector.id'));
+  assert.ok(coll.includes('parseOntTaskAction(await req.json().catch(() => null), true)'));
+  const service = read('backend/src/server/services/ont-removal-task.service.ts');
+  for (const term of ['where: pendingOntScope(t)', 'if (changed.count !== 1) continue', 'return cancelled', 'if (!updated) continue', 'notifyOntTaskAssignees(updated,']) assert.ok(service.includes(term), term);
+  const ui = read('frontend/src/app/technician/(portal)/ont-tasks/page.tsx');
+  for (const term of ['gate.current(request)', 'submitLock.current = true', 'encodeURIComponent(id)', 'result.success !== true', 'setInterval(() => fetchData(true), 30000)', 'إعادة المحاولة', 'لا تعتمد النتائج السابقة']) assert.ok(ui.includes(term), term);
 });

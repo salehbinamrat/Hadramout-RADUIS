@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
 import { jwtVerify } from 'jose';
 import { TECH_JWT_SECRET } from '@/server/auth/technician-secret';
+import { finishPendingOntTask, parseOntTaskAction } from '@/lib/ont-task-transition';
 import { reconcileOntTasks } from '@/server/services/ont-removal-task.service';
 import { notifyAdmins, pushToCustomer } from '@/server/services/notifications/event-notices.service';
 
@@ -39,38 +40,42 @@ export async function PATCH(
 
   try {
     const { id } = await params;
-    const { action, notes } = await req.json() as { action: 'complete' | 'cancel'; notes?: string };
-
-    if (!action || !['complete', 'cancel'].includes(action)) {
-      return NextResponse.json({ error: 'action harus complete atau cancel' }, { status: 400 });
-    }
+    const input = parseOntTaskAction(await req.json().catch(() => null));
+    if (!input) return NextResponse.json({ error: 'إجراء المهمة أو الملاحظات غير صالحة.' }, { status: 400 });
+    const { action, notes } = input;
 
     const task = await prisma.ontRemovalTask.findUnique({ where: { id } });
     if (!task) {
-      return NextResponse.json({ error: 'Task tidak ditemukan' }, { status: 404 });
+      return NextResponse.json({ error: 'المهمة غير موجودة' }, { status: 404 });
     }
 
     // Ownership check — a technician may only act on their own assigned tasks.
     if (task.assignedTechnicianId !== tech.id) {
-      return NextResponse.json({ error: 'Anda tidak ditugaskan pada task ini' }, { status: 403 });
+      return NextResponse.json({ error: 'المهمة غير مسندة إليك' }, { status: 403 });
     }
     // The customer may have paid or been re-activated since the task was made.
     await reconcileOntTasks([task.username]);
     const current = await prisma.ontRemovalTask.findUnique({ where: { id } });
     if (!current || current.status !== 'PENDING') {
-      return NextResponse.json({ error: 'Task sudah tidak pending (dibatalkan, selesai, atau pelanggan berlangganan kembali)' }, { status: 400 });
+      return NextResponse.json({ error: 'المهمة لم تعد معلقة؛ ربما أغلقت أو استأنف المشترك الخدمة' }, { status: 400 });
     }
 
-    const updated = await prisma.ontRemovalTask.update({
-      where: { id },
-      data: action === 'complete'
-        ? { status: 'COMPLETED', completedAt: new Date(), completedNotes: notes || null, completedById: tech.id, completedByRole: 'technician' }
-        : { status: 'CANCELLED', cancelledBy: tech.id, cancelledAt: new Date(), cancelReason: notes || null },
-    });
+    if (current.assignedTechnicianId !== tech.id) return NextResponse.json({ error: 'تغير إسناد المهمة.' }, { status: 403 });
+    const updated = await prisma.$transaction(tx => finishPendingOntTask(
+      current,
+      where => tx.ontRemovalTask.updateMany({
+        where,
+        data: action === 'complete'
+          ? { status: 'COMPLETED', completedAt: new Date(), completedNotes: notes || null, completedById: tech.id, completedByRole: 'technician' }
+          : { status: 'CANCELLED', cancelledBy: tech.id, cancelledAt: new Date(), cancelReason: notes || null },
+      }),
+      () => tx.ontRemovalTask.findUniqueOrThrow({ where: { id } }),
+    ));
+    if (!updated) return NextResponse.json({ error: 'تغيرت المهمة أو أُغلقت بالفعل. حدّث القائمة.' }, { status: 409 });
 
     await notifyAdmins({
       type: 'ont_task_update',
-      title: action === 'complete' ? 'ONT Sudah Dicabut' : 'Tugas Cabut ONT Dibatalkan Teknisi',
+      title: action === 'complete' ? 'تم الإبلاغ عن إزالة ONT' : 'ألغى الفني مهمة إزالة ONT',
       message: action === 'complete'
         ? `${tech.name || 'Teknisi'} melaporkan ONT ${task.username} sudah dicabut${notes ? `: ${String(notes).slice(0, 80)}` : ''}.`
         : `${tech.name || 'Teknisi'} membatalkan cabut ONT ${task.username}${notes ? `: ${String(notes).slice(0, 80)}` : ''}.`,
@@ -80,6 +85,6 @@ export async function PATCH(
     return NextResponse.json({ success: true, task: updated });
   } catch (error) {
     console.error('Technician ONT removal task update error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'خطأ داخلي في الخادم' }, { status: 500 });
   }
 }
