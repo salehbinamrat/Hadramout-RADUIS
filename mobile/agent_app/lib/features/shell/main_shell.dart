@@ -59,11 +59,11 @@ class _MainShellState extends State<MainShell> {
       index: _index,
       onSelected: (i) => setState(() => _index = i),
       destinations: const [
-            NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded), label: 'Beranda'),
-            NavigationDestination(icon: Icon(Icons.confirmation_number_outlined), selectedIcon: Icon(Icons.confirmation_number_rounded), label: 'Voucher'),
-            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long_rounded), label: 'Transaksi'),
-            NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet_rounded), label: 'Saldo'),
-            NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Akun'),
+            NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard_rounded), label: 'الرئيسية'),
+            NavigationDestination(icon: Icon(Icons.confirmation_number_outlined), selectedIcon: Icon(Icons.confirmation_number_rounded), label: 'الكروت'),
+            NavigationDestination(icon: Icon(Icons.receipt_long_outlined), selectedIcon: Icon(Icons.receipt_long_rounded), label: 'المعاملات'),
+            NavigationDestination(icon: Icon(Icons.account_balance_wallet_outlined), selectedIcon: Icon(Icons.account_balance_wallet_rounded), label: 'الرصيد'),
+            NavigationDestination(icon: Icon(Icons.grid_view_outlined), selectedIcon: Icon(Icons.grid_view_rounded), label: 'الحساب'),
           ],
     );
   }
@@ -75,7 +75,7 @@ class _TransactionsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Transaksi')),
+      appBar: AppBar(title: const Text('المعاملات')),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -85,8 +85,8 @@ class _TransactionsScreen extends StatelessWidget {
               children: [
                 ListTile(
                   leading: const Icon(Icons.receipt_long_outlined),
-                  title: const Text('Riwayat Penjualan'),
-                  subtitle: const Text('Lihat voucher terjual dan statusnya'),
+                  title: const Text('سجل المبيعات'),
+                  subtitle: const Text('عرض الكروت المباعة وحالتها'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => const VouchersScreen(initialStatus: 'SOLD'),
@@ -95,8 +95,8 @@ class _TransactionsScreen extends StatelessWidget {
                 const Divider(height: 1, indent: 56),
                 ListTile(
                   leading: const Icon(Icons.wifi_outlined),
-                  title: const Text('Sesi Aktif'),
-                  subtitle: const Text('Lihat voucher yang sedang dipakai'),
+                  title: const Text('الجلسات النشطة'),
+                  subtitle: const Text('عرض الكروت المستخدمة حاليًا'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
                     builder: (_) => const SessionsScreen(),

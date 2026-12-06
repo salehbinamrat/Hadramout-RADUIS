@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show HadramoutAuthSurface;
 import 'package:provider/provider.dart';
 import '../../core/api/api_client.dart';
 import 'auth_provider.dart';
@@ -25,7 +26,7 @@ class _OtpScreenState extends State<OtpScreen> {
   Future<void> _verify() async {
     final code = _otpController.text.trim();
     if (code.length < 4) {
-      setState(() => _errorText = 'Masukkan kode OTP yang valid');
+      setState(() => _errorText = 'أدخل رمز تحقق صحيحًا');
       return;
     }
     setState(() {
@@ -37,7 +38,7 @@ class _OtpScreenState extends State<OtpScreen> {
     } on ApiException catch (e) {
       setState(() => _errorText = e.message);
     } catch (_) {
-      setState(() => _errorText = 'Terjadi kesalahan. Coba lagi.');
+      setState(() => _errorText = 'حدث خطأ. حاول مرة أخرى.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -49,13 +50,13 @@ class _OtpScreenState extends State<OtpScreen> {
       await context.read<AuthProvider>().resendOtp();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kode OTP baru telah dikirim')),
+          const SnackBar(content: Text('تم إرسال رمز تحقق جديد')),
         );
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Gagal mengirim ulang OTP')),
+          const SnackBar(content: Text('تعذر إعادة إرسال الرمز')),
         );
       }
     } finally {
@@ -64,13 +65,15 @@ class _OtpScreenState extends State<OtpScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HadramoutAuthSurface(child: Builder(builder: _buildForm));
+
+  Widget _buildForm(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          tooltip: 'Kembali',
+          tooltip: 'رجوع',
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.read<AuthProvider>().cancelOtp(),
         ),
@@ -86,14 +89,14 @@ class _OtpScreenState extends State<OtpScreen> {
                 Icon(Icons.sms_outlined, size: 48, color: scheme.primary),
                 const SizedBox(height: 20),
                 Text(
-                  'Verifikasi OTP',
+                  'التحقق من الرمز',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Kode OTP telah dikirim via WhatsApp ke ${auth.pendingPhone ?? "-"}',
+                  'تم إرسال رمز التحقق عبر واتساب إلى ${auth.pendingPhone ?? "-"}',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -101,6 +104,7 @@ class _OtpScreenState extends State<OtpScreen> {
                 const SizedBox(height: 28),
                 TextField(
                   controller: _otpController,
+                textDirection: TextDirection.ltr,
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
                   maxLength: 6,
@@ -123,12 +127,12 @@ class _OtpScreenState extends State<OtpScreen> {
                           width: 20,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text('Verifikasi'),
+                      : const Text('تحقق'),
                 ),
                 const SizedBox(height: 12),
                 TextButton(
                   onPressed: _resending ? null : _resend,
-                  child: Text(_resending ? 'Mengirim...' : 'Kirim ulang kode'),
+                  child: Text(_resending ? 'جارٍ الإرسال...' : 'إعادة إرسال الرمز'),
                 ),
               ],
             ),

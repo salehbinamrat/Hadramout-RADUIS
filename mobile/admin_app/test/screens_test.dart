@@ -224,7 +224,7 @@ void main() {
     'network-map': () => const NetworkMapScreen(),
     'guide-hub': () => const GuideHubScreen(),
   };
-  final tabs = {'pelanggan': 'Pelanggan', 'jaringan': 'Jaringan', 'tiket': 'Tiket', 'lainnya': 'Lainnya'};
+  final tabs = {'pelanggan': 'المشتركون', 'jaringan': 'الشبكات', 'tiket': 'التذاكر', 'lainnya': 'المزيد'};
 
   // Role templates as seeded (backend/prisma/seeds/permissions.ts).
   const finance = {
@@ -250,7 +250,7 @@ void main() {
     expect(find.text('Pelanggan Baru'), findsNothing);
     expect(find.text('Kasir QRIS'), findsNothing);
     expect(find.text('Peta Jaringan'), findsNothing);
-    await tester.tap(find.text('Lainnya').last);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'المزيد'));
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('Tagihan'), findsWidgets);
     await _searchMenu(tester, 'Pembayaran Man');
@@ -266,7 +266,7 @@ void main() {
     expect(find.text('Pelanggan Baru'), findsOneWidget);
     expect(find.text('Sesi Online'), findsOneWidget);
     expect(find.text('Pembayaran'), findsNothing);
-    await tester.tap(find.text('Lainnya').last);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'المزيد'));
     await tester.pump(const Duration(seconds: 1));
     await _searchMenu(tester, 'Persetujua');
     expect(find.text('Persetujuan'), findsOneWidget);
@@ -279,7 +279,7 @@ void main() {
     expect(find.widgetWithText(NavigationDestination, 'Tagihan'), findsNothing);
     expect(find.text('Buat Voucher'), findsOneWidget);
     expect(find.text('Pelanggan Baru'), findsNothing);
-    await tester.tap(find.text('Lainnya').last);
+    await tester.tap(find.widgetWithText(NavigationDestination, 'المزيد'));
     await tester.pump(const Duration(seconds: 1));
     await _searchMenu(tester, 'Template WhatsA');
     expect(find.text('Template WhatsApp'), findsOneWidget);
@@ -292,7 +292,7 @@ void main() {
   testWidgets('unknown permissions hide nothing', (tester) async {
     await pump(tester, const MainShell(), false, 360, user: AdminUser(id: '3', username: 'lama', name: 'Akun Lama', role: 'FINANCE'));
     expect(find.text('Kasir QRIS'), findsOneWidget);
-    expect(find.widgetWithText(NavigationDestination, 'Jaringan'), findsOneWidget);
+    expect(find.widgetWithText(NavigationDestination, 'الشبكات'), findsOneWidget);
   });
 
   for (final (width, dark) in [(360.0, false), (360.0, true), (320.0, false)]) {
