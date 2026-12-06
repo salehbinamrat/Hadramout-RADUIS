@@ -1,0 +1,9 @@
+/** Only use an explicitly international company contact; never infer a country. */
+export function normalizeCompanyWhatsApp(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!/^(?:\+|00)[0-9 ()-]+$/.test(raw)) return null;
+  const digits = raw.replace(/^(?:\+|00)/, '').replace(/[ ()-]/g, '');
+  if (!/^[1-9][0-9]{7,14}$/.test(digits) || digits === '6281234567890') return null;
+  return digits;
+}

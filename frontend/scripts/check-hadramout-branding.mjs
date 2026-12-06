@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { normalizeCompanyWhatsApp } from '../src/lib/customer-support-whatsapp.ts';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const brandingChecks = [
@@ -1673,4 +1674,27 @@ test('Arabic customer billing pages preserve payment states, forms and print act
   const topup = read('frontend/src/app/customer/topup-direct/page.tsx');
   assert.ok(topup.includes('/api/customer/topup-direct'));
   assert.ok(topup.includes('paymentChannel: selectedChannel || undefined'));
+});
+
+
+test('company WhatsApp contact requires explicit international format and rejects the inherited placeholder', () => {
+  assert.equal(normalizeCompanyWhatsApp('+967 712 345 678'), '967712345678');
+  assert.equal(normalizeCompanyWhatsApp('00967 (712) 345-678'), '967712345678');
+  for (const bad of [null, undefined, 967712345678, '', '712345678', '0712345678', '967712345678',
+    '+6281234567890', '006281234567890', '+0123456789', '+123', '+1234567890123456',
+    '+967712345678?text=foo', '+967712345678 ext 2', 'https://wa.me/967712345678']) {
+    assert.equal(normalizeCompanyWhatsApp(bad), null, String(bad));
+  }
+});
+test('direct topup uses configured company contact and preserves manual fallback', () => {
+  const page = read('frontend/src/app/customer/topup-direct/page.tsx');
+  assert.ok(page.includes("fetch('/api/public/company', { cache: 'no-store' })"));
+  assert.ok(page.includes('normalizeCompanyWhatsApp(data?.company?.phone)'));
+  assert.ok(page.includes('disabled={!supportNumber}'));
+  assert.ok(page.includes('if (!supportNumber) return;'));
+  assert.ok(page.includes('https://wa.me/${supportNumber}?text=${encodeURIComponent(message)}'));
+  assert.ok(page.includes("'noopener,noreferrer'"));
+  assert.ok(page.includes("router.push('/customer/topup-request')"));
+  assert.ok(!page.includes('6281234567890'));
+  assert.ok(page.includes('Number.isFinite(parsedAmount) && parsedAmount >= 10000'));
 });
