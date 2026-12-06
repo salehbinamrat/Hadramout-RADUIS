@@ -33,10 +33,10 @@ export default function CustomerSpeedTestPage() {
         <div>
           <h1 className="text-lg lg:text-xl font-extrabold text-foreground flex items-center gap-2">
             <Gauge className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
-            Speed Test
+            اختبار السرعة
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Cek kecepatan internet Anda saat ini
+            تحقق من سرعة اتصالك بالإنترنت الآن
           </p>
         </div>
         <button
@@ -44,7 +44,7 @@ export default function CustomerSpeedTestPage() {
           className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 rounded-xl hover:bg-cyan-500/20 transition active:scale-95"
         >
           <RefreshCw className="w-3.5 h-3.5" />
-          Muat Ulang
+          إعادة التحميل
         </button>
       </div>
 
@@ -53,14 +53,14 @@ export default function CustomerSpeedTestPage() {
           {loading && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card z-10">
               <Loader2 className="w-6 h-6 animate-spin text-cyan-600 dark:text-cyan-400" />
-              <p className="text-xs text-muted-foreground">Memuat OpenSpeedTest...</p>
+              <p className="text-xs text-muted-foreground">جارٍ تحميل OpenSpeedTest...</p>
             </div>
           )}
           {testUrl && (
             <iframe
               key={`${reloadKey}-${testUrl}`}
               src={testUrl}
-              title="Speed Test"
+              title="اختبار السرعة"
               className="w-full h-full border-0"
               onLoad={() => setLoading(false)}
               allow="fullscreen"
@@ -71,7 +71,7 @@ export default function CustomerSpeedTestPage() {
 
       <div className="flex items-center justify-between px-1">
         <p className="text-[11px] text-muted-foreground">
-          Powered by OpenSpeedTest - hasil dapat bervariasi tergantung jaringan lokal Anda.
+          بدعم من OpenSpeedTest — قد تختلف النتائج حسب شبكتك المحلية.
         </p>
         <a
           href={testUrl ?? DEFAULT_SPEEDTEST_URL}
@@ -79,7 +79,7 @@ export default function CustomerSpeedTestPage() {
           rel="noopener noreferrer"
           className="text-[11px] text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 flex-shrink-0"
         >
-          Buka di tab baru <ExternalLink className="w-2.5 h-2.5" />
+          فتح في تبويب جديد <ExternalLink className="w-2.5 h-2.5" />
         </a>
       </div>
     </div>
