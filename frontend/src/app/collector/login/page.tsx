@@ -28,7 +28,7 @@ export default function CollectorLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [companyName, setCompanyName] = useState('');
+  const [companyName, setCompanyName] = useState('حضرموت رايدوس');
   const [footerText, setFooterText] = useState('');
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
   const [brandLoaded, setBrandLoaded] = useState(false);

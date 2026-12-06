@@ -17,7 +17,7 @@ export default function CustomerLoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [expiresIn, setExpiresIn] = useState(5);
-  const [companyName, setCompanyName] = useState('');
+  const [companyName, setCompanyName] = useState('حضرموت رايدوس');
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
   const [footerText, setFooterText] = useState('');
   const [brandLoaded, setBrandLoaded] = useState(false);

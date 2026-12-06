@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 export async function generateMetadata(): Promise<Metadata> {
   const company = await getCompanyInfo();
   return {
-    title: `Customer Portal - ${company?.name || 'SALFANET RADIUS'}`,
+    title: `Customer Portal - ${company?.name || 'حضرموت رايدوس'}`,
     manifest: '/manifest-customer.json',
   };
 }
