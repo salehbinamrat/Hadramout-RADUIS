@@ -162,7 +162,7 @@ function CyberToastItem({ toast, onClose }: CyberToastItemProps) {
             'text-muted-foreground hover:text-foreground',
             'hover:bg-muted/50 transition-colors'
           )}
-         aria-label="Tutup">
+         aria-label="إغلاق">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -191,7 +191,7 @@ interface CyberConfirmModalProps {
 }
 
 function CyberConfirmModal({ options, onClose }: CyberConfirmModalProps) {
-  const { title, message, confirmText = 'Konfirmasi', cancelText = 'Batal', variant = 'warning' } = options;
+  const { title, message, confirmText = 'تأكيد', cancelText = 'إلغاء', variant = 'warning' } = options;
 
   const variantConfig = {
     danger: { icon: AlertCircle, tone: 'ao-tone-red', confirmBg: 'bg-red-600 hover:bg-red-700' },
@@ -306,7 +306,7 @@ function CyberAlert({ type, title, description, onClose, className }: CyberAlert
           <button
             onClick={onClose}
             className="flex-shrink-0 p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors"
-           aria-label="Tutup">
+           aria-label="إغلاق">
             <X className="w-4 h-4" />
           </button>
         )}
