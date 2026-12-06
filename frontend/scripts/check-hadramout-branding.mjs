@@ -785,3 +785,109 @@ test('Arabic registration, hotspot, agent and isolation guides preserve structur
   assert.ok(source.includes('id.my.salfa.agent_app'));
   assert.ok(source.includes('google-services.json'));
 });
+
+
+test('Arabic billing and accounting guides preserve structure and financial terminology', () => {
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  for (const guide of [
+  {
+    "path": "/admin/invoices",
+    "title": "الفواتير",
+    "steps": 6,
+    "notes": 4,
+    "labels": 2
+  },
+  {
+    "path": "/admin/payment-gateway",
+    "title": "بوابات الدفع",
+    "steps": 4,
+    "notes": 2,
+    "labels": 0
+  },
+  {
+    "path": "/admin/manual-payments",
+    "title": "المدفوعات اليدوية",
+    "steps": 3,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/payment/bank-accounts",
+    "title": "الحسابات المصرفية",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/keuangan",
+    "title": "سجل المعاملات",
+    "steps": 5,
+    "notes": 2,
+    "labels": 2
+  },
+  {
+    "path": "/admin/keuangan/pengeluaran",
+    "title": "المصروفات التشغيلية",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/keuangan/kewajiban",
+    "title": "التزامات BHP وUSO",
+    "steps": 4,
+    "notes": 5,
+    "labels": 2
+  },
+  {
+    "path": "/admin/hotspot/agent/deposits",
+    "title": "إيداعات الموزعين",
+    "steps": 2,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/hotspot/rekap-voucher",
+    "title": "ملخص الكروت",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/collector-settlements",
+    "title": "إيداعات المحصلين",
+    "steps": 5,
+    "notes": 1,
+    "labels": 2
+  },
+  {
+    "path": "/admin/payment-proofs",
+    "title": "التحقق من إثباتات التحويل",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/laporan",
+    "title": "التقارير والتصدير",
+    "steps": 4,
+    "notes": 0,
+    "labels": 0
+  }
+]) {
+    const start = source.indexOf("    path: '" + guide.path + "',", source.indexOf('export const GUIDES:'));
+    assert.ok(start >= 0, guide.path);
+    const block = source.slice(start, source.indexOf('\n  },', start));
+    assert.ok(block.includes("title: '" + guide.title + "'"), guide.path);
+    for (const key of ['steps', 'notes']) {
+      const match = block.match(new RegExp(key + ':\\s*\\[([\\s\\S]*?)\\]'));
+      const values = match ? Array.from(match[1].matchAll(/'([^']*)'/g), m => m[1]) : [];
+      assert.equal(values.length, guide[key], guide.path + ' ' + key);
+      for (const value of values) assert.ok(/[\u0600-\u06ff]/.test(value), guide.path + ' ' + key);
+    }
+    assert.equal((block.match(/label: /g) || []).length, guide.labels, guide.path);
+  }
+  const start = source.indexOf("    path: '/admin/keuangan/kewajiban',");
+  const taxGuide = source.slice(start, source.indexOf('\n  },', start));
+  for (const term of ['BHP', 'USO', '0.5%', '1.25%', 'NPWP', 'DPP', 'PPN', 'Komdigi']) assert.ok(taxGuide.includes(term), term);
+});
