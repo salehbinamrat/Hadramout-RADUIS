@@ -268,7 +268,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
             <span className={cn('flex items-center justify-center h-7 w-12 rounded-full', SECONDARY.some((i) => isActive(pathname, i.href)) && 'bg-primary/10')}>
               <Menu className="w-5 h-5" />
             </span>
-            Menu
+            القائمة
           </button>
         </div>
       </nav>
