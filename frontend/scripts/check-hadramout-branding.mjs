@@ -1698,3 +1698,23 @@ test('direct topup uses configured company contact and preserves manual fallback
   assert.ok(!page.includes('6281234567890'));
   assert.ok(page.includes('Number.isFinite(parsedAmount) && parsedAmount >= 10000'));
 });
+
+
+test('Arabic customer dashboard and navigation preserve route and payment identifiers', () => {
+  const page = read('frontend/src/app/customer/page.tsx');
+  for (const term of ['مرحبًا بك،', 'الفواتير غير المسددة', 'إرسال إثبات التحويل', 'الأجهزة المتصلة:', 'كلمة المرور من 8 إلى 63 حرفًا', "user.status === 'active'", "user.status === 'isolated'", "invoice.status === 'PAID'", "invoice.status === 'PENDING'", "invoice.status === 'OVERDUE'", "invoice.status === 'CANCELLED'", "invoice.manualPaymentStatus === 'pending'", "wifiForm.password.length < 8 || wifiForm.password.length > 63", "body.append('bankName', finalBankName)", "body.append('file', manualForm.file)", "!manualForm.file", "/api/customer/invoice/regenerate-payment", "/api/customer/wifi", "wlanIndex: editingWifi ?? 1", "ontDevice.status === 'Online'", "formatCurrency(invoice.amount)"]) assert.ok(page.includes(term), term);
+  const layout = read('frontend/src/app/customer/CustomerClientLayout.tsx');
+  const items = layout.match(/const menuItems: MenuItem\[\] = \[([\s\S]*?)\n\];/)[1];
+  assert.deepEqual(Array.from(items.matchAll(/href: '([^']+)'/g), m => m[1]), ['/customer','/customer/history','/customer/invoices','/customer/renewal','/customer/wifi','/customer/speedtest','/customer/tickets','/customer/referral','/customer/suspend','/customer/profile']);
+  assert.ok(items.includes("name: 'سجل المدفوعات'"));
+  assert.ok(!items.includes("Berhenti Langganan"));
+  const manual = read('frontend/src/app/customer/topup-request/page.tsx');
+  assert.ok(!manual.includes('â€¢'));
+  assert.ok(manual.includes("formData.paymentMethod !== 'CASH'"));
+  assert.ok(manual.includes('5 * 1024 * 1024'));
+  const direct = read('frontend/src/app/customer/topup-direct/page.tsx');
+  assert.ok(!direct.includes("?? {t('customer.enterAmountAbove')}"));
+  const promo = read('frontend/src/components/customer/PromoBannerSlider.tsx');
+  assert.ok(promo.includes('الإعلان ${index + 1}'));
+  assert.ok(promo.includes('AUTO_ROTATE_MS = 5000'));
+});

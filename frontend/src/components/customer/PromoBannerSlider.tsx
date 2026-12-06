@@ -76,7 +76,7 @@ export default function PromoBannerSlider() {
             <button
               key={banner.id}
               onClick={() => goTo(index)}
-              aria-label={`Slide ${index + 1}`}
+              aria-label={`الإعلان ${index + 1}`}
               className={`h-1.5 rounded-full transition ${index === active ? 'w-4 bg-white' : 'w-1.5 bg-white/60'}`}
             />
           ))}
@@ -105,7 +105,7 @@ function BannerImage({ banner, eager }: { banner: PromoBanner; eager: boolean })
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={banner.imageUrl}
-        alt={banner.title || 'Promo'}
+        alt={banner.title || 'إعلان'}
         className="relative w-full h-full object-contain"
         loading={eager ? 'eager' : 'lazy'}
       />

@@ -422,7 +422,7 @@ export default function TopUpDirectPage() {
                   <div className="space-y-2">
                     {parseInt(amount) < 10000 && (
                       <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-center">
-                        <p className="text-xs text-amber-400">?? {t('customer.enterAmountAbove')}</p>
+                        <p className="text-xs text-amber-400" >{t('customer.enterAmountAbove')}</p>
                       </div>
                     )}
                     <p className="text-xs text-muted-foreground/60 font-bold">اختر طريقة الدفع</p>
@@ -490,7 +490,7 @@ export default function TopUpDirectPage() {
                   </CyberButton>
                 ) : selectedGateway ? (
                   <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl text-center">
-                    <p className="text-xs text-amber-400">?? {t('customer.enterAmountAbove')}</p>
+                    <p className="text-xs text-amber-400" >{t('customer.enterAmountAbove')}</p>
                   </div>
                 ) : null}
 
