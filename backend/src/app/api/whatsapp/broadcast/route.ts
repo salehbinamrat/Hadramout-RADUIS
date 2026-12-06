@@ -1,5 +1,6 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
 import { WhatsAppService } from '@/server/services/notifications/whatsapp.service';
+import { normalizeStoredBroadcastRecipient } from '@/lib/voucher-whatsapp-input';
 import { EmailService } from '@/server/services/notifications/email.service';
 import { prisma } from '@/server/db/client';
 import { logActivity } from '@/server/services/activity-log.service';
@@ -158,59 +159,34 @@ export async function POST(request: NextRequest) {
     // WHATSAPP BROADCAST
     // ========================
     if (channel === 'whatsapp' || channel === 'both') {
-      const messagesToSend = users
-        .filter(user => user.phone)
-        .map(user => ({
-          phone: user.phone!,
-          message: replaceVariables(message, user, company),
-          data: {
-            userId: user.id,
-            name: user.name,
-            username: user.username,
-          }
-        }));
-
-      const usersWithoutPhone = users.filter(user => !user.phone);
-      results.whatsapp.skipped = usersWithoutPhone.length;
+      const messagesToSend = users.flatMap(user => {
+        const phone = normalizeStoredBroadcastRecipient(user.phone);
+        const detail = { userId: user.id, name: user.name, username: user.username, phone: user.phone };
+        if (!user.phone) {
+          results.whatsapp.skipped++;
+          results.whatsapp.details.push({ ...detail, success: false, error: 'لا يوجد رقم هاتف' });
+          return [];
+        }
+        if (!phone) {
+          results.whatsapp.failed++;
+          results.whatsapp.details.push({ ...detail, success: false, error: 'رقم الهاتف المخزن يحتاج صيغة دولية صريحة (+ أو 00)' });
+          return [];
+        }
+        return [{ phone, message: replaceVariables(message, user, company), reference: user.id, data: detail }];
+      });
 
       if (messagesToSend.length > 0) {
         console.log(`[Broadcast] Sending WhatsApp to ${messagesToSend.length} users`);
-
-        const waResult = await WhatsAppService.sendBroadcast(messagesToSend);
-
-        results.whatsapp.sent = waResult.sent;
-        results.whatsapp.failed = waResult.failed;
-        results.whatsapp.details = [
-          ...waResult.results.filter(r => r.success).map(r => {
-            const userData = messagesToSend.find(m => m.phone === r.phone)?.data;
-            return {
-              userId: userData?.userId,
-              name: userData?.name,
-              username: userData?.username,
-              phone: r.phone,
-              success: true,
-            };
-          }),
-          ...waResult.results.filter(r => !r.success).map(r => {
-            const userData = messagesToSend.find(m => m.phone === r.phone)?.data;
-            return {
-              userId: userData?.userId,
-              name: userData?.name,
-              username: userData?.username,
-              phone: r.phone,
-              success: false,
-              error: r.error,
-            };
-          }),
-          ...usersWithoutPhone.map(user => ({
-            userId: user.id,
-            name: user.name,
-            username: user.username,
-            phone: null,
-            success: false,
-            error: 'No phone number',
-          })),
-        ];
+        const waResult = await WhatsAppService.sendBroadcast(messagesToSend, true);
+        const detailsById = new Map(messagesToSend.map(m => [m.reference, m.data]));
+        results.whatsapp.sent += waResult.sent;
+        results.whatsapp.failed += waResult.failed;
+        results.whatsapp.details.push(...waResult.results.map(r => ({
+          ...detailsById.get(r.reference ?? ''),
+          phone: r.phone,
+          success: r.success,
+          error: r.error,
+        })));
       }
     }
 

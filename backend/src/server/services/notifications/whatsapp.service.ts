@@ -18,6 +18,19 @@ interface SendMessageParams {
   international?: boolean;
 }
 
+interface BroadcastMessage {
+  phone: string;
+  message: string;
+  reference?: string;
+}
+
+interface BroadcastResult {
+  phone: string;
+  success: boolean;
+  error?: string;
+  reference?: string;
+}
+
 export interface SendAttempt {
   provider: string;
   type: string;
@@ -153,15 +166,20 @@ export class WhatsAppService {
    * (groups by unique message content for efficiency), falls back to sequential send otherwise.
    */
   static async sendBroadcast(
-    messages: { phone: string; message: string }[]
-  ): Promise<{ sent: number; failed: number; results: { phone: string; success: boolean; error?: string }[] }> {
+    messages: BroadcastMessage[],
+    international = false
+  ): Promise<{ sent: number; failed: number; results: BroadcastResult[] }> {
+    // The explicit path receives canonical digits only. Reject malformed batches before any send.
+    if (international && messages.some(m => !/^[1-9][0-9]{7,14}$/.test(m.phone))) {
+      throw new Error('Invalid international broadcast recipient');
+    }
     const providers = await this.getActiveProviders();
 
     if (providers.length === 0) {
       return {
         sent: 0,
         failed: messages.length,
-        results: messages.map(m => ({ phone: m.phone, success: false, error: 'No active WhatsApp providers' })),
+        results: messages.map(m => ({ phone: m.phone, reference: m.reference, success: false, error: 'No active WhatsApp providers' })),
       };
     }
 
@@ -174,27 +192,27 @@ export class WhatsAppService {
         const msg = messages[0];
         try {
           await this.sendViaKirimi(provider, msg.phone, msg.message);
-          return { sent: 1, failed: 0, results: [{ phone: msg.phone, success: true }] };
+          return { sent: 1, failed: 0, results: [{ phone: msg.phone, reference: msg.reference, success: true }] };
         } catch (e: any) {
-          return { sent: 0, failed: 1, results: [{ phone: msg.phone, success: false, error: e.message }] };
+          return { sent: 0, failed: 1, results: [{ phone: msg.phone, reference: msg.reference, success: false, error: e.message }] };
         }
       }
-      return await this.sendBroadcastViaKirimi(provider, messages);
+      return await this.sendBroadcastViaKirimi(provider, messages, international);
     }
 
     // Other providers: sequential (caller handles rate limiting)
     let sent = 0;
     let failed = 0;
-    const results: { phone: string; success: boolean; error?: string }[] = [];
+    const results: BroadcastResult[] = [];
 
     for (const msg of messages) {
       try {
-        await this.sendMessage({ phone: msg.phone, message: msg.message });
+        await this.sendMessage({ phone: msg.phone, message: msg.message, international });
         sent++;
-        results.push({ phone: msg.phone, success: true });
+        results.push({ phone: msg.phone, reference: msg.reference, success: true });
       } catch (e: any) {
         failed++;
-        results.push({ phone: msg.phone, success: false, error: e.message });
+        results.push({ phone: msg.phone, reference: msg.reference, success: false, error: e.message });
       }
     }
 
@@ -207,14 +225,15 @@ export class WhatsAppService {
    */
   private static async sendBroadcastViaKirimi(
     provider: WhatsAppProvider,
-    messages: { phone: string; message: string }[]
-  ): Promise<{ sent: number; failed: number; results: { phone: string; success: boolean; error?: string }[] }> {
+    messages: BroadcastMessage[],
+    international = false
+  ): Promise<{ sent: number; failed: number; results: BroadcastResult[] }> {
     const [userCode, secret] = provider.apiKey.split(':');
     if (!userCode || !secret) {
       return {
         sent: 0,
         failed: messages.length,
-        results: messages.map(m => ({ phone: m.phone, success: false, error: 'Kirimi.id API Key harus format "user_code:secret"' })),
+        results: messages.map(m => ({ phone: m.phone, reference: m.reference, success: false, error: 'Kirimi.id API Key harus format "user_code:secret"' })),
       };
     }
     const deviceId = provider.senderNumber || '';
@@ -222,28 +241,36 @@ export class WhatsAppService {
       return {
         sent: 0,
         failed: messages.length,
-        results: messages.map(m => ({ phone: m.phone, success: false, error: 'Kirimi.id membutuhkan Device ID' })),
+        results: messages.map(m => ({ phone: m.phone, reference: m.reference, success: false, error: 'Kirimi.id membutuhkan Device ID' })),
       };
     }
 
     const baseUrl = provider.apiUrl.replace(/\/+$/, '');
 
     // Group by unique message so one API call covers all recipients with the same text
-    const groupMap = new Map<string, { original: string; clean: string }[]>();
+    const groupMap = new Map<string, { original: string; clean: string; reference?: string }[]>();
     for (const msg of messages) {
-      const clean = this.cleanPhone(msg.phone);
+      const clean = international ? msg.phone : this.cleanPhone(msg.phone);
       const arr = groupMap.get(msg.message) ?? [];
-      arr.push({ original: msg.phone, clean });
+      arr.push({ original: msg.phone, clean, reference: msg.reference });
       groupMap.set(msg.message, arr);
     }
 
     let sent = 0;
     let failed = 0;
-    const results: { phone: string; success: boolean; error?: string }[] = [];
+    const results: BroadcastResult[] = [];
 
     for (const [message, group] of groupMap) {
       const numbers = group.map(g => g.clean);
       try {
+        // Kirimi's bulk endpoint needs at least two recipients; a group can contain just one.
+        if (international && group.length === 1) {
+          const g = group[0];
+          await this.sendViaKirimi(provider, g.clean, message);
+          sent++;
+          results.push({ phone: g.original, reference: g.reference, success: true });
+          continue;
+        }
         const response = await fetch(`${baseUrl}/v1/broadcast-message`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -261,19 +288,19 @@ export class WhatsAppService {
         if (!response.ok) {
           const errorText = await response.text();
           const errMsg = `Kirimi.id API error: ${response.status} - ${errorText}`;
-          for (const g of group) { failed++; results.push({ phone: g.original, success: false, error: errMsg }); }
+          for (const g of group) { failed++; results.push({ phone: g.original, reference: g.reference, success: false, error: errMsg }); }
           continue;
         }
 
         const result = await response.json();
         if (result.success === false) {
           const errMsg = `Kirimi.id error: ${result.message || 'Broadcast failed'}`;
-          for (const g of group) { failed++; results.push({ phone: g.original, success: false, error: errMsg }); }
+          for (const g of group) { failed++; results.push({ phone: g.original, reference: g.reference, success: false, error: errMsg }); }
         } else {
-          for (const g of group) { sent++; results.push({ phone: g.original, success: true }); }
+          for (const g of group) { sent++; results.push({ phone: g.original, reference: g.reference, success: true }); }
         }
       } catch (e: any) {
-        for (const g of group) { failed++; results.push({ phone: g.original, success: false, error: e.message }); }
+        for (const g of group) { failed++; results.push({ phone: g.original, reference: g.reference, success: false, error: e.message }); }
       }
     }
 
