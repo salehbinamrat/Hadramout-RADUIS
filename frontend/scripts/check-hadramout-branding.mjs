@@ -120,3 +120,46 @@ test('Collector reuses the root variable font without a second Google font impor
   assert.ok(collector.includes('<CollectorPortalLayout>{children}</CollectorPortalLayout>'));
   assert.ok(read('frontend/src/app/globals.css').includes('--font-sans: var(--font-jakarta)'));
 });
+
+ 
+// P01b1: test the real updater's early refusal without networking or production files.
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { execFileSync, spawnSync } from 'node:child_process';
+
+const updater = fileURLToPath(new URL('../vps-install/updater.sh', import.meta.url));
+const isolatedEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
+
+test('Updater uses independent release source and main; shell syntax is valid', () => {
+  const src = read('frontend/vps-install/updater.sh');
+  assert.match(src, /GITHUB_REPO="salehbinamrat\/Hadramout-RADUIS"/);
+  assert.match(src, /USE_BRANCH="main"/);
+  assert.ok(!src.includes('GITHUB_REPO="s4lfanet/salfanet-radius"'));
+  execFileSync('bash', ['-n', updater]);
+});
+
+for (const [name, urls] of [
+  ['upstream', ['https://github.com/s4lfanet/salfanet-radius.git']],
+  ['lookalike', ['https://github.com/salehbinamrat/Hadramout-RADUIS-other.git']],
+  ['multiple origins', ['https://github.com/salehbinamrat/Hadramout-RADUIS.git', 'https://github.com/s4lfanet/salfanet-radius.git']],
+  ['missing origin', []]
+]) {
+  test('Updater refuses ' + name + ' before any privileged work', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'hadramout-updater-'));
+    try {
+      const git = (...args) => execFileSync('git', ['-C', dir, ...args], { env: isolatedEnv, stdio: 'pipe' });
+      git('init', '-q');
+      if (urls.length) git('remote', 'add', 'origin', urls[0]);
+      for (const url of urls.slice(1)) git('remote', 'set-url', '--add', 'origin', url);
+      const result = spawnSync('bash', [updater, '--app-dir', dir], { env: isolatedEnv, encoding: 'utf8', timeout: 5000 });
+      assert.ifError(result.error);
+      assert.equal(result.status, 1);
+      assert.match(result.stderr, /Hadramout update refused: Git origin/);
+      assert.doesNotMatch(result.stdout, /Creating backup|Updating via git branch|Fetching release information/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+}
