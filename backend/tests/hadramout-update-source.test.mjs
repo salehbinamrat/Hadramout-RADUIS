@@ -108,7 +108,7 @@ test('admin and terminal use one supervisor; no unsafe reset or raw logs',()=>{
   const terminal=read('../../frontend/vps-install/updater.sh');
   const panel=read('../../frontend/src/components/admin/ServerUpdatePanel.tsx');
   const page=read('../../frontend/src/app/admin/system/page.tsx');
-  for(const x of ['isSuperAdmin(auth.userId)','matchesApproval(update.approval,body.targetCommit,body.archiveSha256)','execFileSync','readServerUpdateStatus()'])assert.ok(route.includes(x),x);
+  for(const x of ['prisma.adminUser.findUnique({where:{id:auth.userId},select:{role:true,isActive:true}})','matchesApproval(update.approval,body.targetCommit,body.archiveSha256)','execFileSync','readServerUpdateStatus()'])assert.ok(route.includes(x),x);
   for(const x of ['git reset --hard','origin/master','--accept-data-loss','logTail'])assert.ok(!route.includes(x)&&!worker.includes(x)&&!terminal.includes(x),x);
   assert.ok(worker.indexOf('step backup')<worker.indexOf('step switch'));
   assert.ok(worker.indexOf('health "$TARGET"')<worker.indexOf('status done complete'));
@@ -208,4 +208,13 @@ test('whole-cgroup failure has a separate recovery unit serialized with requests
  assert.ok(installed,'bootstrap helper installation loop');
  assert.ok(installed[1].trim().split(/\s+/).includes('failure-recover.sh'));
  assert.ok(boot.includes('/etc/systemd/system/hadramout-update-failure-recover.service'));
+});
+
+
+test('update authorization rechecks active account and current role before reads or requests',()=>{
+ const route=readFileSync(new URL('../src/app/api/admin/system/changelog/route.ts',import.meta.url),'utf8');
+ assert.ok(route.includes("auth.session.user.role!=='SUPER_ADMIN'"));
+ assert.ok(route.includes("current?.role!=='SUPER_ADMIN'||current.isActive!==true"));
+ assert.equal(route.split('const denied=await authorize();if(denied)return denied;').length-1,2);
+ assert.ok(route.indexOf('const denied=await authorize();if(denied)return denied;',route.indexOf('export async function POST'))<route.indexOf('execFileSync(REQUEST_COMMAND,args'));
 });

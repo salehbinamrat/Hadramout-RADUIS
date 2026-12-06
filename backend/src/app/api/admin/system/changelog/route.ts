@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAuth } from '@/server/middleware/api-auth';
-import { isSuperAdmin } from '@/server/auth/permissions';
+import { prisma } from '@/server/db/client';
 import { execFileSync } from 'node:child_process';
 import { readApprovedUpdate, readServerUpdateStatus, REQUEST_COMMAND } from '@/server/server-update';
 import { matchesApproval, FULL_SHA, SHA256 } from '@/server/server-update-policy';
@@ -11,7 +11,10 @@ const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'C
 async function authorize() {
   const auth=await checkAuth();
   if (!auth.authorized) return auth.response;
-  if (auth.session.user.role!=='SUPER_ADMIN'||!(await isSuperAdmin(auth.userId))) return json({error:'التحديث للمدير العام فقط.'},403);
+  if (auth.session.user.role!=='SUPER_ADMIN'||typeof auth.userId!=='string'||!auth.userId) return json({error:'التحديث للمدير العام فقط.'},403);
+  // A signed session may outlive role changes or account suspension.
+  const current=await prisma.adminUser.findUnique({where:{id:auth.userId},select:{role:true,isActive:true}});
+  if (current?.role!=='SUPER_ADMIN'||current.isActive!==true) return json({error:'التحديث للمدير العام النشط فقط.'},403);
   return null;
 }
 export async function GET(req:NextRequest) {
