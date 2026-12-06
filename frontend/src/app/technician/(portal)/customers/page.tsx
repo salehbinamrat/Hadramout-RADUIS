@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Users,
   Search,
@@ -28,6 +28,8 @@ import { formatWIB } from '@/lib/timezone';
 import { useTranslation } from '@/hooks/useTranslation';
 import { apiAdmin } from '@/lib/api';
 import { Pagination } from '@/components/Pagination';
+import { createMonitorRequestGate } from '@/lib/monitor-request-gate';
+import { validCustomerCoordinates } from '@/lib/customer-map-coordinates';
 
 interface Customer {
   id: string;
@@ -120,6 +122,9 @@ export default function TechnicianCustomersPage() {
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState(false);
+  const listGate = useRef(createMonitorRequestGate()).current;
+  const mapGate = useRef(createMonitorRequestGate()).current;
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [page, setPage] = useState(1);
@@ -127,52 +132,68 @@ export default function TechnicianCustomersPage() {
   const LIMIT = 30;
 
   const loadCustomers = useCallback(async () => {
+    const request = listGate.begin();
+    if (request === null) return;
     setLoading(true);
+    setListError(false);
     try {
       const p = new URLSearchParams({ page: String(page), limit: String(LIMIT) });
       if (search) p.set('search', search);
       if (filterStatus) p.set('status', filterStatus);
       const data = await apiAdmin<{ users: Customer[]; total: number; pages: number }>(`/api/technician/customers?${p}`);
-      setCustomers(data.users ?? []);
-      setTotal(data.total ?? 0);
-      setPages(data.pages ?? 1);
+      if (!listGate.current(request)) return;
+      if (!Array.isArray(data.users) || !Number.isFinite(data.total) || !Number.isFinite(data.pages)) throw new Error('استجابة غير صالحة');
+      setCustomers(data.users);
+      setTotal(data.total);
+      setPages(data.pages);
     } catch {
+      if (!listGate.current(request)) return;
+      setListError(true);
       addToast({ type: 'error', title: t('techPortal.failedLoadCustomers') });
     } finally {
-      setLoading(false);
+      if (listGate.finish(request)) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, search, filterStatus, addToast]);
 
-  useEffect(() => { setPage(1); }, [search, filterStatus]);
-  useEffect(() => { loadCustomers(); }, [loadCustomers]);
+  useEffect(() => { loadCustomers(); return () => listGate.invalidate(); }, [loadCustomers, listGate]);
 
   // Map view: all matching customers with coordinates, not just this page.
   const [view, setView] = useState<'list' | 'map'>('list');
   const [mapCustomers, setMapCustomers] = useState<Customer[]>([]);
   const [mapLoading, setMapLoading] = useState(false);
+  const [mapTruncated, setMapTruncated] = useState(false);
   const [mapError, setMapError] = useState<string | null>(null);
   const [detail, setDetail] = useState<Customer | null>(null);
 
   const loadMap = useCallback(async () => {
+    const request = mapGate.begin();
+    if (request === null) return;
     setMapLoading(true);
     setMapError(null);
     try {
       const p = new URLSearchParams({ map: '1' });
       if (search) p.set('search', search);
       if (filterStatus) p.set('status', filterStatus);
-      const data = await apiAdmin<{ points: Customer[] }>(`/api/technician/customers?${p}`);
-      setMapCustomers(data.points ?? []);
+      const data = await apiAdmin<{ points: Customer[]; truncated?: boolean }>(`/api/technician/customers?${p}`);
+      if (!mapGate.current(request)) return;
+      if (!Array.isArray(data.points)) throw new Error('استجابة الخريطة غير صالحة');
+      setMapCustomers(data.points);
+      setMapTruncated(data.truncated === true);
     } catch (e: unknown) {
-      setMapError(e instanceof Error ? e.message : 'Peta pelanggan gagal dimuat');
+      if (mapGate.current(request)) setMapError(e instanceof Error ? e.message : 'تعذر تحميل خريطة المشتركين');
     } finally {
-      setMapLoading(false);
+      if (mapGate.finish(request)) setMapLoading(false);
     }
   }, [search, filterStatus]);
 
-  useEffect(() => { if (view === 'map') loadMap(); }, [view, loadMap]);
+  useEffect(() => {
+    if (view === 'map') loadMap();
+    else setMapLoading(false);
+    return () => mapGate.invalidate();
+  }, [view, loadMap, mapGate]);
 
-  const mapPoints: MapPoint[] = mapCustomers.map((c) => ({
+  const mapPoints: MapPoint[] = mapCustomers.filter(c => validCustomerCoordinates(c.latitude, c.longitude)).map((c) => ({
     id: c.id,
     name: c.name || c.username,
     subtitle: [c.profile?.name, c.area?.name].filter(Boolean).join(' · '),
@@ -206,8 +227,8 @@ export default function TechnicianCustomersPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <div className="flex rounded-xl border border-border bg-card p-0.5" role="group" aria-label="Tampilan">
-            {([['list', 'Daftar', List], ['map', 'Peta', MapIcon]] as const).map(([key, label, Icon]) => (
+          <div className="flex rounded-xl border border-border bg-card p-0.5" role="group" aria-label="طريقة العرض">
+            {([['list', 'القائمة', List], ['map', 'الخريطة', MapIcon]] as const).map(([key, label, Icon]) => (
               <button
                 key={key}
                 type="button"
@@ -237,19 +258,19 @@ export default function TechnicianCustomersPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
           <input
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => { setPage(1); setSearch(e.target.value); }}
             placeholder={t('techPortal.searchCustomer')}
             className="w-full pl-9 pr-8 py-2.5 text-sm bg-card border border-border rounded-xl text-foreground placeholder-slate-400 focus:outline-none focus:border-border focus:ring-1 focus:ring-primary/20 transition"
           />
           {search && (
-            <button onClick={() => setSearch('')} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-slate-100 dark:hover:bg-white/10 rounded-full transition" aria-label="Tutup">
+            <button onClick={() => { setPage(1); setSearch(''); }} className="absolute right-2.5 top-1/2 -translate-y-1/2 p-0.5 hover:bg-slate-100 dark:hover:bg-white/10 rounded-full transition" aria-label="مسح البحث">
               <X className="w-3 h-3 text-slate-400" />
             </button>
           )}
         </div>
         <select
           value={filterStatus}
-          onChange={(e) => setFilterStatus(e.target.value)}
+          onChange={(e) => { setPage(1); setFilterStatus(e.target.value); }}
           className="px-3 py-2.5 text-sm bg-card border border-border rounded-xl text-foreground focus:outline-none focus:border-border transition sm:w-40"
         >
           <option value="">{t('techPortal.allStatus')}</option>
@@ -262,9 +283,9 @@ export default function TechnicianCustomersPage() {
       {/* Active filter pill */}
       {filterStatus && (
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-foreground/70">Filter:</span>
+          <span className="text-xs text-muted-foreground/70">التصفية:</span>
           <button
-            onClick={() => setFilterStatus('')}
+            onClick={() => { setPage(1); setFilterStatus(''); }}
             className={`flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full ${STATUS_CONFIG[filterStatus]?.badge ?? ''}`}
           >
             {STATUS_CONFIG[filterStatus]?.icon}
@@ -275,29 +296,30 @@ export default function TechnicianCustomersPage() {
       )}
 
       {view === 'map' ? (
-        <section aria-label="Peta pelanggan">
-          {mapLoading && mapCustomers.length === 0 ? (
-            <div className="flex items-center justify-center py-20 gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> Memuat peta...</div>
+        <section aria-label="خريطة المشتركين">
+          {mapLoading ? (
+            <div className="flex items-center justify-center py-20 gap-2 text-sm text-muted-foreground"><Loader2 className="w-4 h-4 animate-spin" /> جارٍ تحميل الخريطة...</div>
           ) : mapError ? (
             <div className="rounded-2xl border border-border bg-card p-6 text-center">
-              <p className="text-sm font-semibold text-foreground">Peta gagal dimuat</p>
+              <p className="text-sm font-semibold text-foreground">تعذر تحميل الخريطة</p>
               <p className="text-sm text-muted-foreground mt-1">{mapError}</p>
-              <button type="button" onClick={loadMap} className="mt-3 h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted">Coba lagi</button>
+              <button type="button" onClick={loadMap} className="mt-3 h-10 px-4 rounded-xl border border-border text-sm font-medium hover:bg-muted">إعادة المحاولة</button>
             </div>
           ) : mapPoints.length === 0 ? (
             <div className="rounded-2xl border border-border bg-card p-8 text-center">
               <MapPin className="w-6 h-6 mx-auto text-muted-foreground" />
-              <p className="text-sm font-semibold text-foreground mt-2">Belum ada pelanggan dengan koordinat</p>
-              <p className="text-sm text-muted-foreground mt-1">Isi koordinat saat mendaftarkan pelanggan, atau minta admin melengkapinya.</p>
+              <p className="text-sm font-semibold text-foreground mt-2">لا توجد مواقع صالحة للمشتركين</p>
+              <p className="text-sm text-muted-foreground mt-1">أضف الإحداثيات عند تسجيل المشترك أو اطلب من الإدارة استكمالها.</p>
             </div>
           ) : (
             <>
+              {mapTruncated && <p role="alert" className="mb-2 text-sm text-amber-600">الخريطة تعرض أول 5000 موقع مطابق. ضيّق البحث لعرض نتائج إضافية.</p>}
               <CustomerMap points={mapPoints} onSelect={(id) => setDetail(mapCustomers.find((c) => c.id === id) ?? null)} selectedId={detail?.id} className="h-[62dvh] min-h-[360px]" />
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-600" aria-hidden /> Aktif</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-600" aria-hidden /> Isolir</span>
-                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" aria-hidden /> Kedaluwarsa / diblokir</span>
-                <span>{mapPoints.length} pelanggan berkoordinat. Ketuk titik untuk detail.</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-emerald-600" aria-hidden /> نشط</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-red-600" aria-hidden /> معزول</span>
+                <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#D97706]" aria-hidden /> منتهي / محظور</span>
+                <span>{mapPoints.length} مشتركًا بإحداثيات صالحة. اضغط على النقطة للتفاصيل.</span>
               </div>
             </>
           )}
@@ -307,6 +329,8 @@ export default function TechnicianCustomersPage() {
           <Loader2 className="w-8 h-8 animate-spin text-primary" />
           <p className="text-xs text-slate-400 dark:text-muted-foreground/40">{t('techPortal.loading')}</p>
         </div>
+      ) : listError ? (
+        <div role="alert" className="rounded-xl border border-destructive/30 p-4 text-sm text-destructive">تعذر تحميل قائمة المشتركين. <button type="button" onClick={loadCustomers} className="ms-2 underline font-semibold">إعادة المحاولة</button></div>
       ) : customers.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-20 gap-3">
           <div className="w-14 h-14 rounded-2xl bg-slate-100 dark:bg-muted/60 flex items-center justify-center">
@@ -314,8 +338,8 @@ export default function TechnicianCustomersPage() {
           </div>
           <p className="text-sm text-slate-500 dark:text-muted-foreground/40">{t('techPortal.noData')}</p>
           {search && (
-            <button onClick={() => setSearch('')} className="text-xs text-primary hover:underline">
-              Clear search
+            <button onClick={() => { setPage(1); setSearch(''); }} className="text-xs text-primary hover:underline">
+              مسح البحث
             </button>
           )}
         </div>
@@ -324,7 +348,7 @@ export default function TechnicianCustomersPage() {
           {/* Mobile Card View */}
           <div className="block md:hidden divide-y divide-slate-100 dark:divide-violet-500/8">
             {customers.map((c) => {
-              const cfg = STATUS_CONFIG[c.status] ?? STATUS_CONFIG.active;
+              const cfg = STATUS_CONFIG[c.status] ?? STATUS_CONFIG.stopped;
               const nearExpiry = isNearExpiry(c.expiredAt);
               return (
                 <div key={c.id} className="p-3 space-y-2 hover:bg-slate-50 dark:hover:bg-primary/10 transition-colors">
@@ -346,7 +370,7 @@ export default function TechnicianCustomersPage() {
                             ? 'bg-red-50 dark:bg-red-500/15 text-red-700 dark:text-red-400 border border-red-200 dark:border-red-500/30'
                             : 'bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-500/30'
                         }`}>
-                          {c.paymentStatus === 'overdue' ? 'Terlambat' : 'Belum Lunas'}
+                          {c.paymentStatus === 'overdue' ? 'متأخر السداد' : 'غير مدفوع'}
                         </span>
                       )}
                       <span className={`inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-bold rounded-full ${cfg.badge}`}>
@@ -381,15 +405,15 @@ export default function TechnicianCustomersPage() {
                     {c.expiredAt && (
                       <div className={`col-span-2 flex items-center gap-1 ${nearExpiry ? 'text-red-500 dark:text-red-400 font-semibold' : 'text-muted-foreground/70'}`}>
                         <CalendarDays className="w-3 h-3 flex-shrink-0" />
-                        <span>Expired: {formatDate(c.expiredAt)}</span>
+                        <span>انتهاء الصلاحية: {formatDate(c.expiredAt)}</span>
                       </div>
                     )}
                   </div>
                   <div className="grid grid-cols-2 gap-2 ml-3.5 pt-1">
-                    <button type="button" onClick={() => openDetail(c)} className="h-10 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted">Detail</button>
-                    {c.latitude != null && c.longitude != null
-                      ? <a href={mapsLinks(c.latitude, c.longitude).directions} target="_blank" rel="noopener noreferrer" className="h-10 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted"><Navigation className="w-3.5 h-3.5" /> Rute</a>
-                      : <span className="h-10 inline-flex items-center justify-center rounded-xl bg-muted text-[11px] text-muted-foreground">Belum ada koordinat</span>}
+                    <button type="button" onClick={() => openDetail(c)} className="h-10 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted">التفاصيل</button>
+                    {c.latitude != null && c.longitude != null && validCustomerCoordinates(c.latitude, c.longitude)
+                      ? <a href={mapsLinks(c.latitude, c.longitude).directions} target="_blank" rel="noopener noreferrer" className="h-10 inline-flex items-center justify-center gap-1.5 rounded-xl border border-border text-xs font-semibold text-foreground hover:bg-muted"><Navigation className="w-3.5 h-3.5" /> الاتجاهات</a>
+                      : <span className="h-10 inline-flex items-center justify-center rounded-xl bg-muted text-[11px] text-muted-foreground">لا توجد إحداثيات صالحة</span>}
                   </div>
                 </div>
               );
@@ -403,31 +427,31 @@ export default function TechnicianCustomersPage() {
                 <thead>
                   <tr className="border-b border-slate-100 dark:border-border bg-input/40">
                     <th className="text-left px-4 py-3 text-[11px] font-semibold text-muted-foreground/70 whitespace-nowrap">
-                      {t('techPortal.name')} / Username
+                      {t('techPortal.name')} / اسم المستخدم
                     </th>
                     <th className="text-left px-4 py-3 text-[11px] font-semibold text-muted-foreground/70 whitespace-nowrap">
                       {t('techPortal.phone')}
                     </th>
                     <th className="text-left px-4 py-3 text-[11px] font-semibold text-muted-foreground/70 whitespace-nowrap">
-                      Paket
+                      الباقة
                     </th>
                     <th className="text-left px-4 py-3 text-[11px] font-semibold text-muted-foreground/70 whitespace-nowrap">
-                      Area / Router
+                      المنطقة / الراوتر
                     </th>
                     <th className="text-left px-4 py-3 text-[11px] font-semibold text-muted-foreground/70 whitespace-nowrap">
-                      Lokasi
+                      الموقع
                     </th>
                     <th className="text-left px-4 py-3 text-[11px] font-semibold text-muted-foreground/70 whitespace-nowrap">
-                      Expired
+                      انتهاء الصلاحية
                     </th>
                     <th className="text-left px-4 py-3 text-[11px] font-semibold text-muted-foreground/70 whitespace-nowrap">
-                      Status
+                      الحالة
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-violet-500/8">
                   {customers.map((c) => {
-                    const cfg = STATUS_CONFIG[c.status] ?? STATUS_CONFIG.active;
+                    const cfg = STATUS_CONFIG[c.status] ?? STATUS_CONFIG.stopped;
                     const nearExpiry = isNearExpiry(c.expiredAt);
                     return (
                       <tr
@@ -498,14 +522,14 @@ export default function TechnicianCustomersPage() {
 
                         {/* Location */}
                         <td className="px-4 py-3 whitespace-nowrap">
-                          {c.latitude != null && c.longitude != null ? (
+                          {c.latitude != null && c.longitude != null && validCustomerCoordinates(c.latitude, c.longitude) ? (
                             <>
                               <p className="text-[11px] text-muted-foreground tabular-nums">{c.latitude.toFixed(5)}, {c.longitude.toFixed(5)}</p>
                               <a href={mapsLinks(c.latitude, c.longitude).directions} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline">
-                                <Navigation className="w-3 h-3" /> Rute
+                                <Navigation className="w-3 h-3" /> الاتجاهات
                               </a>
                             </>
-                          ) : <span className="text-[11px] text-muted-foreground">Belum ada</span>}
+                          ) : <span className="text-[11px] text-muted-foreground">غير متوفر</span>}
                         </td>
 
                         {/* Expiry */}

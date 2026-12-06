@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { validCustomerCoordinates } from '../src/lib/customer-map-coordinates.ts';
 import { createMonitorRequestGate } from '../src/lib/monitor-request-gate.ts';
 import { canReadTechnicianTicket, readTechnicianThread } from '../../backend/src/lib/technician-ticket-read.ts';
 import { planTechnicianClaim, executeTechnicianClaim } from '../../backend/src/lib/technician-ticket-claim.ts';
@@ -1986,4 +1987,16 @@ test('technician monitoring preserves polling intervals and displays failed refr
   }
   const badge = read('frontend/src/components/field/ConnectionBadge.tsx');
   for (const term of ["label: 'متصل'", "label: 'غير متصل'", "label: 'غير معروف'", 'STATE_STYLE[state] || STATE_STYLE.unknown', 'بدل اعتبارهم غير متصلين', "'RADIUS'", "'محلي'"]) assert.ok(badge.includes(term), term);
+});
+
+
+test('customer map rejects nonfinite and out-of-range coordinates without losing valid zero', () => {
+  for (const pair of [[0,0],[16,49],[-90,180],[90,-180]]) assert.equal(validCustomerCoordinates(...pair), true);
+  for (const pair of [[null,49],[16,null],['16',49],[NaN,49],[16,Infinity],[90.01,49],[16,-180.01],[false,0]]) assert.equal(validCustomerCoordinates(...pair), false);
+});
+test('technician customer list and map use current requests, valid coordinates and explicit truncation', () => {
+  const page = read('frontend/src/app/technician/(portal)/customers/page.tsx');
+  for (const term of ['listGate.current(request)', 'mapGate.current(request)', 'listGate.finish(request)', 'mapGate.finish(request)', 'listGate.invalidate()', 'mapGate.invalidate()', 'validCustomerCoordinates(c.latitude, c.longitude)', 'mapTruncated', '5000 موقع', 'setListError(true)', 'تعذر تحميل قائمة المشتركين', 'setPage(1); setSearch(', 'setPage(1); setFilterStatus(', 'STATUS_CONFIG[c.status] ?? STATUS_CONFIG.stopped', "map: '1'", 'const LIMIT = 30']) assert.ok(page.includes(term), term);
+  const route = read('backend/src/app/api/technician/customers/route.ts');
+  for (const term of ['verifyTechnician(req)', "'blocked', 'expired'", 'Number.isSafeInteger(rawPage)', 'Number.isSafeInteger(rawLimit)', 'latitude: { gte: -90, lte: 90 }', 'longitude: { gte: -180, lte: 180 }', "orderBy: { id: 'asc' }", 'take: 5001', 'points.slice(0, 5000)', 'truncated: points.length > 5000', "'Cache-Control': 'private, no-store'", "paymentMap.get(u.id) ?? 'paid'"]) assert.ok(route.includes(term), term);
 });

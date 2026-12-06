@@ -33,12 +33,17 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const search = searchParams.get('search') || undefined;
-  const validStatuses = ['active', 'isolated', 'suspended', 'stopped'];
+  const validStatuses = ['active', 'isolated', 'suspended', 'stopped', 'blocked', 'expired'];
   const status = (validStatuses.includes(searchParams.get('status') || '') ? searchParams.get('status')! : undefined);
   const routerId = searchParams.get('routerId') || undefined;
   const areaId = searchParams.get('areaId') || undefined;
-  const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-  const limit = Math.min(100, parseInt(searchParams.get('limit') || '30', 10));
+  const rawPage = Number(searchParams.get('page') ?? '1');
+  const rawLimit = Number(searchParams.get('limit') ?? '30');
+  if (!Number.isSafeInteger(rawPage) || rawPage < 1 || !Number.isSafeInteger(rawLimit) || rawLimit < 1 || rawPage > Math.floor(Number.MAX_SAFE_INTEGER / 100)) {
+    return NextResponse.json({ error: 'معاملات الصفحات غير صالحة' }, { status: 400 });
+  }
+  const page = rawPage;
+  const limit = Math.min(100, rawLimit);
   const skip = (page - 1) * limit;
 
   // routerId/areaId are optional filters. Technicians have no assigned
@@ -81,11 +86,12 @@ export async function GET(req: NextRequest) {
   // the map can show them all and open any one's details.
   if (searchParams.get('map') === '1') {
     const points = await prisma.pppoeUser.findMany({
-      where: { ...where, latitude: { not: null }, longitude: { not: null } },
+      where: { ...where, latitude: { gte: -90, lte: 90 }, longitude: { gte: -180, lte: 180 } },
       select,
-      take: 5000,
+      orderBy: { id: 'asc' },
+      take: 5001,
     });
-    return NextResponse.json({ points });
+    return NextResponse.json({ points: points.slice(0, 5000), truncated: points.length > 5000 }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
 
   const [users, total] = await Promise.all([
@@ -122,5 +128,5 @@ export async function GET(req: NextRequest) {
     paymentStatus: paymentMap.get(u.id) ?? 'paid',
   }));
 
-  return NextResponse.json({ users: enriched, total, page, limit, pages: Math.ceil(total / limit) });
+  return NextResponse.json({ users: enriched, total, page, limit, pages: Math.ceil(total / limit) }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
