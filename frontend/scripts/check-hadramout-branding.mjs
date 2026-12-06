@@ -1597,3 +1597,32 @@ test('Arabic ticket composer and attachments preserve upload and internal-note s
   assert.ok(create.includes('timeout: 10000'));
   assert.ok(create.includes('image/jpeg,image/png,image/webp,application/pdf'));
 });
+
+
+test('Arabic customer WiFi and referrals preserve validation and financial identifiers', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/app/customer/wifi/page.tsx",
+    "expected": [
+      "تأكيد تغيير إعدادات WiFi:\\nSSID: ${ssid}\\nكلمة المرور: ${password ? '*'.repeat(password.length) : '(دون تغيير)'}\\n\\nسيُعاد تشغيل الجهاز لفترة وجيزة بعد تطبيق التغييرات.",
+      "لم تُقرأ بيانات WiFi بتردد 5 GHz بعد. يجري طلبها من الجهاز؛ أعد تحميل الصفحة خلال 1-2 دقيقة.",
+      "إعادة تشغيل المودم / ONT؟\\n\\nسيُعاد تشغيل الجهاز وينقطع الإنترنت مؤقتًا لمدة 1-2 دقيقة."
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/referral/page.tsx",
+    "expected": [
+      "مرحبًا، أود صرف مكافآت الإحالة الخاصة بي بقيمة ${formatCurrency(referral.stats.totalRewardsCredited)}. يرجى مساعدتي. شكرًا.",
+      "تواصل مع الإدارة لصرف مكافأة الإحالة. ستعالج الإدارة عملية الدفع يدويًا.",
+      "اشترك في الإنترنت باستخدام رمز الإحالة الخاص بي: ${referral.code}\\nاحصل على مكافأة في الرصيد!"
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
+  }
+  const wifi = read('frontend/src/app/customer/wifi/page.tsx');
+  for (const term of ['ssid.length < 1', 'ssid.length > 32', 'password.length < 8', 'password.length > 63', "'*'.repeat(password.length)", 'password: password || undefined', '/api/customer/ont/reboot', '/api/customer/wifi']) assert.ok(wifi.includes(term), term);
+  const referral = read('frontend/src/app/customer/referral/page.tsx');
+  for (const term of ["currency: 'IDR'", "rewardType === 'FIRST_PAYMENT'", "reward.status === 'CREDITED'", "reward.status === 'PENDING'", '/api/customer/referral', "replace(/^0/, '62')"]) assert.ok(referral.includes(term), term);
+});

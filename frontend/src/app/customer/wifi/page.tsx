@@ -130,7 +130,7 @@ export default function CustomerWiFiPage() {
 
   const handleReboot = async () => {
     const confirmed = await showConfirm(
-      'Reboot modem/ONT?\n\nPerangkat akan restart dan koneksi internet terputus sementara 1-2 menit.'
+      'إعادة تشغيل المودم / ONT؟\n\nسيُعاد تشغيل الجهاز وينقطع الإنترنت مؤقتًا لمدة 1-2 دقيقة.'
     );
     if (!confirmed) return;
     setRebooting(true);
@@ -139,13 +139,13 @@ export default function CustomerWiFiPage() {
         method: 'POST',
       });
       if (data.success) {
-        toast('success', 'Reboot dikirim', data.message || 'Perangkat akan restart dalam beberapa detik.');
+        toast('success', 'تم إرسال أمر إعادة التشغيل', data.message || 'سيُعاد تشغيل الجهاز خلال بضع ثوانٍ.');
       } else {
-        toast('error', 'Gagal', data.error || 'Gagal mengirim perintah reboot.');
+        toast('error', 'فشل', data.error || 'تعذر إرسال أمر إعادة التشغيل.');
       }
     } catch (error) {
-      if (error instanceof ApiError) toast('error', 'Gagal', error.message);
-      else toast('error', 'Error', 'Terjadi kesalahan. Silakan coba lagi.');
+      if (error instanceof ApiError) toast('error', 'فشل', error.message);
+      else toast('error', 'خطأ', 'حدث خطأ. يرجى المحاولة مجددًا.');
     } finally {
       setRebooting(false);
     }
@@ -173,16 +173,16 @@ export default function CustomerWiFiPage() {
     const password = editing.password.trim();
 
     if (!ssid || ssid.length < 1 || ssid.length > 32) {
-      toast('error', 'Validasi', 'Nama WiFi (SSID) harus 1-32 karakter.');
+      toast('error', 'التحقق من البيانات', 'يجب أن يتكون اسم شبكة WiFi (SSID) من 1-32 حرفًا.');
       return;
     }
     if (password.length > 0 && (password.length < 8 || password.length > 63)) {
-      toast('error', 'Validasi', 'Password WiFi harus 8-63 karakter. Kosongkan jika tidak ingin mengubah.');
+      toast('error', 'التحقق من البيانات', 'يجب أن تتكون كلمة مرور WiFi من 8-63 حرفًا. اتركها فارغة لعدم تغييرها.');
       return;
     }
 
     const confirmed = await showConfirm(
-      `Konfirmasi perubahan WiFi:\nSSID: ${ssid}\nPassword: ${password ? '*'.repeat(password.length) : '(tidak diubah)'}\n\nPerangkat akan restart sebentar setelah perubahan diterapkan.`
+      `تأكيد تغيير إعدادات WiFi:\nSSID: ${ssid}\nكلمة المرور: ${password ? '*'.repeat(password.length) : '(دون تغيير)'}\n\nسيُعاد تشغيل الجهاز لفترة وجيزة بعد تطبيق التغييرات.`
     );
     if (!confirmed) return;
 
@@ -200,15 +200,15 @@ export default function CustomerWiFiPage() {
       });
 
       if (data.success) {
-        toast('success', 'Berhasil', 'Konfigurasi WiFi dikirim ke perangkat. Tunggu 30-60 detik lalu sambungkan ulang.');
+        toast('success', 'نجاح', 'تم إرسال إعدادات WiFi إلى الجهاز. انتظر 30-60 ثانية ثم أعد الاتصال.');
         setEditing(null);
         setTimeout(() => loadDevice(), 3000);
       } else {
-        toast('error', 'Gagal', data.error || 'Gagal mengubah konfigurasi WiFi.');
+        toast('error', 'فشل', data.error || 'تعذر تغيير إعدادات WiFi.');
       }
     } catch (error) {
-      if (error instanceof ApiError) toast('error', 'Gagal', error.message);
-      else toast('error', 'Error', 'Terjadi kesalahan. Silakan coba lagi.');
+      if (error instanceof ApiError) toast('error', 'فشل', error.message);
+      else toast('error', 'خطأ', 'حدث خطأ. يرجى المحاولة مجددًا.');
     } finally {
       setSaving(false);
     }
@@ -220,7 +220,7 @@ export default function CustomerWiFiPage() {
       <div className="p-4 lg:p-6 flex items-center justify-center py-20">
         <div className="text-center">
           <div className="animate-spin w-10 h-10 border border-cyan-400 border-t-transparent rounded-full mx-auto" />
-          <p className="mt-3 text-slate-400 text-sm">Memuat info perangkat…</p>
+          <p className="mt-3 text-slate-400 text-sm">جارٍ تحميل معلومات الجهاز…</p>
         </div>
       </div>
     );
@@ -232,9 +232,9 @@ export default function CustomerWiFiPage() {
       <div className="p-4 lg:p-6 space-y-4">
         <CyberCard className="text-center py-12">
           <ServerCrash className="w-16 h-16 mx-auto text-slate-500 mb-4" />
-          <h3 className="text-lg font-bold text-slate-300 mb-2">GenieACS belum dikonfigurasi</h3>
+          <h3 className="text-lg font-bold text-slate-300 mb-2">لم تتم تهيئة GenieACS</h3>
           <p className="text-sm text-slate-500 max-w-sm mx-auto">
-            Fitur pengaturan WiFi memerlukan GenieACS TR-069. Hubungi admin untuk mengaktifkan fitur ini.
+            تتطلب إدارة WiFi خدمة GenieACS TR-069. تواصل مع الإدارة لتفعيل هذه الميزة.
           </p>
         </CyberCard>
       </div>
@@ -247,13 +247,13 @@ export default function CustomerWiFiPage() {
       <div className="p-4 lg:p-6 space-y-4">
         <CyberCard className="text-center py-12">
           <WifiOff className="w-16 h-16 mx-auto text-slate-500 mb-4" />
-          <h3 className="text-lg font-bold text-slate-300 mb-2">Perangkat tidak ditemukan</h3>
+          <h3 className="text-lg font-bold text-slate-300 mb-2">لم يتم العثور على الجهاز</h3>
           <p className="text-sm text-slate-500 max-w-sm mx-auto mb-6">
-            Pastikan ONT/router sudah terdaftar dan terhubung ke GenieACS.
+            تأكد من تسجيل جهاز ONT أو الراوتر واتصاله بـ GenieACS.
           </p>
           <CyberButton onClick={handleRefresh} disabled={refreshing} variant="outline" size="sm">
             <RefreshCw className={`w-4 h-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
-            Coba Lagi
+            إعادة المحاولة
           </CyberButton>
         </CyberCard>
       </div>
@@ -269,15 +269,15 @@ export default function CustomerWiFiPage() {
         <div>
           <h1 className="text-lg font-bold text-white flex items-center gap-2">
             <Wifi className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
-            Pengaturan WiFi
+            إعدادات WiFi
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">Kelola SSID dan password WiFi perangkat Anda</p>
+          <p className="text-xs text-slate-400 mt-0.5">إدارة اسم شبكة WiFi وكلمة مرورها على جهازك</p>
         </div>
         <div className="flex items-center gap-2">
           <button
             onClick={handleReboot}
             disabled={rebooting}
-            title="Reboot Modem/ONT"
+            title="إعادة تشغيل المودم / ONT"
             className="p-2 rounded-lg border border-slate-700 text-slate-400 hover:text-red-400 hover:border-red-400 transition-colors disabled:opacity-40"
           >
             <Power className={`w-4 h-4 ${rebooting ? 'animate-pulse text-red-600 dark:text-red-400' : ''}`} />
@@ -285,7 +285,7 @@ export default function CustomerWiFiPage() {
           <button
             onClick={handleRefresh}
             disabled={refreshing}
-            title="Perbarui Data"
+            title="تحديث البيانات"
             className="p-2 rounded-lg border border-slate-700 text-slate-400 hover:text-cyan-400 hover:border-cyan-400 transition-colors"
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin' : ''}`} />
@@ -300,53 +300,53 @@ export default function CustomerWiFiPage() {
             <Router className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-bold text-white truncate">{device.model || 'Perangkat ONT'}</p>
-            <p className="text-xs text-slate-400">{device.manufacturer || 'Router'}</p>
+            <p className="font-bold text-white truncate">{device.model || 'جهاز ONT'}</p>
+            <p className="text-xs text-slate-400">{device.manufacturer || 'راوتر'}</p>
           </div>
           <span className={`text-xs font-bold px-2 py-1 rounded-full ${
             device.status === 'Online'
               ? 'bg-emerald-400/10 text-emerald-600 dark:text-emerald-400 border border-emerald-400/20'
               : 'bg-red-400/10 text-red-600 dark:text-red-400 border border-red-400/20'
           }`}>
-            {device.status}
+            {device.status === 'Online' ? 'متصل' : device.status === 'Offline' ? 'غير متصل' : device.status}
           </span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
           {device.serialNumber && device.serialNumber !== '-' && (
             <div>
-              <span className="text-slate-500">Serial</span>
+              <span className="text-slate-500">الرقم التسلسلي</span>
               <p className="text-slate-300 font-mono truncate">{device.serialNumber}</p>
             </div>
           )}
           {device.softwareVersion && device.softwareVersion !== '-' && (
             <div>
-              <span className="text-slate-500">Firmware</span>
+              <span className="text-slate-500">إصدار البرنامج</span>
               <p className="text-slate-300 truncate">{device.softwareVersion}</p>
             </div>
           )}
           {device.uptime && device.uptime !== '-' && (
             <div>
-              <span className="text-slate-500">Uptime</span>
+              <span className="text-slate-500">مدة التشغيل</span>
               <p className="text-slate-300">{device.uptime}</p>
             </div>
           )}
           {device.signalStrength?.rxPower && device.signalStrength.rxPower !== '-' && (
             <div>
-              <span className="text-slate-500">RX Power</span>
+              <span className="text-slate-500">قدرة الاستقبال RX</span>
               <p className="text-slate-300">{device.signalStrength.rxPower}</p>
             </div>
           )}
           <div>
-            <span className="text-slate-500">Jaringan WiFi</span>
+            <span className="text-slate-500">شبكات WiFi</span>
             <p className="text-slate-300">{device.wlanConfigs.length} WLAN</p>
             {wlanRefreshRequested && !device.wlanConfigs.some((w) => w.band === '5GHz') && (
-              <p className="text-xs text-amber-400 mt-1">WiFi 5 GHz belum terbaca. Data WiFi sedang diminta dari perangkat; muat ulang halaman ini dalam 1-2 menit.</p>
+              <p className="text-xs text-amber-400 mt-1">لم تُقرأ بيانات WiFi بتردد 5 GHz بعد. يجري طلبها من الجهاز؛ أعد تحميل الصفحة خلال 1-2 دقيقة.</p>
             )}
           </div>
           {device.connectedHosts.length > 0 && (
             <div>
-              <span className="text-slate-500">Perangkat terhubung</span>
+              <span className="text-slate-500">الأجهزة المتصلة</span>
               <p className="text-slate-300">{device.connectedHosts.length}</p>
             </div>
           )}
@@ -355,11 +355,11 @@ export default function CustomerWiFiPage() {
 
       {debugInfo && (
         <CyberCard className="p-4 overflow-x-auto">
-          <p className="text-xs text-slate-400 mb-2">Diagnostik: {debugInfo.dataModel}, LANDevice {debugInfo.lanDevices.join(', ') || '-'}, {debugInfo.wlanSlots.length} slot</p>
+          <p className="text-xs text-slate-400 mb-2">التشخيص: {debugInfo.dataModel}, LANDevice {debugInfo.lanDevices.join(', ') || '-'}, {debugInfo.wlanSlots.length} خانة</p>
           <table className="ao-table w-full text-xs text-slate-300">
             <thead>
               <tr className="text-left text-slate-500">
-                {['Slot', 'SSID', 'Enable', 'Status', 'Standard', 'Channel', 'Band'].map((h) => <th key={h} className="pr-3 py-1 font-medium">{h}</th>)}
+                {['الخانة', 'SSID', 'التفعيل', 'الحالة', 'المعيار', 'القناة', 'النطاق'].map((h) => <th key={h} className="pr-3 py-1 font-medium">{h}</th>)}
               </tr>
             </thead>
             <tbody>
@@ -393,14 +393,14 @@ export default function CustomerWiFiPage() {
               </div>
               <div className="flex-1">
                 <p className="font-bold text-white text-sm">WiFi {bandLabel}</p>
-                <p className="text-xs text-slate-400 truncate">{wlan.ssid || '(SSID belum dikonfigurasi)'}</p>
+                <p className="text-xs text-slate-400 truncate">{wlan.ssid || '(لم يتم ضبط SSID)'}</p>
               </div>
               <span className={`text-xs font-bold px-2 py-1 rounded-full border ${
                 wlan.enabled
                   ? 'bg-emerald-400/10 text-emerald-600 dark:text-emerald-400 border-emerald-400/20'
                   : 'bg-red-400/10 text-red-600 dark:text-red-400 border-red-400/20'
               }`}>
-                {wlan.enabled ? 'Aktif' : 'Mati'}
+                {wlan.enabled ? 'مفعّل' : 'معطّل'}
               </span>
             </div>
 
@@ -413,13 +413,13 @@ export default function CustomerWiFiPage() {
                     <span className="text-white">{wlan.ssid || '-'}</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm">
-                    <span className="text-slate-500 text-xs w-16">Keamanan</span>
+                    <span className="text-slate-500 text-xs w-16">الأمان</span>
                     <span className="text-slate-300 text-xs">{wlan.security !== '-' ? wlan.security : 'WPA2-PSK'}</span>
                   </div>
                   {wlan.totalAssociations > 0 && (
                     <div className="flex items-center gap-2 text-sm">
                       <Monitor className="w-4 h-4 text-slate-500 shrink-0" />
-                      <span className="text-slate-400 text-xs">{wlan.totalAssociations} perangkat terhubung</span>
+                      <span className="text-slate-400 text-xs">{wlan.totalAssociations} جهاز متصل</span>
                     </div>
                   )}
                   <div className="mt-5 pt-1">
@@ -431,7 +431,7 @@ export default function CustomerWiFiPage() {
                       className="w-full"
                     >
                       <Pencil className="w-4 h-4 mr-2" />
-                      Edit WiFi Ini
+                      تعديل هذه الشبكة
                     </CyberButton>
                   </div>
                   {/* Connected devices for this WLAN */}
@@ -440,7 +440,7 @@ export default function CustomerWiFiPage() {
                     if (wlanDevices.length === 0) return null;
                     return (
                       <div className="mt-3 pt-3 border-t border-border/50 dark:border-slate-700/50">
-                        <p className="text-xs text-slate-500 mb-2">Perangkat terhubung ke SSID ini:</p>
+                        <p className="text-xs text-slate-500 mb-2">الأجهزة المتصلة بهذه الشبكة:</p>
                         <div className="space-y-1.5">
                           {wlanDevices.map((host, i) => (
                             <div key={i} className="flex items-center gap-2 p-1.5 rounded-lg bg-muted/40 dark:bg-slate-800/40 border border-border/40 dark:border-slate-700/40">
@@ -470,7 +470,7 @@ export default function CustomerWiFiPage() {
                   {/* SSID */}
                   <div>
                     <label className="block text-xs text-muted-foreground dark:text-slate-400 mb-1.5">
-                      Nama WiFi (SSID)
+                      اسم شبكة WiFi (SSID)
                     </label>
                     <input
                       type="text"
@@ -483,7 +483,7 @@ export default function CustomerWiFiPage() {
                       data-1p-ignore="true"
                       data-bwignore="true"
                       data-form-type="other"
-                      placeholder="Nama WiFi baru"
+                      placeholder="اسم شبكة WiFi الجديد"
                       className="w-full bg-background dark:bg-slate-800 border border-border dark:border-slate-700 rounded-lg px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-cyan-500 transition-colors"
                     />
                     <p className="text-xs text-slate-500 mt-1">{editing.ssid.length}/32 karakter</p>
@@ -492,7 +492,7 @@ export default function CustomerWiFiPage() {
                   {/* Password */}
                   <div>
                     <label className="block text-xs text-muted-foreground dark:text-slate-400 mb-1.5">
-                      Password WiFi
+                      كلمة مرور WiFi
                     </label>
                     <div className="relative">
                       <input
@@ -508,7 +508,7 @@ export default function CustomerWiFiPage() {
                         data-1p-ignore="true"
                         data-bwignore="true"
                         data-form-type="other"
-                        placeholder="Kosongkan jika tidak ingin mengubah"
+                        placeholder="اتركها فارغة لعدم التغيير"
                         className="w-full bg-background dark:bg-slate-800 border border-border dark:border-slate-700 rounded-lg px-3 py-2 pr-10 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-cyan-500 transition-colors"
                       />
                       <button
@@ -519,7 +519,7 @@ export default function CustomerWiFiPage() {
                         {editing.showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     </div>
-                    <p className="text-xs text-slate-500 mt-1">8-63 karakter. Kosongkan jika tidak ingin mengubah password.</p>
+                    <p className="text-xs text-slate-500 mt-1">8-63 حرفًا. اترك كلمة المرور فارغة لعدم تغييرها.</p>
                   </div>
 
                   {/* Action buttons */}
@@ -529,7 +529,7 @@ export default function CustomerWiFiPage() {
                       disabled={saving}
                       className="flex-1 py-2 rounded-lg border border-border dark:border-slate-600 text-foreground dark:text-slate-300 text-sm font-bold hover:border-muted-foreground/50 transition-colors disabled:opacity-40"
                     >
-                      Batal
+                      إلغاء
                     </button>
                     <CyberButton
                       onClick={handleSave}
@@ -540,12 +540,12 @@ export default function CustomerWiFiPage() {
                       {saving ? (
                         <div className="flex items-center gap-2">
                           <div className="animate-spin w-4 h-4 border border-cyan-400/30 border-t-cyan-400 rounded-full" />
-                          Menyimpan…
+                          جارٍ الحفظ…
                         </div>
                       ) : (
                         <div className="flex items-center gap-2">
                           <Save className="w-4 h-4" />
-                          Simpan
+                          حفظ
                         </div>
                       )}
                     </CyberButton>
@@ -562,7 +562,7 @@ export default function CustomerWiFiPage() {
         <div className="flex items-start gap-3">
           <Info className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0 mt-0.5" />
           <p className="text-xs text-slate-400">
-            Perubahan dikirim langsung ke perangkat via TR-069. Setelah disimpan, tunggu <strong className="text-slate-300">30-60 detik</strong> lalu sambungkan kembali ke WiFi dengan nama/password baru.
+            تُرسل التغييرات مباشرة إلى الجهاز عبر TR-069. بعد الحفظ، انتظر <strong className="text-slate-300">30-60 ثانية</strong> ثم أعد الاتصال بشبكة WiFi باستخدام الاسم أو كلمة المرور الجديدة.
           </p>
         </div>
       </CyberCard>
