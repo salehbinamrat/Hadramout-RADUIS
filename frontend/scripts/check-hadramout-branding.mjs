@@ -165,11 +165,11 @@ for (const [name, urls] of [
 }
 
 
-test('Arabic dictionary covers the complete common, auth and navigation sections', () => {
+test('Arabic dictionary preserves all keys and placeholders in translated sections', () => {
   const id = JSON.parse(read('frontend/src/locales/id.json'));
   const ar = JSON.parse(read('frontend/src/locales/ar.json'));
   const placeholders = (s) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
-  for (const section of ['common', 'auth', 'nav']) {
+  for (const section of ['common', 'auth', 'nav', 'dashboard', 'invoices', 'sessions', 'table', 'time', 'errors', 'customerNav']) {
     assert.deepEqual(Object.keys(ar[section]).sort(), Object.keys(id[section]).sort());
     for (const key of Object.keys(id[section])) {
       assert.equal(typeof ar[section][key], 'string');
