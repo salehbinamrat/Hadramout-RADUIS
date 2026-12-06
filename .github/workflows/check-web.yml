@@ -29,7 +29,8 @@ jobs:
       - name: Check display branding and upstream identifiers
         run: node --test frontend/scripts/check-hadramout-branding.mjs
       - uses: pnpm/action-setup@v4
-      - run: pnpm --filter @salfanet/frontend... install --frozen-lockfile
+      - name: Install frontend and shared types dependencies
+        run: pnpm --filter @salfanet/frontend... --filter @salfanet/shared-types... install --frozen-lockfile
       - run: pnpm --filter @salfanet/shared-types build
       - name: Build frontend
         run: NEXTAUTH_SECRET="$(openssl rand -hex 32)" pnpm --filter @salfanet/frontend build
