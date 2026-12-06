@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
 import { requirePermission } from '@/server/middleware/api-auth';
+import { finishPendingOntTask } from '@/lib/ont-task-transition';
 import { logActivity } from '@/server/services/activity-log.service';
 import { notifyOntTaskAssignees } from '@/server/services/ont-removal-task.service';
 
@@ -14,7 +15,11 @@ export async function PATCH(
 
   try {
     const { id } = await params;
-    const { cancelReason } = await req.json();
+    const body: unknown = await req.json().catch(() => null);
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'بيانات الطلب غير صالحة.' }, { status: 400 });
+    const rawReason = (body as Record<string, unknown>).cancelReason;
+    if (rawReason !== undefined && rawReason !== null && typeof rawReason !== 'string') return NextResponse.json({ error: 'سبب الإلغاء غير صالح.' }, { status: 400 });
+    const cancelReason = typeof rawReason === 'string' ? rawReason.trim() : null;
 
     const task = await prisma.ontRemovalTask.findUnique({ where: { id } });
     if (!task) {
@@ -24,15 +29,20 @@ export async function PATCH(
       return NextResponse.json({ error: 'Task sudah tidak pending' }, { status: 400 });
     }
 
-    const updated = await prisma.ontRemovalTask.update({
-      where: { id },
-      data: {
-        status: 'CANCELLED',
-        cancelReason: cancelReason || null,
-        cancelledBy: authCheck.userId,
-        cancelledAt: new Date(),
-      },
-    });
+    const updated = await prisma.$transaction(tx => finishPendingOntTask(
+      task,
+      where => tx.ontRemovalTask.updateMany({
+        where,
+        data: {
+          status: 'CANCELLED',
+          cancelReason: cancelReason || null,
+          cancelledBy: authCheck.userId,
+          cancelledAt: new Date(),
+        },
+      }),
+      () => tx.ontRemovalTask.findUniqueOrThrow({ where: { id } }),
+    ));
+    if (!updated) return NextResponse.json({ error: 'تغيرت المهمة أو أُغلقت بالفعل. حدّث القائمة.' }, { status: 409 });
 
     await notifyOntTaskAssignees(task, {
       type: 'ont-task-cancelled',

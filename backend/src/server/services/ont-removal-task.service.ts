@@ -1,5 +1,6 @@
 import 'server-only';
 import { prisma } from '@/server/db/client';
+import { pendingOntScope } from '@/lib/ont-task-transition';
 
 /** A customer can only have their ONT pulled while the service is cut off. */
 export const ONT_ELIGIBLE_STATUSES = ['suspended', 'isolated'];
@@ -45,7 +46,7 @@ export async function notifyOntTaskAssignees(
 export async function reconcileOntTasks(usernames?: string[]): Promise<number> {
   const pending = await prisma.ontRemovalTask.findMany({
     where: { status: 'PENDING', ...(usernames ? { username: { in: usernames } } : {}) },
-    select: { id: true, username: true, assignedTechnicianId: true, assignedCollectorId: true },
+    select: { id: true, username: true, status: true, updatedAt: true, assignedTechnicianId: true, assignedCollectorId: true },
   });
   if (pending.length === 0) return 0;
 
@@ -58,23 +59,26 @@ export async function reconcileOntTasks(usernames?: string[]): Promise<number> {
   const stale = pending.filter((t) => !ONT_ELIGIBLE_STATUSES.includes(status.get(t.username) ?? ''));
   if (stale.length === 0) return 0;
 
-  await prisma.ontRemovalTask.updateMany({
-    where: { id: { in: stale.map((t) => t.id) }, status: 'PENDING' },
-    data: {
-      status: 'CANCELLED',
-      cancelReason: 'Pelanggan berlangganan kembali',
-      cancelledBy: 'system',
-      cancelledAt: new Date(),
-    },
-  });
+  let cancelled = 0;
   for (const t of stale) {
+    const changed = await prisma.ontRemovalTask.updateMany({
+      where: pendingOntScope(t),
+      data: {
+        status: 'CANCELLED',
+        cancelReason: 'Pelanggan berlangganan kembali',
+        cancelledBy: 'system',
+        cancelledAt: new Date(),
+      },
+    });
+    if (changed.count !== 1) continue;
+    cancelled++;
     await notifyOntTaskAssignees(t, {
       type: 'ont-task-cancelled',
       title: 'Tugas Cabut ONT Dibatalkan',
       body: `Tugas cabut ONT untuk ${t.username} dibatalkan otomatis karena pelanggan berlangganan kembali.`,
     });
   }
-  return stale.length;
+  return cancelled;
 }
 
 /**
@@ -86,23 +90,28 @@ export async function reconcileOntTasks(usernames?: string[]): Promise<number> {
 export async function cancelPendingOntTasksForPaidUser(username: string): Promise<void> {
   const pendingTasks = await prisma.ontRemovalTask.findMany({
     where: { username, status: 'PENDING' },
-    select: { id: true, username: true, assignedTechnicianId: true, assignedCollectorId: true },
+    select: { id: true, username: true, status: true, updatedAt: true, assignedTechnicianId: true, assignedCollectorId: true },
   });
 
   if (pendingTasks.length === 0) return;
 
-  await prisma.ontRemovalTask.updateMany({
-    where: { username, status: 'PENDING' },
-    data: {
-      status: 'CANCELLED',
-      cancelReason: 'Pelanggan melunasi tagihan',
-      cancelledBy: 'system',
-      cancelledAt: new Date(),
-    },
-  });
-
   for (const task of pendingTasks) {
-    await notifyOntTaskAssignees(task, {
+    // Cancel the same still-pending task; reassignment must not prevent a paid-user cancellation.
+    const updated = await prisma.$transaction(async tx => {
+      const changed = await tx.ontRemovalTask.updateMany({
+        where: { id: task.id, username, status: 'PENDING' },
+        data: {
+          status: 'CANCELLED',
+          cancelReason: 'Pelanggan melunasi tagihan',
+          cancelledBy: 'system',
+          cancelledAt: new Date(),
+        },
+      });
+      if (changed.count !== 1) return null;
+      return tx.ontRemovalTask.findUniqueOrThrow({ where: { id: task.id } });
+    });
+    if (!updated) continue;
+    await notifyOntTaskAssignees(updated, {
       type: 'ont-task-cancelled',
       title: 'Tugas Cabut ONT Dibatalkan',
       body: `Tugas cabut ONT untuk ${username} dibatalkan otomatis karena pelanggan melunasi tagihan.`,
