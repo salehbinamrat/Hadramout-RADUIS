@@ -17,7 +17,7 @@ Masuk sebagai root (`su -`, bukan `su`), lalu:
 
 ```bash
 apt-get update && apt-get install -y git
-git clone https://github.com/s4lfanet/salfanet-radius.git /root/salfanet-radius
+git clone https://github.com/salehbinamrat/Hadramout-RADUIS.git /root/salfanet-radius
 cd /root/salfanet-radius
 bash frontend/vps-install/vps-installer-debian.sh
 ```
@@ -37,7 +37,7 @@ Bagian di bawah untuk Ubuntu.
 ssh root@IP_SERVER
 
 # Clone repo
-git clone https://github.com/s4lfanet/salfanet-radius.git /root/salfanet-radius
+git clone https://github.com/salehbinamrat/Hadramout-RADUIS.git /root/salfanet-radius
 
 # Jalankan installer
 cd /root/salfanet-radius
@@ -98,7 +98,7 @@ bash /var/www/salfanet-radius/frontend/vps-install/updater.sh
 ### Metode 2 — Update via Git (Manual)
 
 ```bash
-bash /var/www/salfanet-radius/frontend/vps-install/updater.sh --branch master
+bash /var/www/salfanet-radius/frontend/vps-install/updater.sh --branch main
 ```
 
 Script akan: pull kode terbaru → preserve uploads → npm install → prisma db push → rebuild → restart PM2.
@@ -118,7 +118,7 @@ bash updater.sh --skip-backup
 bash updater.sh --version v2.12.0
 
 # Update dari branch tertentu
-bash updater.sh --branch master
+bash updater.sh --branch main
 ```
 
 ---
@@ -372,7 +372,7 @@ bash /var/www/salfanet-radius/frontend/vps-install/vps-uninstaller.sh
 
 **Metode 1: Git Clone (disarankan)**
 ```bash
-git clone https://github.com/s4lfanet/salfanet-radius.git /root/salfanet-radius
+git clone https://github.com/salehbinamrat/Hadramout-RADUIS.git /root/salfanet-radius
 cd /root/salfanet-radius
 bash frontend/vps-install/vps-installer.sh
 ```
@@ -404,3 +404,6 @@ bash frontend/vps-install/vps-installer.sh --env vm
 # Paksa IP tertentu (berguna di LXC/VM)
 bash frontend/vps-install/vps-installer.sh --env lxc --ip 192.168.1.50
 ```
+
+
+> **Hadramout RADIUS — deployment hold:** The updater now requires the independent repository for Git mode and uses its releases for explicit version mode. Do not run installation/update on production until release integrity, database backup/restore and isolated upgrade acceptance are verified (see `docs/HADRAMOUT-DEVELOPMENT.md`). No automatic origin rewrite is performed.

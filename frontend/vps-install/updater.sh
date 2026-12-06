@@ -7,7 +7,7 @@
 # Usage:
 #   bash updater.sh                         # Update to latest release
 #   bash updater.sh --version v2.12.0       # Update to specific version
-#   bash updater.sh --branch master         # Update from git branch (no build)
+#   bash updater.sh --branch main         # Update from git branch (no build)
 #   bash updater.sh --with-backup           # Keep a source copy before updating (off by default)
 # ============================================================================
 
@@ -27,7 +27,7 @@ print_error()   { echo -e "${RED}✗ $1${NC}" >&2; }
 
 # ─── Config ────────────────────────────────────────────────────────────────
 APP_DIR="${APP_DIR:-/var/www/salfanet-radius}"
-GITHUB_REPO="s4lfanet/salfanet-radius"
+GITHUB_REPO="salehbinamrat/Hadramout-RADUIS"
 PM2_FRONTEND_NAME="salfanet-frontend"
 PM2_BACKEND_NAME="salfanet-backend"
 PM2_CRON_NAME="salfanet-cron"
@@ -213,7 +213,7 @@ while [[ "$#" -gt 0 ]]; do
         --with-backup) SKIP_BACKUP=false ;;
         --app-dir)     APP_DIR="$2"; shift ;;
         --help|-h)
-            echo "Usage: bash updater.sh [--version vX.Y.Z] [--branch master] [--with-backup]"
+            echo "Usage: bash updater.sh [--version vX.Y.Z] [--branch main] [--with-backup]"
             exit 0 ;;
     esac
     shift
@@ -221,7 +221,27 @@ done
 
 # Default to git branch mode (no GitHub Releases used)
 if [ -z "$USE_BRANCH" ] && [ -z "$TARGET_VERSION" ]; then
-    USE_BRANCH="master"
+    USE_BRANCH="main"
+fi
+
+# Reject a foreign or ambiguous Git source before backups, uploads or database changes.
+if [ -n "$USE_BRANCH" ]; then
+    if [ ! -d "$APP_DIR/.git" ]; then
+        print_error "Not a git repo at $APP_DIR. Use release mode instead."
+        exit 1
+    fi
+    if ! ORIGIN_URL=$(git -C "$APP_DIR" remote get-url --all origin 2>/dev/null); then
+        print_error "Hadramout update refused: Git origin is missing."
+        exit 1
+    fi
+    case "$ORIGIN_URL" in
+        "https://github.com/$GITHUB_REPO"|"https://github.com/$GITHUB_REPO.git"|\
+        "git@github.com:$GITHUB_REPO"|"git@github.com:$GITHUB_REPO.git"|\
+        "ssh://git@github.com/$GITHUB_REPO"|"ssh://git@github.com/$GITHUB_REPO.git") ;;
+        *)
+            print_error "Hadramout update refused: Git origin must be the independent Hadramout-RADUIS repository."
+            exit 1 ;;
+    esac
 fi
 
 # ─── Sanity checks ─────────────────────────────────────────────────────────
