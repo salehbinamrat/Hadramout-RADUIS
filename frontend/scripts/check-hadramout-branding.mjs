@@ -1023,3 +1023,111 @@ test('Arabic network, OLT and FreeRADIUS guides preserve structure and diagnosti
   }
   for (const term of ['unknown client', 'RouterOS 6', 'WireGuard', 'SSTP', 'SNMP SET', 'OLT Poll', 'Access-Accept', 'Access-Reject', 'RADIUS Auth Log Cleanup']) assert.ok(source.includes(term), term);
 });
+
+
+test('Arabic GenieACS page guides retain structure and protocol identifiers', () => {
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  for (const guide of [
+  {
+    "path": "/admin/genieacs/devices",
+    "title": "أجهزة GenieACS",
+    "steps": 2,
+    "notes": 1,
+    "labels": 2
+  },
+  {
+    "path": "/admin/genieacs/tasks",
+    "title": "مهام GenieACS",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/virtual-parameters",
+    "title": "المعلمات الافتراضية (Virtual Parameters)",
+    "steps": 2,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/parameter-config",
+    "title": "تهيئة عرض المعلمات",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/presets",
+    "title": "قواعد GenieACS المسبقة (Presets)",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/vp-scripts",
+    "title": "برامج المعلمات الافتراضية (VP Scripts)",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/provisions",
+    "title": "برامج تهيئة GenieACS (Provisions)",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/faults",
+    "title": "أعطال GenieACS (Faults)",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/config",
+    "title": "تهيئة GenieACS (Config)",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/auto-provision",
+    "title": "التهيئة التلقائية (Auto-Provision)",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/settings",
+    "title": "إعدادات GenieACS",
+    "steps": 3,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/genieacs/guide",
+    "title": "دليل GenieACS",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  }
+]) {
+    const start = source.indexOf("    path: '" + guide.path + "',", source.indexOf('export const GUIDES:'));
+    assert.ok(start >= 0, guide.path);
+    const block = source.slice(start, source.indexOf('\n  },', start));
+    assert.ok(block.includes("title: '" + guide.title + "'"), guide.path);
+    for (const key of ['steps', 'notes']) {
+      const match = block.match(new RegExp(key + ':\\s*\\[([\\s\\S]*?)\\]'));
+      const values = match ? Array.from(match[1].matchAll(/'([^']*)'/g), m => m[1]) : [];
+      assert.equal(values.length, guide[key], guide.path + ' ' + key);
+      for (const value of values) assert.ok(/[\u0600-\u06ff]/.test(value), guide.path + ' ' + key);
+    }
+    assert.equal((block.match(/label: /g) || []).length, guide.labels, guide.path);
+  }
+  const start = source.indexOf("    path: '/admin/genieacs/devices',");
+  const end = source.indexOf("    path: '/admin/freeradius/status',", start);
+  const block = source.slice(start, end);
+  for (const term of ['TR-069', 'SSID', 'RX power', 'JSON', '_id', 'JavaScript', 'cwmp.realm', 'NBI API', '7557', 'Generate VP', 'Sync All']) assert.ok(block.includes(term), term);
+  assert.ok(block.includes('لا تفتح منفذ NBI على الإنترنت دون تقييد الوصول'));
+});
