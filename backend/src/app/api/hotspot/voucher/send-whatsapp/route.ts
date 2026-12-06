@@ -2,53 +2,52 @@
 import { requirePermission } from '@/server/middleware/api-auth'
 import { prisma } from '@/server/db/client'
 import { WhatsAppService } from '@/server/services/notifications/whatsapp.service'
+import { parseVoucherWhatsAppInput } from '@/lib/voucher-whatsapp-input'
 
 export async function POST(request: Request) {
   try {
     const authCheck = await requirePermission('whatsapp.send')
     if (!authCheck.authorized) return authCheck.response
-    const { phone, vouchers } = await request.json()
-
-    if (!vouchers || !Array.isArray(vouchers) || vouchers.length === 0) {
-      return NextResponse.json({ error: 'No vouchers selected' }, { status: 400 })
+    const body: unknown = await request.json().catch(() => null)
+    const input = parseVoucherWhatsAppInput(body)
+    if (!input) {
+      return NextResponse.json({ error: 'أدخل رقمًا دوليًا صحيح الصيغة وبيانات كروت صالحة (حتى 1000 كرت).' }, { status: 400 })
     }
-
-    if (!phone) {
-      return NextResponse.json({ error: 'Phone number is required' }, { status: 400 })
-    }
+    const { phone, vouchers } = input
 
     const company = await prisma.company.findFirst()
-    const companyName = company?.name || 'SALFANET'
+    const companyName = company?.name || 'حضرموت رايدوس'
     const companyPhone = company?.phone || ''
 
-    let message = '🎟️ *Voucher Hotspot Internet*\n\n'
-    message += `Halo! Berikut adalah voucher internet Anda:\n\n`
+    let message = '🎟️ *كروت إنترنت Hotspot*\n\n'
+    message += `مرحبًا! إليك كروت الإنترنت الخاصة بك:\n\n`
     message += `━━━━━━━━━━━━━━━━━━\n\n`
     
-    vouchers.forEach((v: any, idx: number) => {
-      message += `*Voucher ${idx + 1}*\n`
-      message += `🔑 Code: *${v.code}*\n`
-      message += `📦 Paket: ${v.profileName}\n`
-      message += `💰 Harga: Rp ${v.price.toLocaleString('id-ID')}\n`
-      message += `⏳ Masa Aktif: ${v.validity}\n\n`
+    vouchers.forEach((v, idx) => {
+      message += `*الكرت ${idx + 1}*\n`
+      message += `🔑 الرمز: *${v.code}*\n`
+      message += `📦 الباقة: ${v.profileName}\n`
+      message += `💰 السعر: Rp ${v.price.toLocaleString('id-ID')}\n`
+      message += `⏳ مدة الصلاحية: ${v.validity}\n\n`
     })
 
     message += `━━━━━━━━━━━━━━━━━━\n\n`
-    message += `📌 *Cara Menggunakan:*\n`
-    message += `1. Hubungkan ke WiFi hotspot kami\n`
-    message += `2. Buka browser, akan muncul halaman login\n`
-    message += `3. Masukkan kode voucher\n`
-    message += `4. Klik Login dan nikmati internet!\n\n`
-    message += `⚠️ *Penting:*\n`
-    message += `• Voucher akan aktif setelah login pertama\n`
-    message += `• Simpan kode voucher dengan baik\n`
-    message += `• Masa aktif dihitung sejak login pertama\n\n`
-    message += `📞 Butuh bantuan? Hubungi: ${companyPhone}\n\n`
-    message += `Terima kasih! 🙏\n${companyName}`
+    message += `📌 *طريقة الاستخدام:*\n`
+    message += `1. اتصل بشبكة WiFi\n`
+    message += `2. افتح المتصفح لتظهر صفحة تسجيل الدخول\n`
+    message += `3. أدخل رمز الكرت\n`
+    message += `4. اضغط تسجيل الدخول واستمتع بالإنترنت!\n\n`
+    message += `⚠️ *مهم:*\n`
+    message += `• يُفعّل الكرت بعد أول تسجيل دخول\n`
+    message += `• احتفظ برمز الكرت بأمان\n`
+    message += `• تُحسب مدة الصلاحية منذ أول تسجيل دخول\n\n`
+    message += `📞 للمساعدة تواصل مع: ${companyPhone}\n\n`
+    message += `شكرًا لك! 🙏\n${companyName}`
 
     await WhatsAppService.sendMessage({
       phone,
-      message
+      message,
+      international: true
     })
 
     return NextResponse.json({

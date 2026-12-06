@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseVoucherWhatsAppInput, normalizeVoucherRecipient } from '../../backend/src/lib/voucher-whatsapp-input.ts';
 import { printVouchersThermal } from '../src/lib/voucher-print.ts';
 import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient } from '../src/lib/customer-support-whatsapp.ts';
 
@@ -1799,4 +1800,26 @@ test('agent tickets distinguishes fetch failure from empty results and ignores s
   const page = read('frontend/src/app/agent/tickets/page.tsx');
   for (const term of ['const request = ++ticketRequestRef.current', 'setLoadError(false)', 'request !== ticketRequestRef.current', 'data.success && Array.isArray(data.tickets)', 'setTickets(data.tickets)', 'if (request === ticketRequestRef.current) setLoadError(true)', 'if (request === ticketRequestRef.current) setLoading(false)', 'role="alert"', 'تعذر تحميل التذاكر', 'إعادة المحاولة', 'loadError && tickets.length === 0 ? null']) assert.ok(page.includes(term), term);
   assert.ok(!page.includes('// silently ignore'));
+});
+
+
+test('backend voucher WhatsApp validates recipient and payload without guessing country', () => {
+  const item = { code: 'ABC123', profileName: 'باقة', price: 12000, validity: '1 day' };
+  for (const value of ['+967 712 345 678', '00967 (712) 345-678', '967712345678']) {
+    assert.equal(normalizeVoucherRecipient(value), '967712345678');
+    assert.deepEqual(parseVoucherWhatsAppInput({ phone: value, vouchers: [item] }), { phone: '967712345678', vouchers: [item] });
+  }
+  assert.equal(normalizeVoucherRecipient('628123456789'), '628123456789');
+  for (const bad of [null, {}, 967712345678, '', '0712345678', '+123', '+1234567890123456', '967712345678?text=x', '967712345678,628123456789', '967712345678@x', '967712345678/abc']) assert.equal(normalizeVoucherRecipient(bad), null, String(bad));
+  for (const bad of [null, {}, { phone: '+967712345678', vouchers: [] }, { phone: '+967712345678', vouchers: [null] }, { phone: '+967712345678', vouchers: [{ ...item, price: '12000' }] }, { phone: '+967712345678', vouchers: [{ ...item, price: NaN }] }, { phone: '+967712345678', vouchers: [{ ...item, price: -1 }] }, { phone: '+967712345678', vouchers: [{ ...item, code: '' }] }, { phone: '+967712345678', vouchers: Array(1001).fill(item) }]) assert.equal(parseVoucherWhatsAppInput(bad), null);
+  assert.equal(parseVoucherWhatsAppInput({ phone: '+967712345678', vouchers: Array(1000).fill(item) }).vouchers.length, 1000);
+});
+test('voucher backend keeps admin permission and uses explicit international delivery across adapters', () => {
+  const route = read('backend/src/app/api/hotspot/voucher/send-whatsapp/route.ts');
+  assert.ok(route.indexOf("requirePermission('whatsapp.send')") < route.indexOf('await request.json()'));
+  for (const term of ['if (!authCheck.authorized) return authCheck.response', 'parseVoucherWhatsAppInput(body)', '{ status: 400 }', 'international: true', 'await WhatsAppService.sendMessage', 'v.price.toLocaleString', 'كروت إنترنت Hotspot']) assert.ok(route.includes(term), term);
+  const svc = read('backend/src/server/services/notifications/whatsapp.service.ts');
+  for (const term of ['international ? phone : this.cleanPhone(phone)', 'Invalid international recipient', 'this.sendViaProvider(provider, cleanPhone, message, international)', 'this.sendViaFonnte(provider, phone, message, international)', 'this.sendViaBaileys(provider, phone, message, international)', "countryCode: international ? '0' : '62'", 'JSON.stringify({ phone, message, international })']) assert.ok(svc.includes(term), term);
+  const wa = read('backend/wa-service.js');
+  for (const term of ['if (international === true)', 'Invalid international recipient', 'jid = phone;', "jid = jid + '@s.whatsapp.net'", 'sock.onWhatsApp(jid)', 'sock.sendMessage(jid, { text: message })']) assert.ok(wa.includes(term), term);
 });
