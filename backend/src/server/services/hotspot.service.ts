@@ -4,6 +4,7 @@ import 'server-only'
  */
 
 import { prisma } from '@/server/db/client';
+import { hotspotRateReply } from '@/lib/hotspot-speed';
 import { logActivity } from '@/server/services/activity-log.service';
 import {
   removeVoucherFromRadius,
@@ -323,7 +324,7 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
       radusergroupRows.push({ username: v.code, groupname: uniqueGroup, priority: 1 });
       radgroupreplyRows.push(
         { groupname: uniqueGroup, attribute: 'Mikrotik-Group',      op: ':=', value: mikrotikProfile },
-        { groupname: uniqueGroup, attribute: 'Mikrotik-Rate-Limit', op: ':=', value: profile.speed },
+        ...hotspotRateReply(uniqueGroup, profile.speed),
         { groupname: uniqueGroup, attribute: 'Session-Timeout',     op: ':=', value: sessionTimeout.toString() },
       );
     }

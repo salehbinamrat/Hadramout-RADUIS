@@ -46,6 +46,7 @@ export default function HotspotProfilePage() {
   const [saving, setSaving] = useState(false)
   const [deleteProfileId, setDeleteProfileId] = useState<string | null>(null)
   const [showBurst, setShowBurst] = useState(false)
+  const [speedMode, setSpeedMode] = useState<'open' | 'limited'>('limited')
   const [syncing, setSyncing] = useState(false)
   const [syncingProfileId, setSyncingProfileId] = useState<string | null>(null)
 
@@ -81,6 +82,7 @@ export default function HotspotProfilePage() {
   })
 
   const buildHotspotSpeed = () => {
+    if (speedMode === 'open') return '';
     const dl = formData.speedDownload || '0';
     const ul = formData.speedUpload || '0';
     const unit = formData.speedUnit === 'Mbps' ? 'M' : 'k';
@@ -129,6 +131,7 @@ export default function HotspotProfilePage() {
       eVoucherAccess: true,
     })
     setShowBurst(false)
+    setSpeedMode('limited')
     setEditingProfile(null)
   }
 
@@ -178,6 +181,7 @@ export default function HotspotProfilePage() {
       }
     }
     setShowBurst(hasBurst);
+    setSpeedMode(profile.speed.trim() ? 'limited' : 'open');
 
     setFormData({
       name: profile.name,
@@ -235,6 +239,7 @@ export default function HotspotProfilePage() {
         name: formData.name,
         costPrice: formData.costPrice,
         resellerFee: formData.resellerFee,
+        speedMode,
         speed: buildHotspotSpeed(),
         groupProfile: formData.groupProfile,
         sharedUsers: formData.sharedUsers,
@@ -247,14 +252,15 @@ export default function HotspotProfilePage() {
         usageDuration: usageDurationMinutes,
       }
 
-      await apiAdmin(url, {
+      const result = await apiAdmin<{ syncWarnings?: string[] }>(url, {
         method,
         body: JSON.stringify(body),
       })
       setIsDialogOpen(false)
       resetForm()
       queryClient.invalidateQueries({ queryKey: buildQueryKey('/api/hotspot/profiles') })
-      await showSuccess(t('hotspot.profileSavedSuccess'))
+      if (result.syncWarnings?.length) await showError('حُفظت الباقة، لكن توجد ملاحظات مزامنة: ' + result.syncWarnings.join('؛ '))
+      else await showSuccess(t('hotspot.profileSavedSuccess'))
     } catch (error: unknown) {
       await showError(t('hotspot.failedPrefix', { error: error instanceof Error ? error.message : String(error) }))
     } finally {
@@ -269,7 +275,8 @@ export default function HotspotProfilePage() {
         method: 'POST',
         body: JSON.stringify({ profileId }),
       })
-      await showSuccess(res.message || 'Sync berhasil')
+      if (res.success) await showSuccess(res.message || 'تمت المزامنة')
+      else await showError(res.message || 'المزامنة غير مكتملة')
     } catch (error: unknown) {
       await showError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -284,7 +291,8 @@ export default function HotspotProfilePage() {
         method: 'POST',
         body: JSON.stringify({}),
       })
-      await showSuccess(res.message || 'Sync semua profil berhasil')
+      if (res.success) await showSuccess(res.message || 'تمت المزامنة')
+      else await showError(res.message || 'المزامنة غير مكتملة')
     } catch (error: unknown) {
       await showError(error instanceof Error ? error.message : String(error))
     } finally {
@@ -327,13 +335,13 @@ export default function HotspotProfilePage() {
     if (!value) return '∞';
 
     const unitMap: Record<string, string> = {
-      MINUTES: 'menit',
-      HOURS: 'jam',
-      DAYS: 'hari',
-      MONTHS: 'bulan',
+      MINUTES: 'دقيقة',
+      HOURS: 'ساعة',
+      DAYS: 'يوم',
+      MONTHS: 'شهر',
     }
 
-    return `${value} ${unitMap[unit || 'HOURS'] || 'jam'}`;
+    return `${value} ${unitMap[unit || 'HOURS'] || 'ساعة'}`;
   };
 
   const formatCurrency = (amount: number) =>
@@ -376,7 +384,7 @@ export default function HotspotProfilePage() {
               title="Sync semua profil ke router local-only"
             >
               {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
-              Sync Router
+              مزامنة الراوترات
             </button>
             <button
               onClick={() => { resetForm(); setIsDialogOpen(true) }}
@@ -442,18 +450,18 @@ export default function HotspotProfilePage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs mb-3">
                   <div>
                     <div className="text-[11px] text-muted-foreground">{t('hotspot.speed')}</div>
-                    <div className="font-mono text-xs">{profile.speed}</div>
+                    <div className="font-mono text-xs">{profile.speed.trim() || 'مفتوحة'}</div>
                   </div>
                   <div>
                     <div className="text-[11px] text-muted-foreground">{t('hotspot.validity')}</div>
                     <div>{formatValidity(profile.validityValue, profile.validityUnit)}</div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-muted-foreground">Kuota</div>
+                    <div className="text-[11px] text-muted-foreground">حصة البيانات</div>
                     <div>{formatQuota(profile.usageQuota)}</div>
                   </div>
                   <div>
-                    <div className="text-[11px] text-muted-foreground">Durasi</div>
+                    <div className="text-[11px] text-muted-foreground">مدة الاستخدام</div>
                     <div>{formatDuration(profile.usageDuration, profile.usageDurationUnit)}</div>
                   </div>
                   <div>
@@ -490,8 +498,8 @@ export default function HotspotProfilePage() {
                   <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('hotspot.profile')}</th>
                   <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('hotspot.speed')}</th>
                   <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('hotspot.validity')}</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground hidden md:table-cell">Kuota</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground hidden md:table-cell">Durasi</th>
+                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground hidden md:table-cell">حصة البيانات</th>
+                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground hidden md:table-cell">مدة الاستخدام</th>
                   <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground hidden sm:table-cell">{t('hotspot.costPrice')}</th>
                   <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('hotspot.sellingPrice')}</th>
                   <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('common.status')}</th>
@@ -514,7 +522,7 @@ export default function HotspotProfilePage() {
                           <span className="ml-1 text-[11px] text-muted-foreground">({profile.groupProfile})</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{profile.speed}</td>
+                      <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{profile.speed.trim() || 'مفتوحة'}</td>
                       <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatValidity(profile.validityValue, profile.validityUnit)}</td>
                       <td className="px-3 py-2 text-[11px] text-muted-foreground hidden md:table-cell">{formatQuota(profile.usageQuota)}</td>
                       <td className="px-3 py-2 text-[11px] text-muted-foreground hidden md:table-cell">{formatDuration(profile.usageDuration, profile.usageDurationUnit)}</td>
@@ -617,11 +625,17 @@ export default function HotspotProfilePage() {
                 </div>
                 {/* Kolom Kanan */}
                 <div className="space-y-3">
-                  {/* Kecepatan Builder */}
-                  <div className="space-y-3">
+                  {/* Speed policy independent of quota and duration */}
+                  <fieldset className="rounded-lg border border-border p-3 space-y-2">
+                    <legend className="px-1 text-sm font-semibold">سياسة السرعة</legend>
+                    <label className="flex items-center gap-2 text-sm"><input type="radio" name="speed-mode" checked={speedMode === 'open'} onChange={() => setSpeedMode('open')} className="accent-primary" /> سرعة مفتوحة</label>
+                    <label className="flex items-center gap-2 text-sm"><input type="radio" name="speed-mode" checked={speedMode === 'limited'} onChange={() => setSpeedMode('limited')} className="accent-primary" /> سرعة محددة</label>
+                    {speedMode === 'open' && <p className="text-xs text-muted-foreground">دون قيد سرعة من الباقة. تبقى حدود الوقت والبيانات وسياسات الراوتر الأخرى سارية.</p>}
+                  </fieldset>
+                  {speedMode === 'limited' && <div className="space-y-3">
                     <div>
                       <div className="flex items-center justify-between mb-2 min-w-0">
-                        <ModalLabel className="mb-0" required>Kecepatan</ModalLabel>
+                        <ModalLabel className="mb-0" required>السرعة</ModalLabel>
                         <div className="flex rounded overflow-hidden border border-border text-[11px]">
                           {(['Mbps', 'Kbps'] as const).map(u => (
                             <button key={u} type="button" onClick={() => setFormData({ ...formData, speedUnit: u })}
@@ -633,16 +647,16 @@ export default function HotspotProfilePage() {
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <ModalLabel required>Download ({formData.speedUnit})</ModalLabel>
+                          <ModalLabel required>التنزيل ({formData.speedUnit})</ModalLabel>
                           <ModalInput type="number" min="1" value={formData.speedDownload} onChange={(e) => setFormData({ ...formData, speedDownload: e.target.value })} required />
                         </div>
                         <div>
-                          <ModalLabel required>Upload ({formData.speedUnit})</ModalLabel>
+                          <ModalLabel required>الرفع ({formData.speedUnit})</ModalLabel>
                           <ModalInput type="number" min="1" value={formData.speedUpload} onChange={(e) => setFormData({ ...formData, speedUpload: e.target.value })} required />
                         </div>
                       </div>
                       <div className="mt-1.5 px-2 py-1.5 bg-muted/30 rounded text-[11px] font-mono text-brand-500">
-                        Rate Limit: {buildHotspotSpeed()}
+                        قيد السرعة: {buildHotspotSpeed()}
                       </div>
                     </div>
                     {/* Burst Section */}
@@ -651,45 +665,45 @@ export default function HotspotProfilePage() {
                         className="w-full flex items-center gap-2 px-4 py-3 text-xs font-medium hover:bg-muted/50 transition-colors text-left">
                         {showBurst ? <ChevronDown className="h-3.5 w-3.5 text-brand-500" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
                         <span>Burst + Priority + Limit-at</span>
-                        <span className="text-[11px] font-normal text-muted-foreground ml-1">opsional</span>
+                        <span className="text-[11px] font-normal text-muted-foreground ml-1">اختياري</span>
                       </button>
                       {showBurst && (
                         <div className="px-4 pb-4 space-y-3 border-t border-border bg-muted/20">
                           <p className="text-[11px] text-muted-foreground pt-3">
-                            Burst memberi kecepatan lebih tinggi sementara. Aktif saat trafik rata-rata di bawah <strong>threshold</strong> selama <strong>burst time</strong> detik.
+                            يتيح Burst سرعة أعلى مؤقتًا وفق عتبة الاستخدام ومدة القياس.
                           </p>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                              <ModalLabel>Burst Download ({formData.speedUnit})</ModalLabel>
+                              <ModalLabel>Burst التنزيل ({formData.speedUnit})</ModalLabel>
                               <ModalInput type="number" min="0" value={formData.burstDownload} onChange={(e) => setFormData({ ...formData, burstDownload: e.target.value })} placeholder={formData.speedDownload ? String(parseInt(formData.speedDownload) * 2) : '10'} />
                             </div>
                             <div>
-                              <ModalLabel>Burst Upload ({formData.speedUnit})</ModalLabel>
+                              <ModalLabel>Burst الرفع ({formData.speedUnit})</ModalLabel>
                               <ModalInput type="number" min="0" value={formData.burstUpload} onChange={(e) => setFormData({ ...formData, burstUpload: e.target.value })} placeholder={formData.speedUpload ? String(parseInt(formData.speedUpload) * 2) : '10'} />
                             </div>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                              <ModalLabel>Threshold Download ({formData.speedUnit})</ModalLabel>
+                              <ModalLabel>Threshold التنزيل ({formData.speedUnit})</ModalLabel>
                               <ModalInput type="number" min="0" value={formData.burstThresholdDownload} onChange={(e) => setFormData({ ...formData, burstThresholdDownload: e.target.value })} placeholder={formData.speedDownload ? String(Math.round(parseInt(formData.speedDownload) * 0.8)) : '4'} />
-                              <p className="text-[11px] text-muted-foreground mt-0.5">Kosong = pakai kecepatan normal</p>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">الفراغ = السرعة العادية</p>
                             </div>
                             <div>
-                              <ModalLabel>Threshold Upload ({formData.speedUnit})</ModalLabel>
+                              <ModalLabel>Threshold الرفع ({formData.speedUnit})</ModalLabel>
                               <ModalInput type="number" min="0" value={formData.burstThresholdUpload} onChange={(e) => setFormData({ ...formData, burstThresholdUpload: e.target.value })} placeholder={formData.speedUpload ? String(Math.round(parseInt(formData.speedUpload) * 0.8)) : '4'} />
-                              <p className="text-[11px] text-muted-foreground mt-0.5">Kosong = pakai kecepatan normal</p>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">الفراغ = السرعة العادية</p>
                             </div>
                           </div>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                              <ModalLabel>Burst Time (detik)</ModalLabel>
+                              <ModalLabel>مدة Burst (ثانية)</ModalLabel>
                               <ModalInput type="number" min="1" value={formData.burstTime} onChange={(e) => setFormData({ ...formData, burstTime: e.target.value })} />
-                              <p className="text-[11px] text-muted-foreground mt-0.5">Durasi pengukuran rata-rata (umumnya 8s)</p>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">مدة قياس المتوسط (عادة 8 ثوانٍ)</p>
                             </div>
                             <div>
-                              <ModalLabel>Priority (1-8)</ModalLabel>
+                              <ModalLabel>الأولوية (1-8)</ModalLabel>
                               <ModalInput type="number" min="1" max="8" value={formData.priority} onChange={(e) => setFormData({ ...formData, priority: e.target.value })} />
-                              <p className="text-[11px] text-muted-foreground mt-0.5">1=tertinggi, 8=terendah (default 8)</p>
+                              <p className="text-[11px] text-muted-foreground mt-0.5">1 الأعلى، 8 الأدنى (الافتراضي 8)</p>
                             </div>
                           </div>
                           <div>
@@ -704,44 +718,44 @@ export default function HotspotProfilePage() {
                                 <p className="text-[11px] text-muted-foreground mt-0.5">↑ Upload minimum</p>
                               </div>
                             </div>
-                            <p className="text-[11px] text-muted-foreground mt-1">Kecepatan minimum yang selalu dijamin meski jaringan penuh (kosong = tidak dijamin)</p>
+                            <p className="text-[11px] text-muted-foreground mt-1">السرعة minimum yang selalu dijamin meski jaringan penuh (kosong = tidak dijamin)</p>
                           </div>
                         </div>
                       )}
                     </div>
-                  </div>
+                  </div>}
                   <div className="border border-brand-500/30 rounded-lg p-3 bg-brand-500/5">
-                    <div className="text-[11px] font-medium text-brand-500 mb-2">Pembatasan Penggunaan</div>
-                    <p className="text-[11px] text-muted-foreground mb-3">Masa aktif adalah waktu voucher berlaku sejak pertama kali digunakan. Kuota & Durasi adalah batasan penggunaan selama masa aktif tersebut.</p>
+                    <div className="text-[11px] font-medium text-brand-500 mb-2">حدود الاستخدام</div>
+                    <p className="text-[11px] text-muted-foreground mb-3">تبدأ الصلاحية من أول استخدام. حصة البيانات ومدة الاستخدام قيود مستقلة خلال الصلاحية.</p>
                     <div className="space-y-3">
                       <div>
                         <ModalLabel>{t('hotspot.dataQuotaLabel')}</ModalLabel>
                         <div className="flex gap-2">
-                          <ModalInput type="number" min={0} step={0.1} value={formData.usageQuota} onChange={(e) => setFormData({ ...formData, usageQuota: e.target.value })} placeholder="0 = Unlimited" className="flex-1" />
+                          <ModalInput type="number" min={0} step={0.1} value={formData.usageQuota} onChange={(e) => setFormData({ ...formData, usageQuota: e.target.value })} placeholder="0 = غير محدود" className="flex-1" />
                           <ModalSelect value={formData.usageQuotaUnit} onChange={(e) => setFormData({ ...formData, usageQuotaUnit: e.target.value })} className="w-20">
                             <option value="MB" className="dark:bg-card">MB</option>
                             <option value="GB" className="dark:bg-card">GB</option>
                           </ModalSelect>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">Kosongkan untuk unlimited</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">اتركه فارغًا لعدم التحديد</p>
                       </div>
                       <div>
                         <ModalLabel>{t('hotspot.usageDurationLabel')}</ModalLabel>
                         <div className="flex gap-2">
-                          <ModalInput type="number" min={0} value={formData.usageDuration} onChange={(e) => setFormData({ ...formData, usageDuration: e.target.value })} placeholder="0 = Unlimited" className="flex-1" />
+                          <ModalInput type="number" min={0} value={formData.usageDuration} onChange={(e) => setFormData({ ...formData, usageDuration: e.target.value })} placeholder="0 = غير محدود" className="flex-1" />
                           <ModalSelect value={formData.usageDurationUnit} onChange={(e) => setFormData({ ...formData, usageDurationUnit: e.target.value })} className="w-20">
-                            <option value="MINUTES" className="dark:bg-card">Menit</option>
-                            <option value="HOURS" className="dark:bg-card">Jam</option>
-                            <option value="DAYS" className="dark:bg-card">Hari</option>
-                            <option value="MONTHS" className="dark:bg-card">Bulan</option>
+                            <option value="MINUTES" className="dark:bg-card">دقيقة</option>
+                            <option value="HOURS" className="dark:bg-card">ساعة</option>
+                            <option value="DAYS" className="dark:bg-card">يوم</option>
+                            <option value="MONTHS" className="dark:bg-card">شهر</option>
                           </ModalSelect>
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-1">Total waktu penggunaan (kosongkan = unlimited)</p>
+                        <p className="text-[11px] text-muted-foreground mt-1">إجمالي وقت الاستخدام (الفراغ = غير محدود)</p>
                       </div>
                     </div>
                   </div>
                   <div className="border border-border rounded-lg p-3 space-y-2 bg-primary/10">
-                    <div className="text-[11px] font-medium text-primary mb-2">Access Control</div>
+                    <div className="text-[11px] font-medium text-primary mb-2">صلاحيات الوصول</div>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input type="checkbox" checked={formData.agentAccess} onChange={(e) => setFormData({ ...formData, agentAccess: e.target.checked })} className="rounded border-border bg-background dark:bg-card accent-brand-500 dark:accent-brand-500" />
                       <span className="text-xs text-foreground">{t('hotspot.agentAccess')}</span>
