@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Monitor,
   Wifi,
@@ -21,7 +21,9 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/cyberpunk/CyberToast';
 import { formatWIB } from '@/lib/timezone';
-import { apiAdmin } from '@/lib/api/client';
+import { apiAdmin, ApiError } from '@/lib/api/client';
+import { createMonitorRequestGate } from '@/lib/monitor-request-gate';
+import { validMonitorStats, type MonitorStats } from '@/lib/monitor-summary';
 import { SourceBadge, UnreachableNotice } from '@/components/field/ConnectionBadge';
 
 interface OnlineSession {
@@ -51,15 +53,7 @@ interface IsolatedCustomer {
   area: { name: string } | null;
 }
 
-interface Stats {
-  online: number;
-  offline: number;
-  unknown: number;
-  isolated: number;
-  active: number;
-  stopped: number;
-  total: number;
-}
+type Stats = MonitorStats;
 
 export default function TechnicianMonitorPage() {
   const { addToast } = useToast();
@@ -67,30 +61,48 @@ export default function TechnicianMonitorPage() {
   const [isolatedCustomers, setIsolatedCustomers] = useState<IsolatedCustomer[]>([]);
   const [stats, setStats] = useState<Stats>({ online: 0, offline: 0, unknown: 0, isolated: 0, active: 0, stopped: 0, total: 0 });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const requestGate = useRef(createMonitorRequestGate()).current;
   const [tab, setTab] = useState<'online' | 'isolated'>('online');
   const [unreachable, setUnreachable] = useState<Array<{ id: string; name: string }>>([]);
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (isPoll = false) => {
+    const request = requestGate.begin(isPoll);
+    if (request === null) return;
+    if (!isPoll) setLoading(true);
     try {
-      const data = await apiAdmin<{ stats: Stats; sessions?: OnlineSession[]; isolatedCustomers?: IsolatedCustomer[]; unreachableRouters?: Array<{ id: string; name: string }> }>('/api/technician/monitor');
+      const data = await apiAdmin<{ stats: Stats; sessions?: OnlineSession[]; isolatedCustomers?: IsolatedCustomer[]; unreachableRouters?: Array<{ id: string; name: string }> }>('/api/technician/monitor', { cache: 'no-store' });
+      if (!requestGate.current(request)) return;
+      if (!validMonitorStats(data.stats) || !Array.isArray(data.sessions) ||
+          !Array.isArray(data.unreachableRouters) || !Array.isArray(data.isolatedCustomers)) {
+        throw new Error('استجابة المراقبة غير صالحة');
+      }
       setStats(data.stats);
-      setSessions(data.sessions ?? []);
-      setUnreachable(data.unreachableRouters ?? []);
-      setIsolatedCustomers(data.isolatedCustomers ?? []);
+      setSessions(data.sessions);
+      setUnreachable(data.unreachableRouters);
+      setIsolatedCustomers(data.isolatedCustomers);
       setLastRefresh(new Date());
-    } catch {
-      addToast({ type: 'error', title: 'Gagal', description: 'Tidak dapat memuat data monitor' });
+      setLoadError(false);
+    } catch (error) {
+      if (!requestGate.current(request)) return;
+      setLoadError(true);
+      if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        setLastRefresh(null);
+        setSessions([]);
+        setUnreachable([]);
+        setIsolatedCustomers([]);
+      }
+      if (!isPoll) addToast({ type: 'error', title: 'تعذر تحديث المراقبة' });
     } finally {
-      setLoading(false);
+      if (requestGate.finish(request)) setLoading(false);
     }
   }, [addToast]);
 
   useEffect(() => {
     loadData();
-    const interval = setInterval(loadData, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => loadData(true), 30000);
+    return () => { clearInterval(interval); requestGate.invalidate(); };
   }, [loadData]);
 
   function formatDate(d: string) {
@@ -104,69 +116,73 @@ export default function TechnicianMonitorPage() {
         <div>
           <h1 className="text-xl font-bold text-foreground flex items-center gap-2">
             <Monitor className="w-5 h-5 text-brand-500" />
-            Monitor Pelanggan
+            مراقبة المشتركين
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Status online/offline pelanggan · Auto-refresh 30d
+            حالة اتصال المشتركين · تحديث تلقائي كل 30 ثانية
             {lastRefresh && (
               <span className="ml-1.5 text-brand-500/60">
-                (Terakhir: {formatWIB(lastRefresh, 'HH:mm')})
+                (آخر تحديث ناجح: {formatWIB(lastRefresh, 'HH:mm')})
               </span>
             )}
           </p>
         </div>
         <button
-          onClick={loadData}
+          onClick={() => loadData()}
           disabled={loading}
           className="flex items-center gap-2 px-3 py-2 text-xs font-semibold bg-muted hover:bg-accent text-slate-700 dark:text-brand-500 border border-slate-200 dark:border-brand-500/30 rounded-xl transition"
         >
           <RefreshCcw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
+          تحديث
         </button>
       </div>
 
+      {loadError && <div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">
+        {lastRefresh ? 'تعذر تحديث المراقبة. البيانات المعروضة من آخر تحديث ناجح وليست حالة لحظية.' : 'تعذر تحميل بيانات المراقبة.'}
+        <button type="button" onClick={() => loadData()} className="ms-2 underline font-semibold">إعادة المحاولة</button>
+      </div>}
       <UnreachableNotice routers={unreachable} />
 
       {/* Stats cards */}
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         {[
           {
-            label: 'Online Sekarang',
+            label: 'المتصلون',
             value: stats.online,
             icon: <Wifi className="w-4 h-4" />,
             color: 'text-green-500 bg-green-500/10 border-green-500/30',
             pulse: true,
           },
           {
-            label: 'Terisolasi',
+            label: 'المعزولون',
             value: stats.isolated,
             icon: <AlertTriangle className="w-4 h-4" />,
             color: 'text-red-500 bg-red-500/10 border-red-500/30',
             pulse: false,
           },
           {
-            label: 'Offline',
+            label: 'غير المتصلين',
             value: stats.offline,
             icon: <WifiOff className="w-4 h-4" />,
             color: 'text-slate-500 bg-slate-500/10 border-slate-500/30',
             pulse: false,
           },
           {
-            label: 'Tidak Diketahui',
+            label: 'غير معروف',
             value: stats.unknown,
             icon: <AlertTriangle className="w-4 h-4" />,
             color: 'text-amber-500 bg-amber-500/10 border-amber-500/30',
             pulse: false,
           },
           {
-            label: 'Aktif',
+            label: 'الاشتراكات النشطة',
             value: stats.active,
             icon: <Activity className="w-4 h-4" />,
             color: 'text-brand-500 bg-brand-500/10 border-brand-500/30',
             pulse: false,
           },
           {
-            label: 'Total Pelanggan',
+            label: 'إجمالي المشتركين',
             value: stats.total,
             icon: <Users className="w-4 h-4" />,
             color: 'text-primary bg-primary/10 border-border',
@@ -180,11 +196,11 @@ export default function TechnicianMonitorPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-xs text-muted-foreground">{s.label}</p>
-                <p className="text-2xl font-bold text-foreground">{s.value}</p>
+                <p className="text-2xl font-bold text-foreground">{lastRefresh ? s.value : '—'}</p>
               </div>
               <div className={`p-2.5 rounded-xl border flex items-center justify-center ${s.color} relative`}>
                 {s.icon}
-                {s.pulse && s.value > 0 && (
+                {lastRefresh && !loadError && s.pulse && s.value > 0 && (
                   <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-green-400 rounded-full animate-pulse" />
                 )}
               </div>
@@ -204,7 +220,7 @@ export default function TechnicianMonitorPage() {
           }`}
         >
           <Wifi className="w-3.5 h-3.5" />
-          Online ({stats.online})
+          متصلون ({lastRefresh ? stats.online : '—'})
         </button>
         <button
           onClick={() => setTab('isolated')}
@@ -215,22 +231,27 @@ export default function TechnicianMonitorPage() {
           }`}
         >
           <WifiOff className="w-3.5 h-3.5" />
-          Terisolasi ({stats.isolated})
+          معزولون ({lastRefresh ? stats.isolated : '—'})
         </button>
       </div>
 
       {/* Content */}
-      {loading ? (
+      {lastRefresh && (tab === 'online' ? stats.online > sessions.length : stats.isolated > isolatedCustomers.length) && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {tab === 'online' ? `عرض ${sessions.length} من ${stats.online} مشترك متصل (حد العرض 300).` : `عرض ${isolatedCustomers.length} من ${stats.isolated} مشترك معزول (حد العرض 100).`}
+        </p>
+      )}
+      {loading && !lastRefresh ? (
         <div className="flex items-center justify-center py-16">
           <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
         </div>
-      ) : tab === 'online' ? (
+      ) : !lastRefresh ? null : tab === 'online' ? (
         /* Online sessions table */
         <>
           {sessions.length === 0 ? (
             <div className="text-center py-16">
               <WifiOff className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground/70">Tidak ada sesi online saat ini</p>
+              <p className="text-sm text-muted-foreground/70">لا توجد جلسات اتصال في آخر تحديث ناجح</p>
             </div>
           ) : (
             <div className="bg-card/60 rounded-2xl border border-border/50 overflow-hidden">
@@ -240,7 +261,7 @@ export default function TechnicianMonitorPage() {
                 <div key={s.uniqueId} className="p-3 space-y-2 hover:bg-slate-50/50 dark:hover:bg-slate-700/20 transition-colors">
                   <div className="flex items-start justify-between gap-2 min-w-0">
                     <div className="flex items-center gap-2 min-w-0">
-                      <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse flex-shrink-0 mt-1" />
+                      <span className="w-2 h-2 bg-green-400 rounded-full flex-shrink-0 mt-1" />
                       <div className="min-w-0">
                         <p className="text-xs font-semibold text-foreground truncate">{s.customerName ?? s.username}</p>
                         <p className="text-xs font-mono text-brand-500">{s.username} <SourceBadge source={s.source} /></p>
@@ -259,15 +280,15 @@ export default function TechnicianMonitorPage() {
                       <span className="font-mono text-foreground">{s.framedIp}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Router:</span>
+                      <span className="text-muted-foreground">الراوتر:</span>
                       <span className="text-muted-foreground truncate ml-1">{s.routerName ?? s.nasIp}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">↓ DL:</span>
+                      <span className="text-muted-foreground">↓ تنزيل:</span>
                       <span className="font-semibold text-green-600 dark:text-green-400">{s.download}</span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">↑ UL:</span>
+                      <span className="text-muted-foreground">↑ رفع:</span>
                       <span className="font-semibold text-blue-600 dark:text-blue-400">{s.upload}</span>
                     </div>
                     {s.areaName && (
@@ -285,20 +306,20 @@ export default function TechnicianMonitorPage() {
                 <table className="ao-table w-full">
                   <thead>
                     <tr className="bg-input/50 border-b border-border/50">
-                      <th className="text-left px-4 py-3 text-[11px] font-bold text-muted-foreground">
-                        Pelanggan / Username
+                      <th className="text-start px-4 py-3 text-[11px] font-bold text-muted-foreground">
+                        المشترك / اسم المستخدم
                       </th>
-                      <th className="text-left px-4 py-3 text-[11px] font-bold text-muted-foreground">
-                        IP / Router
+                      <th className="text-start px-4 py-3 text-[11px] font-bold text-muted-foreground">
+                        IP / الراوتر
                       </th>
-                      <th className="text-left px-4 py-3 text-[11px] font-bold text-muted-foreground">
-                        <Clock className="w-3 h-3 inline mr-1" />Uptime
+                      <th className="text-start px-4 py-3 text-[11px] font-bold text-muted-foreground">
+                        <Clock className="w-3 h-3 inline mr-1" />مدة الاتصال
                       </th>
-                      <th className="text-left px-4 py-3 text-[11px] font-bold text-muted-foreground">
-                        <Download className="w-3 h-3 inline mr-1" />DL
+                      <th className="text-start px-4 py-3 text-[11px] font-bold text-muted-foreground">
+                        <Download className="w-3 h-3 inline mr-1" />التنزيل
                       </th>
-                      <th className="text-left px-4 py-3 text-[11px] font-bold text-muted-foreground">
-                        <Upload className="w-3 h-3 inline mr-1" />UL
+                      <th className="text-start px-4 py-3 text-[11px] font-bold text-muted-foreground">
+                        <Upload className="w-3 h-3 inline mr-1" />الرفع
                       </th>
                     </tr>
                   </thead>
@@ -310,7 +331,7 @@ export default function TechnicianMonitorPage() {
                       >
                         <td className="px-4 py-3">
                           <div className="flex items-center gap-2">
-                            <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse flex-shrink-0" />
+                            <span className="w-2 h-2 bg-green-400 rounded-full flex-shrink-0" />
                             <div>
                               <p className="text-xs font-semibold text-foreground">
                                 {s.customerName ?? s.username}
@@ -364,7 +385,7 @@ export default function TechnicianMonitorPage() {
           {isolatedCustomers.length === 0 ? (
             <div className="text-center py-16">
               <Wifi className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-              <p className="text-sm text-muted-foreground/70">Tidak ada pelanggan terisolasi</p>
+              <p className="text-sm text-muted-foreground/70">لا يوجد مشتركون معزولون في آخر تحديث ناجح</p>
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -404,7 +425,7 @@ export default function TechnicianMonitorPage() {
                     {c.expiredAt && (
                       <div className="flex items-center gap-1.5 text-[11px] text-red-500 dark:text-red-400">
                         <AlertTriangle className="w-3 h-3 flex-shrink-0" />
-                        <span>Kadaluarsa: {formatDate(c.expiredAt)}</span>
+                        <span>انتهاء الصلاحية: {formatDate(c.expiredAt)}</span>
                       </div>
                     )}
                   </div>

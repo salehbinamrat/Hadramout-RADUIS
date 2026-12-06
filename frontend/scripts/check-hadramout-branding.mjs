@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { validMonitorStats } from '../src/lib/monitor-summary.ts';
 import { validCustomerCoordinates, parseCustomerCoordinates } from '../src/lib/customer-map-coordinates.ts';
 import { createMonitorRequestGate } from '../src/lib/monitor-request-gate.ts';
 import { canReadTechnicianTicket, readTechnicianThread } from '../../backend/src/lib/technician-ticket-read.ts';
@@ -2016,4 +2017,18 @@ test('customer detail isolates pending location and validates GPS and manual sav
   const page = read('frontend/src/components/field/CustomerDetailSheet.tsx');
   for (const term of ['key={props.customer.id}', '++gpsGeneration.current', 'request === gpsGeneration.current', 'if (!isCurrent()) return', 'parseCustomerCoordinates(customer.latitude, customer.longitude)', 'validCustomerCoordinates(pos.coords.latitude, pos.coords.longitude)', 'validCustomerCoordinates(pLat, pLng)', 'validCustomerCoordinates(pending.lat, pending.lng)', 'saveLock.current = true', 'await onSaveLocation(pending.lat, pending.lng)', 'if (mounted.current) setPending(null)', 'storedCustomerWhatsAppLink(customer.phone', 'href={whatsappHref}', 'referrerPolicy="no-referrer"', 'enableHighAccuracy: true, timeout: 15000, maximumAge: 0', 'disabled={saving}', 'حفظ الموقع']) assert.ok(page.includes(term), term);
   assert.ok(!page.includes('waLink(customer.phone'));
+});
+
+
+test('monitor counters reject missing, nonfinite, negative and noninteger values without confusing zero with failure', () => {
+  const empty = { online: 0, offline: 0, unknown: 0, isolated: 0, active: 0, stopped: 0, total: 0 };
+  assert.equal(validMonitorStats(empty), true);
+  assert.equal(validMonitorStats({ ...empty, online: 300, total: 400 }), true);
+  for (const value of [null, {}, { ...empty, unknown: undefined }, { ...empty, online: -1 }, { ...empty, offline: NaN }, { ...empty, total: Infinity }, { ...empty, active: 1.5 }, { ...empty, online: '0' }]) assert.equal(validMonitorStats(value), false);
+});
+test('technician general monitor displays freshness and existing limits without replacing connection semantics', () => {
+  const page = read('frontend/src/app/technician/(portal)/monitor/page.tsx');
+  for (const term of ['requestGate.begin(isPoll)', 'requestGate.current(request)', 'requestGate.finish(request)', 'requestGate.invalidate()', 'validMonitorStats(data.stats)', 'setLoadError(true)', 'setLoadError(false)', 'lastRefresh ? s.value', 'lastRefresh && !loadError', 'setInterval(() => loadData(true), 30000)', 'stats.online > sessions.length', 'stats.isolated > isolatedCustomers.length', 'حد العرض 300', 'حد العرض 100', 'آخر تحديث ناجح', 'إعادة المحاولة', 'UnreachableNotice', '[401, 403].includes(error.status)', 'setLastRefresh(null)']) assert.ok(page.includes(term), term);
+  const route = read('backend/src/app/api/technician/monitor/route.ts');
+  for (const term of ['verifyTechnician(req)', 'getConnectivitySnapshot()', "offlineWhere(snap, 'offline')", "offlineWhere(snap, 'unknown')", 'take: 100', '.slice(0, 300)', "'Cache-Control': 'private, no-store'"]) assert.ok(route.includes(term), term);
 });

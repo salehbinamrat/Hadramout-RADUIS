@@ -139,5 +139,5 @@ export async function GET(req: NextRequest) {
     sessions,
     isolatedCustomers,
     unreachableRouters: snap.unreachableRouters,
-  });
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
