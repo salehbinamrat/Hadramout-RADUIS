@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import HotspotLoginExport from '@/components/hotspot/HotspotLoginExport';
 import { showSuccess, showError, showConfirm } from '@/lib/sweetalert';
 import { Plus, Edit2, Trash2, Eye, RefreshCw, FileCode, LayoutTemplate } from 'lucide-react';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -279,6 +280,8 @@ export default function VoucherTemplatesPage() {
             </button>
           </div>
         </div>
+
+        <HotspotLoginExport />
 
         {/* Mobile Card View */}
         <div className="block md:hidden space-y-3">
