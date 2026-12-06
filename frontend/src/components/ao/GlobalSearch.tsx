@@ -73,10 +73,10 @@ export const GlobalSearch = React.forwardRef<HTMLInputElement, { menu: MenuEntry
     const out: Result[] = menu
       .filter((m) => m.label.toLowerCase().includes(term) || m.trail.toLowerCase().includes(term))
       .slice(0, 5)
-      .map((m) => ({ key: `m-${m.href}`, group: 'Menu', title: m.label, subtitle: m.trail, href: m.href, icon: <LayoutGrid />, tone: 'ao-tone-blue' }));
-    for (const c of data?.customers ?? []) out.push({ key: `c-${c.id}`, group: 'Pelanggan', title: c.name, subtitle: [c.customerId, c.username].filter(Boolean).join(' · '), href: `/admin/pppoe/users/${c.id}`, icon: <User />, tone: 'ao-tone-emerald' });
-    for (const i of data?.invoices ?? []) out.push({ key: `i-${i.id}`, group: 'Tagihan', title: i.invoiceNumber, subtitle: `${i.customerName ?? '-'} · ${fmtIDR(i.amount)}`, href: `/admin/invoices?search=${encodeURIComponent(i.invoiceNumber)}`, icon: <FileText />, tone: 'ao-tone-violet' });
-    for (const t of data?.tickets ?? []) out.push({ key: `t-${t.id}`, group: 'Tiket', title: `${t.ticketNumber} · ${t.subject}`, subtitle: t.customerName, href: `/admin/tickets/${t.id}`, icon: <MessageSquare />, tone: 'ao-tone-amber' });
+      .map((m) => ({ key: `m-${m.href}`, group: 'القوائم', title: m.label, subtitle: m.trail, href: m.href, icon: <LayoutGrid />, tone: 'ao-tone-blue' }));
+    for (const c of data?.customers ?? []) out.push({ key: `c-${c.id}`, group: 'المشتركون', title: c.name, subtitle: [c.customerId, c.username].filter(Boolean).join(' · '), href: `/admin/pppoe/users/${c.id}`, icon: <User />, tone: 'ao-tone-emerald' });
+    for (const i of data?.invoices ?? []) out.push({ key: `i-${i.id}`, group: 'الفواتير', title: i.invoiceNumber, subtitle: `${i.customerName ?? '-'} · ${fmtIDR(i.amount)}`, href: `/admin/invoices?search=${encodeURIComponent(i.invoiceNumber)}`, icon: <FileText />, tone: 'ao-tone-violet' });
+    for (const t of data?.tickets ?? []) out.push({ key: `t-${t.id}`, group: 'التذاكر', title: `${t.ticketNumber} · ${t.subject}`, subtitle: t.customerName, href: `/admin/tickets/${t.id}`, icon: <MessageSquare />, tone: 'ao-tone-amber' });
     return out;
   }, [term, menu, data]);
 
@@ -101,7 +101,7 @@ export const GlobalSearch = React.forwardRef<HTMLInputElement, { menu: MenuEntry
   return (
     <div ref={boxRef} className={cn('relative', className)}>
       <label className="relative block">
-        <span className="sr-only">Cari pelanggan, tagihan, tiket, atau menu</span>
+        <span className="sr-only">بحث عن مشترك أو فاتورة أو تذكرة أو قائمة</span>
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           ref={ref}
@@ -113,7 +113,7 @@ export const GlobalSearch = React.forwardRef<HTMLInputElement, { menu: MenuEntry
           aria-expanded={open && !!term}
           aria-controls={listId}
           aria-autocomplete="list"
-          placeholder="Cari pelanggan, tagihan, tiket, atau menu…"
+          placeholder="بحث عن مشترك أو فاتورة أو تذكرة أو قائمة…"
           className="h-10 w-full rounded-xl border border-border bg-card pl-9 pr-14 text-sm text-foreground shadow-[var(--ao-shadow-sm)] outline-none transition-[border-color,box-shadow] hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/15"
         />
         <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
@@ -125,7 +125,7 @@ export const GlobalSearch = React.forwardRef<HTMLInputElement, { menu: MenuEntry
         <div id={listId} role="listbox" className="absolute left-0 right-0 top-full z-50 mt-2 max-h-[min(70vh,28rem)] overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg">
           {results.length === 0 ? (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">
-              {term.length < 2 || loading ? 'Ketik minimal 2 huruf…' : 'Tidak ada hasil'}
+              {term.length < 2 || loading ? 'اكتب حرفين على الأقل…' : 'لا توجد نتائج'}
             </p>
           ) : (
             results.map((r, i) => {

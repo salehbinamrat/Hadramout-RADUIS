@@ -1054,8 +1054,8 @@ function AdminLayoutContent({
 
   const can = (p?: string) => !p || userPermissions.includes(p);
   const menuEntries: MenuEntry[] = [
-    { label: t(dashboardMenuItem.titleKey), trail: 'Admin', href: '/admin' },
-    { label: t(guideMenuItem.titleKey), trail: 'Admin', href: guideMenuItem.href! },
+    { label: t(dashboardMenuItem.titleKey), trail: 'الإدارة', href: '/admin' },
+    { label: t(guideMenuItem.titleKey), trail: 'الإدارة', href: guideMenuItem.href! },
     ...menuGroups.flatMap(g => g.items.filter(it => can(it.requiredPermission)).flatMap(it =>
       it.children
         ? it.children.filter(c => can(c.requiredPermission)).map(c => ({ label: t(c.titleKey), trail: `${t(g.titleKey)} › ${t(it.titleKey)}`, href: c.href }))
@@ -1090,7 +1090,7 @@ function AdminLayoutContent({
       {/* Sidebar */}
       <aside
         data-sidebar="sidebar"
-        aria-label="Navigasi admin"
+        aria-label="تنقل الإدارة"
         className={cn(
           'salfanet-portal-sidebar',
           'fixed top-0 left-0 z-50 h-dvh w-[264px] bg-sidebar border-r border-sidebar-border',
@@ -1104,21 +1104,21 @@ function AdminLayoutContent({
           <div className={cn('flex-shrink-0 flex items-center gap-3 px-4 pt-4 pb-3', isCollapsed && 'lg:justify-center lg:px-2')}>
             {company.logo ? (
               <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-sidebar-border bg-white p-1">
-                <Image unoptimized src={company.logo} alt={company.name || 'Logo perusahaan'} width={44} height={44} className="max-h-full max-w-full h-auto w-auto object-contain" />
+                <Image unoptimized src={company.logo} alt={company.name || 'شعار الشركة'} width={44} height={44} className="max-h-full max-w-full h-auto w-auto object-contain" />
               </div>
             ) : (
               <div className="ao-gradient-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-bold text-white shadow-sm">
-                {company.name?.charAt(0) || 'S'}
+                {company.name?.charAt(0) || 'ح'}
               </div>
             )}
             <div className={cn('min-w-0 flex-1', isCollapsed && 'lg:hidden')}>
-              <p className="truncate text-[15px] font-bold leading-tight text-foreground">{company.name || 'Salfanet Radius'}</p>
+              <p className="truncate text-[15px] font-bold leading-tight text-foreground">{company.name || 'حضرموت رايدوس'}</p>
               <p className="truncate text-xs text-muted-foreground">{t('common.billingSystem')}</p>
             </div>
             <button
               onClick={closeDrawer}
               className="ao-focus lg:hidden flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
-              aria-label="Tutup menu"
+              aria-label="إغلاق القائمة"
             >
               <X className="h-5 w-5" />
             </button>
@@ -1127,14 +1127,14 @@ function AdminLayoutContent({
           {/* Menu search */}
           <div className={cn('flex-shrink-0 px-3 pb-2', isCollapsed && 'lg:hidden')}>
             <label className="relative block">
-              <span className="sr-only">Cari menu</span>
+              <span className="sr-only">بحث في القائمة</span>
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 ref={menuSearchRef}
                 value={menuQuery}
                 onChange={(e) => setMenuQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape') setMenuQuery(''); }}
-                placeholder="Cari menu…"
+                placeholder="بحث في القائمة…"
                 className="h-10 w-full rounded-xl border border-sidebar-border bg-background/60 pl-9 pr-12 text-sm text-foreground placeholder:text-muted-foreground/80 outline-none transition-[border-color,box-shadow] focus:border-primary focus:ring-4 focus:ring-primary/15"
               />
               <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-sidebar-border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:block">Ctrl K</kbd>
@@ -1142,7 +1142,7 @@ function AdminLayoutContent({
           </div>
 
           {/* Navigation */}
-          <nav aria-label="Menu utama" className={cn('flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 custom-scrollbar touch-pan-y', isCollapsed && 'lg:px-2')}>
+          <nav aria-label="القائمة الرئيسية" className={cn('flex-1 min-h-0 overflow-y-auto overscroll-contain px-3 pb-3 custom-scrollbar touch-pan-y', isCollapsed && 'lg:px-2')}>
             {!menuQuery && (
               <div className="space-y-0.5">
                 <NavItem item={dashboardMenuItem} pendingCount={pendingRegistrations} manualPaymentsCount={pendingManualPayments} unreadNotifications={unreadNotifications} collapsed={isCollapsed} t={t} onNavigate={closeDrawer} onExpand={() => setCollapsed(false)} />
@@ -1177,10 +1177,10 @@ function AdminLayoutContent({
             <button
               onClick={toggleCollapsed}
               className={cn('ao-focus flex h-10 w-full items-center gap-3 rounded-xl px-3 text-[13px] font-medium text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground', isCollapsed && 'justify-center px-0')}
-              aria-label={isCollapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}
-              title={isCollapsed ? 'Lebarkan sidebar' : 'Ciutkan sidebar'}
+              aria-label={isCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
+              title={isCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
             >
-              {isCollapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" /> : <><PanelLeftClose className="h-[18px] w-[18px]" /> Ciutkan</>}
+              {isCollapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" /> : <><PanelLeftClose className="h-[18px] w-[18px]" /> طي القائمة</>}
             </button>
           </div>
         </div>
@@ -1193,7 +1193,7 @@ function AdminLayoutContent({
             <button
               onClick={() => setSidebarOpen(true)}
               className="ao-focus lg:hidden flex h-10 w-10 items-center justify-center rounded-xl text-foreground hover:bg-muted"
-              aria-label="Buka menu"
+              aria-label="فتح القائمة"
             >
               <Menu className="h-5 w-5" />
             </button>
@@ -1201,9 +1201,9 @@ function AdminLayoutContent({
             {/* Breadcrumb (desktop) / company name (mobile) */}
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-semibold text-foreground sm:hidden">{company.name}</p>
-              <nav aria-label="Breadcrumb" className="hidden min-w-0 sm:block">
+              <nav aria-label="مسار التنقل" className="hidden min-w-0 sm:block">
                 <ol className="flex min-w-0 items-center gap-1.5 text-sm">
-                  <li className="shrink-0"><Link href="/admin" className="ao-focus rounded text-muted-foreground hover:text-foreground">Admin</Link></li>
+                  <li className="shrink-0"><Link href="/admin" className="ao-focus rounded text-muted-foreground hover:text-foreground">الإدارة</Link></li>
                   {breadcrumb.map((crumb, i) => (
                     <li key={`${crumb}-${i}`} className="flex min-w-0 items-center gap-1.5">
                       <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" aria-hidden />
@@ -1230,7 +1230,7 @@ function AdminLayoutContent({
               <button
                 onClick={() => { setMobileSearch(true); setTimeout(() => mobileSearchRef.current?.focus(), 50); }}
                 className="ao-focus md:hidden flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted hover:text-foreground"
-                aria-label="Cari"
+                aria-label="بحث"
               >
                 <Search className="h-[18px] w-[18px]" />
               </button>
@@ -1283,12 +1283,12 @@ function AdminLayoutContent({
 
         {/* Mobile search panel */}
         {mobileSearch && (
-          <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="Cari">
-            <button className="absolute inset-0 bg-slate-950/45 dark:bg-black/60 backdrop-blur-sm" aria-label="Tutup pencarian" onClick={() => setMobileSearch(false)} />
+          <div className="fixed inset-0 z-40 md:hidden" role="dialog" aria-modal="true" aria-label="بحث">
+            <button className="absolute inset-0 bg-slate-950/45 dark:bg-black/60 backdrop-blur-sm" aria-label="إغلاق البحث" onClick={() => setMobileSearch(false)} />
             <div className="relative border-b border-border bg-background p-3 pt-[calc(0.75rem+env(safe-area-inset-top))]">
               <div className="flex items-center gap-2">
                 <GlobalSearch ref={mobileSearchRef} menu={menuEntries} className="flex-1" onNavigate={() => setMobileSearch(false)} />
-                <button onClick={() => setMobileSearch(false)} className="ao-focus flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" aria-label="Tutup">
+                <button onClick={() => setMobileSearch(false)} className="ao-focus flex h-10 w-10 items-center justify-center rounded-xl text-muted-foreground hover:bg-muted" aria-label="إغلاق">
                   <X className="h-5 w-5" />
                 </button>
               </div>
@@ -1373,11 +1373,11 @@ function SupportLinks() {
     <div className="mt-2 flex gap-2">
       <a href="https://saweria.co/salfanetradius" target="_blank" rel="noopener noreferrer" className={cls}>
         <span className="ao-tone-red ao-tone-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"><Heart className="h-4 w-4" aria-hidden /></span>
-        <span className="leading-tight">Dukung</span>
+        <span className="leading-tight">الدعم</span>
       </a>
       <a href="https://t.me/+WLSqwbXk59UxM2I1" target="_blank" rel="noopener noreferrer" className={cls}>
         <span className="ao-tone-sky ao-tone-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-lg"><Send className="h-4 w-4" aria-hidden /></span>
-        <span className="leading-tight">Telegram</span>
+        <span className="leading-tight">تيليجرام</span>
       </a>
     </div>
   );
@@ -1427,7 +1427,7 @@ function AppVersionBadge({ systemAccess }: { systemAccess: boolean }) {
       </div>
       {info.hasUpdate && (
         <span className="shrink-0 rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-700 dark:bg-amber-500/20 dark:text-amber-300">
-          UPDATE
+          تحديث
         </span>
       )}
     </Link>

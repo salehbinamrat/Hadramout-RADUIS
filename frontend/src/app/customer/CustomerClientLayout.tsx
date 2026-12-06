@@ -320,13 +320,13 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
                 <h1 className="text-xs font-bold tracking-wider text-gray-800 truncate max-w-[130px]">
                   {companyName}
                 </h1>
-                <p className="text-xs text-muted-foreground">Panel Pelanggan</p>
+                <p className="text-xs text-muted-foreground">لوحة المشتركين</p>
               </div>
             </div>
             <button
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden p-2 hover:bg-sidebar-accent rounded-lg"
-              aria-label="Close menu"
+              aria-label="إغلاق القائمة"
             >
               <X className="w-4 h-4 text-sidebar-foreground" />
             </button>
@@ -334,7 +334,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* Navigation */}
-        <nav aria-label="Main navigation" className="p-3 space-y-1 flex-1 min-h-0 overflow-y-auto">
+        <nav aria-label="التنقل الرئيسي" className="p-3 space-y-1 flex-1 min-h-0 overflow-y-auto">
           {menuItems.map((item, navIdx) => {
             const Icon = item.icon;
             const active = isActive(item.href);
@@ -376,7 +376,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
               className="w-full flex items-center justify-center gap-2 px-4 py-2.5 mb-2 text-xs font-bold text-brand-500 dark:text-brand-400 hover:text-white bg-brand-500/10 hover:bg-brand-500 border border-brand-500/30 rounded-xl transition duration-300"
             >
               <Download className="w-4 h-4" />
-              <span>Unduh Aplikasi Android</span>
+              <span>تنزيل تطبيق Android</span>
             </a>
           )}
           <SidebarPushToggle role="customer" />
@@ -385,7 +385,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
             className="w-full flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold text-red-400 hover:text-white bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 rounded-xl transition duration-300"
           >
             <LogOut className="w-4 h-4" />
-            <span>Keluar</span>
+            <span>تسجيل الخروج</span>
           </button>
         </div>
       </aside>
@@ -395,7 +395,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
         {/* Desktop Header */}
         <header className="salfanet-portal-header hidden lg:flex sticky top-0 z-20 bg-background/80 border-b border-border items-center justify-between px-6 py-3">
           <div>
-            <h2 className="text-sm font-bold text-foreground">Customer Portal</h2>
+            <h2 className="text-sm font-bold text-foreground">بوابة المشتركين</h2>
             <p className="text-xs text-muted-foreground">{companyName}</p>
           </div>
           <div className="flex items-center gap-3">
@@ -423,19 +423,19 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
                   <div className="fixed inset-0 z-40 touch-none" onClick={() => setBellOpen(false)} />
                   <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 bg-card/95 border border-border rounded-2xl shadow-lg z-50 overflow-hidden">
                     <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                      <span className="text-sm font-semibold text-foreground">Notifikasi</span>
+                      <span className="text-sm font-semibold text-foreground">الإشعارات</span>
                       <div className="flex items-center gap-1">
                         {notifHistory.length > 0 && (
-                          <button onClick={handleClearAllNotifications} title="Hapus semua" className="p-1 hover:bg-red-500/20 rounded-lg transition-colors">
+                          <button onClick={handleClearAllNotifications} title="حذف الكل" className="p-1 hover:bg-red-500/20 rounded-lg transition-colors">
                             <Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
                           </button>
                         )}
-                        <button onClick={() => setBellOpen(false)} className="p-2 hover:bg-primary/10 rounded-lg" aria-label="Close notifications"><X className="w-3.5 h-3.5 text-primary" /></button>
+                        <button onClick={() => setBellOpen(false)} className="p-2 hover:bg-primary/10 rounded-lg" aria-label="إغلاق الإشعارات"><X className="w-3.5 h-3.5 text-primary" /></button>
                       </div>
                     </div>
                     <div className="max-h-72 overflow-y-auto divide-y divide-border">
                       {notifHistory.length === 0 ? (
-                        <p className="text-xs text-muted-foreground text-center py-6">Belum ada notifikasi</p>
+                        <p className="text-xs text-muted-foreground text-center py-6">لا توجد إشعارات بعد</p>
                       ) : notifHistory.map(n => (
                         <div key={n.id} className="px-4 py-3 hover:bg-primary/5 transition-colors group">
                             <div className="flex items-start gap-2">
@@ -461,7 +461,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
                               <button
                                 onClick={(e) => { e.stopPropagation(); handleDeleteNotification(n.id); }}
                                 className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 rounded-lg transition flex-shrink-0"
-                                aria-label="Delete notification"
+                                aria-label="حذف الإشعار"
                               >
                                 <X className="w-3 h-3 text-red-600 dark:text-red-400" />
                               </button>
@@ -487,7 +487,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
               <button
                 onClick={() => setSidebarOpen(true)}
                 className="p-2.5 flex items-center justify-center hover:bg-primary/10 rounded-xl transition border border-border"
-                aria-label="Open menu"
+                aria-label="فتح القائمة"
               >
                 <Menu className="w-5 h-5 text-primary" />
               </button>
@@ -504,7 +504,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
                 <h1 className="text-sm font-bold text-primary">
                   {companyName}
                 </h1>
-                <p className="text-sm font-semibold text-foreground">Portal Pelanggan</p>
+                <p className="text-sm font-semibold text-foreground">بوابة المشتركين</p>
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -526,19 +526,19 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
                     <div className="fixed inset-0 z-40 touch-none" onClick={() => setBellOpen(false)} />
                     <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72 bg-card/95 border border-border rounded-2xl shadow-lg z-50 overflow-hidden">
                       <div className="px-4 py-3 border-b border-border flex items-center justify-between">
-                        <span className="text-sm font-semibold text-foreground">Notifikasi</span>
+                        <span className="text-sm font-semibold text-foreground">الإشعارات</span>
                         <div className="flex items-center gap-1">
                           {notifHistory.length > 0 && (
-                            <button onClick={handleClearAllNotifications} title="Hapus semua" className="p-1 hover:bg-red-500/20 rounded-lg transition-colors">
+                            <button onClick={handleClearAllNotifications} title="حذف الكل" className="p-1 hover:bg-red-500/20 rounded-lg transition-colors">
                               <Trash2 className="w-3.5 h-3.5 text-red-600 dark:text-red-400" />
                             </button>
                           )}
-                          <button onClick={() => setBellOpen(false)} className="p-2 hover:bg-primary/10 rounded-lg" aria-label="Close notifications"><X className="w-3.5 h-3.5 text-primary" /></button>
+                          <button onClick={() => setBellOpen(false)} className="p-2 hover:bg-primary/10 rounded-lg" aria-label="إغلاق الإشعارات"><X className="w-3.5 h-3.5 text-primary" /></button>
                         </div>
                       </div>
                       <div className="max-h-60 overflow-y-auto divide-y divide-border">
                         {notifHistory.length === 0 ? (
-                          <p className="text-xs text-muted-foreground text-center py-6">Belum ada notifikasi</p>
+                          <p className="text-xs text-muted-foreground text-center py-6">لا توجد إشعارات بعد</p>
                         ) : notifHistory.map(n => (
                           <div key={n.id} className="px-4 py-3 hover:bg-primary/5 transition-colors group">
                             <div className="flex items-start gap-2">
@@ -564,7 +564,7 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
                               <button
                                 onClick={(e) => { e.stopPropagation(); handleDeleteNotification(n.id); }}
                                 className="opacity-0 group-hover:opacity-100 p-1 hover:bg-red-500/20 rounded-lg transition flex-shrink-0"
-                                aria-label="Delete notification"
+                                aria-label="حذف الإشعار"
                               >
                                 <X className="w-3 h-3 text-red-600 dark:text-red-400" />
                               </button>
@@ -589,14 +589,14 @@ function CustomerLayoutInner({ children }: { children: React.ReactNode }) {
         </main>
 
         {/* ── MOBILE BOTTOM NAV ─────────────────────────────────── */}
-        <nav aria-label="Quick navigation" className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-background/95 border-t border-border shadow-sm">
+        <nav aria-label="التنقل السريع" className="lg:hidden fixed bottom-0 left-0 right-0 z-30 bg-background/95 border-t border-border shadow-sm">
           <div className="flex items-center justify-around px-1 py-1.5 safe-area-pb">
             {[
-              { href: '/customer',          icon: Home,        label: 'Beranda' },
-              { href: '/customer/invoices', icon: FileText,    label: 'Tagihan' },
-              { href: '/customer/renewal',  icon: RefreshCcw,  label: 'Perpanjang' },
-              { href: '/customer/tickets',  icon: MessageSquare, label: 'Bantuan' },
-              { href: '/customer/profile',  icon: User,        label: 'Akun' },
+              { href: '/customer',          icon: Home,        label: 'الرئيسية' },
+              { href: '/customer/invoices', icon: FileText,    label: 'الفواتير' },
+              { href: '/customer/renewal',  icon: RefreshCcw,  label: 'التجديد' },
+              { href: '/customer/tickets',  icon: MessageSquare, label: 'المساعدة' },
+              { href: '/customer/profile',  icon: User,        label: 'الحساب' },
             ].map(({ href, icon: Icon, label }) => {
               const active = isActive(href);
               return (

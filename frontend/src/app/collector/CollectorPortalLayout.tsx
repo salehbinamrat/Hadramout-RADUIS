@@ -42,16 +42,16 @@ type Item = { title: string; short?: string; icon: React.ComponentType<{ classNa
 // The four a collector uses on every visit sit in the phone's bottom bar;
 // the rest stay one tap away under Menu.
 const PRIMARY: Item[] = [
-  { title: 'Ringkasan', icon: LayoutDashboard, href: '/collector/dashboard' },
-  { title: 'Tagihan', icon: Receipt, href: '/collector/billing' },
-  { title: 'Pelanggan', icon: Contact, href: '/collector/customers' },
-  { title: 'Pelanggan Isolir', short: 'Isolir', icon: UserX, href: '/collector/isolir' },
+  { title: 'الملخص', icon: LayoutDashboard, href: '/collector/dashboard' },
+  { title: 'الفواتير', icon: Receipt, href: '/collector/billing' },
+  { title: 'المشتركون', icon: Contact, href: '/collector/customers' },
+  { title: 'المشتركون المعزولون', short: 'المعزولون', icon: UserX, href: '/collector/isolir' },
 ];
 const SECONDARY: Item[] = [
-  { title: 'Setoran Saya', icon: Wallet, href: '/collector/settlements' },
-  { title: 'Koleksi Saya', icon: History, href: '/collector/my-collections' },
-  { title: 'Bukti Transfer', icon: Inbox, href: '/collector/proofs' },
-  { title: 'Cabut ONT', icon: Unplug, href: '/collector/ont' },
+  { title: 'إيداعاتي', icon: Wallet, href: '/collector/settlements' },
+  { title: 'تحصيلاتي', icon: History, href: '/collector/my-collections' },
+  { title: 'إثباتات التحويل', icon: Inbox, href: '/collector/proofs' },
+  { title: 'إزالة ONT', icon: Unplug, href: '/collector/ont' },
 ];
 const ALL = [...PRIMARY, ...SECONDARY];
 
@@ -104,7 +104,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
     return (
       <div className="min-h-dvh flex items-center justify-center bg-background" role="status">
         <Loader2 className="w-6 h-6 animate-spin text-blue-600 dark:text-blue-400" />
-        <span className="sr-only">Memuat portal</span>
+        <span className="sr-only">جارٍ تحميل البوابة</span>
       </div>
     );
   }
@@ -125,8 +125,8 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
         </div>
       )}
       <div className="min-w-0">
-        <p className="text-sm font-bold text-foreground truncate">{companyName || 'Portal Kolektor'}</p>
-        <p className="text-xs text-muted-foreground">Portal Kolektor</p>
+        <p className="text-sm font-bold text-foreground truncate">{companyName || 'بوابة المحصلين'}</p>
+        <p className="text-xs text-muted-foreground">بوابة المحصلين</p>
       </div>
     </div>
   );
@@ -165,7 +165,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
       </div>
       {collector.scopeLabel && (
         <p className="px-2 mb-2 text-xs text-muted-foreground leading-relaxed">
-          Wilayah tugas: <span className="font-medium text-foreground">{collector.scopeLabel}</span>
+          منطقة العمل: <span className="font-medium text-foreground">{collector.scopeLabel}</span>
         </p>
       )}
       <CollectorPushRow />
@@ -174,7 +174,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
         onClick={handleLogout}
         className="w-full flex items-center gap-3 h-[40px] pointer-coarse:h-[44px] px-3 rounded-xl text-xs font-medium text-red-700 dark:text-red-400 hover:bg-red-600/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600"
       >
-        <LogOut className="w-[18px] h-[18px]" /> Keluar
+        <LogOut className="w-[18px] h-[18px]" /> تسجيل الخروج
       </button>
     </div>
   );
@@ -185,7 +185,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
       {/* Desktop sidebar */}
       <aside className="salfanet-portal-sidebar hidden lg:flex lg:flex-col w-64 shrink-0 h-dvh sticky top-0 border-r border-sidebar-border bg-sidebar">
         <div className="p-4 border-b border-border">{brand}</div>
-        <nav aria-label="Menu portal kolektor" className="flex-1 overflow-y-auto p-3 space-y-1">
+        <nav aria-label="قائمة بوابة المحصلين" className="flex-1 overflow-y-auto p-3 space-y-1">
           {PRIMARY.map(navLink)}
           <div className="my-2 border-t border-border" />
           {SECONDARY.map((it, i) => navLink(it, i + PRIMARY.length))}
@@ -195,16 +195,16 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
 
       {/* Phone drawer (Menu) */}
       {menuOpen && (
-        <div className="lg:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Menu">
-          <button type="button" aria-label="Tutup menu" className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
+        <div className="lg:hidden fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="القائمة">
+          <button type="button" aria-label="إغلاق القائمة" className="absolute inset-0 bg-black/50" onClick={() => setMenuOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-[86%] max-w-xs bg-card border-r border-border flex flex-col">
             <div className="p-4 border-b border-border flex items-center justify-between gap-2">
               {brand}
-              <button type="button" onClick={() => setMenuOpen(false)} aria-label="Tutup menu" className="h-[40px] pointer-coarse:h-[44px] w-[40px] pointer-coarse:w-[44px] shrink-0 flex items-center justify-center rounded-xl hover:bg-muted text-muted-foreground">
+              <button type="button" onClick={() => setMenuOpen(false)} aria-label="إغلاق القائمة" className="h-[40px] pointer-coarse:h-[44px] w-[40px] pointer-coarse:w-[44px] shrink-0 flex items-center justify-center rounded-xl hover:bg-muted text-muted-foreground">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <nav aria-label="Menu portal kolektor" className="flex-1 overflow-y-auto p-3 space-y-1">
+            <nav aria-label="قائمة بوابة المحصلين" className="flex-1 overflow-y-auto p-3 space-y-1">
               {PRIMARY.map(navLink)}
               <div className="my-2 border-t border-border" />
               {SECONDARY.map((it, i) => navLink(it, i + PRIMARY.length))}
@@ -216,7 +216,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
 
       <div className="flex-1 min-w-0 flex flex-col">
         <header className="salfanet-portal-header h-14 lg:h-16 sticky top-0 z-30 border-b border-border flex items-center justify-between gap-2 px-4 lg:px-6">
-          <h1 className="text-sm font-bold text-foreground truncate">{current?.title || 'Portal Kolektor'}</h1>
+          <h1 className="text-sm font-bold text-foreground truncate">{current?.title || 'بوابة المحصلين'}</h1>
           <div className="flex items-center gap-1">
             <CollectorNotificationBell />
             <ThemeSwitcher />
@@ -232,7 +232,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
 
       {/* Phone bottom bar */}
       <nav
-        aria-label="Menu utama"
+        aria-label="القائمة الرئيسية"
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border bg-card pb-[env(safe-area-inset-bottom)]"
       >
         <div className="grid grid-cols-5">
@@ -268,7 +268,7 @@ export default function CollectorPortalLayout({ children }: { children: React.Re
             <span className={cn('flex items-center justify-center h-7 w-12 rounded-full', SECONDARY.some((i) => isActive(pathname, i.href)) && 'bg-primary/10')}>
               <Menu className="w-5 h-5" />
             </span>
-            Menu
+            القائمة
           </button>
         </div>
       </nav>
