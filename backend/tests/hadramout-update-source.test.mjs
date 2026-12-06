@@ -191,3 +191,18 @@ test('server success and recovered release require actual standard Nginx loopbac
   assert.match(unit,/After=.*nginx\.service/);
   assert.ok(worker.indexOf('health "$TARGET"')<worker.indexOf('status done complete'));
 });
+
+
+test('whole-cgroup failure has a separate recovery unit serialized with requests',()=>{
+ const unit=read('../../frontend/vps-install/safe-update/hadramout-update.service');
+ const independent=read('../../frontend/vps-install/safe-update/hadramout-update-failure-recover.service');
+ const helper=read('../../frontend/vps-install/safe-update/failure-recover.sh');
+ const boot=read('../../frontend/vps-install/safe-update/bootstrap.sh');
+ assert.ok(unit.includes('OnFailure=hadramout-update-failure-recover.service'));
+ assert.ok(unit.includes('ExecStopPost='));
+ assert.ok(independent.includes('After=hadramout-update.service'));
+ assert.ok(independent.includes('failure-recover.sh'));
+ for(const token of ['request.lock','flock -w 20 9','ActiveState',' = failed ]','list-jobs','swap.journal','worker.sh --recover']) assert.ok(helper.includes(token),token);
+ assert.ok(boot.includes('failure-recover.sh; do'));
+ assert.ok(boot.includes('/etc/systemd/system/hadramout-update-failure-recover.service'));
+});

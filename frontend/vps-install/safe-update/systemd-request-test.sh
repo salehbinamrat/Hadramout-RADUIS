@@ -14,7 +14,7 @@ PRIVATE=$STATE/private
 LIB=/usr/local/lib/hadramout-update
 CONFIG=/etc/hadramout-update
 REQUEST=/usr/local/sbin/hadramout-update-request
-units=(hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service)
+units=(hadramout-update.service hadramout-update-failure-recover.service hadramout-update-recover.service hadramout-update-verify@.service)
 [ ! -e "$STATE" ] && [ ! -e "$LIB" ] && [ ! -e "$CONFIG" ] && [ ! -e "$REQUEST" ] || exit 2
 for unit in "${units[@]}"; do
   [ ! -e "/etc/systemd/system/$unit" ] || exit 2
@@ -22,7 +22,7 @@ done
 # 'nobody' exists on hosted runners and cannot be used for privileged commands.
 id nobody >/dev/null
 cleanup() {
-  systemctl stop hadramout-update.service hadramout-update-recover.service hadramout-update-verify@nobody.service >/dev/null 2>&1 || true
+  systemctl stop hadramout-update.service hadramout-update-failure-recover.service hadramout-update-recover.service hadramout-update-verify@nobody.service >/dev/null 2>&1 || true
   for unit in "${units[@]}"; do rm -f -- "/etc/systemd/system/$unit";done
   rm -f -- "$REQUEST"
   rm -rf -- "$STATE" "$LIB" "$CONFIG"
@@ -43,6 +43,7 @@ install -m 755 "$tool/request.sh" "$REQUEST"
 install -m 755 "$tool/worker.sh" "$LIB/actual-worker.sh"
 install -m 755 "$tool/http-health.sh" "$LIB/http-health.sh"
 install -m 755 "$tool/verify-recovery.sh" "$LIB/verify-recovery.sh"
+install -m 755 "$tool/failure-recover.sh" "$LIB/failure-recover.sh"
 # Preserve exact service and recovery unit files. The worker fixture holds the
 # real worker lock and delegates recovery to the unmodified production worker.
 cat >"$LIB/worker.sh" <<'WORKER'
@@ -60,7 +61,7 @@ WORKER
 chmod 755 "$LIB/worker.sh"
 for unit in "${units[@]}"; do install -m 644 "$tool/$unit" "/etc/systemd/system/$unit";done
 systemctl daemon-reload
-systemd-analyze verify /etc/systemd/system/hadramout-update.service /etc/systemd/system/hadramout-update-recover.service
+systemd-analyze verify /etc/systemd/system/hadramout-update.service /etc/systemd/system/hadramout-update-recover.service /etc/systemd/system/hadramout-update-failure-recover.service
 a=$(printf '%040d' 1)
 b=$(printf '%040d' 2)
 digest=$(printf '%064d' 3)
@@ -93,11 +94,17 @@ assert_status running "$a" ""
 # Concurrent request must not replace the accepted target.
 if "$REQUEST" "$b" "$digest"; then exit 1;fi
 [ "$(head -n1 "$PRIVATE/request")" = "$a" ]
-# Kill the actual systemd-managed fixture while its lock is held. ExecStopPost
-# must invoke real worker recovery and clear the running state (no swap journal).
+# Kill the whole cgroup: even if ExecStopPost is killed, OnFailure runs in a
+# separate unit. Never weaken the original whole-cgroup interruption test.
 systemctl kill --kill-whom=all --signal=SIGKILL hadramout-update.service
 wait_stopped
+# OnFailure is asynchronous and may begin after the main unit is failed.
+for _ in $(seq 1 150); do
+  if grep -q '"errorCode":"interrupted"' "$STATE/status.json" && [ "$(systemctl show -p ActiveState --value hadramout-update-failure-recover.service)" = inactive ]; then break;fi
+  sleep .1
+done
 assert_status error "$a" interrupted
+[ "$(systemctl show -p ActiveState --value hadramout-update-failure-recover.service)" = inactive ]
 [ ! -e "$PRIVATE/swap.journal" ]
 rm -f "$PRIVATE/started"
 systemctl reset-failed hadramout-update.service || true
@@ -107,6 +114,9 @@ wait_started
 assert_status running "$b" ""
 touch "$PRIVATE/finish"
 wait_stopped
+assert_status error "$b" interrupted
+# An old failure callback must not touch a newly running update or terminal state.
+systemctl start hadramout-update-failure-recover.service
 assert_status error "$b" interrupted
 # Durable journal must block requests even when the update service is inactive.
 touch "$PRIVATE/swap.journal"
@@ -118,4 +128,4 @@ rm -f "$PRIVATE/swap.journal"
 printf '{"phase":"running","step":"preflight","targetCommit":"%s"}\n' "$b" >"$STATE/status.json"
 systemctl start hadramout-update-recover.service
 assert_status error "$b" interrupted
-echo 'PASS: real systemd asynchronous request, duplicate/invalid/non-root denial, SIGKILL recovery, next request, journal guard and boot recovery unit. No real directory swap or reboot.'
+echo 'PASS: real systemd asynchronous request, duplicate/invalid/non-root denial, whole-cgroup SIGKILL and independent OnFailure recovery, next request, journal guard and boot recovery unit. No real directory swap or reboot.'

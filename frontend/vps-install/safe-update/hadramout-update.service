@@ -2,6 +2,7 @@
 Description=Hadramout approved server update
 After=network-online.target mariadb.service
 Wants=network-online.target
+OnFailure=hadramout-update-failure-recover.service
 
 [Service]
 Type=oneshot
