@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { WifiOff, Search, RefreshCw, Loader2, Clock } from 'lucide-react';
+import { createMonitorRequestGate } from '@/lib/monitor-request-gate';
 import { useToast } from '@/components/cyberpunk/CyberToast';
 import { useTranslation } from '@/hooks/useTranslation';
 import { apiAdmin } from '@/lib/api';
@@ -26,9 +27,9 @@ interface Summary { offline: number; unknown: number; unreachableRouters: Array<
 type StateFilter = 'all' | 'offline' | 'unknown';
 
 const PAY_LABEL: Record<string, { text: string; cls: string }> = {
-  overdue: { text: 'Menunggak', cls: 'bg-red-500/10 text-red-600 dark:text-red-400' },
-  unpaid: { text: 'Belum bayar', cls: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' },
-  paid: { text: 'Lunas', cls: 'bg-green-500/10 text-green-600 dark:text-green-400' },
+  overdue: { text: 'متأخر السداد', cls: 'bg-red-500/10 text-red-600 dark:text-red-400' },
+  unpaid: { text: 'غير مدفوع', cls: 'bg-amber-500/10 text-amber-600 dark:text-amber-400' },
+  paid: { text: 'مدفوع', cls: 'bg-green-500/10 text-green-600 dark:text-green-400' },
 };
 
 export default function TechnicianOfflinePage() {
@@ -37,6 +38,8 @@ export default function TechnicianOfflinePage() {
   const [users, setUsers] = useState<OfflineUser[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const requestGate = useRef(createMonitorRequestGate()).current;
   const [search, setSearch] = useState('');
   const [stateFilter, setStateFilter] = useState<StateFilter>('all');
   const [detail, setDetail] = useState<OfflineUser | null>(null);
@@ -44,6 +47,9 @@ export default function TechnicianOfflinePage() {
   const pageRef = useRef(1);
 
   const loadData = useCallback(async (page: number = 1, isPoll = false) => {
+    const request = requestGate.begin(isPoll);
+    if (request === null) return;
+    if (!isPoll) pageRef.current = page;
     try {
       if (!isPoll) setLoading(true);
       const params = new URLSearchParams();
@@ -52,25 +58,33 @@ export default function TechnicianOfflinePage() {
       params.set('page', page.toString());
       params.set('limit', '50');
       const data = await apiAdmin<{ users: OfflineUser[]; pagination?: PaginationData; summary?: Summary }>(`/api/technician/offline?${params}`);
-      setUsers(data.users || []);
+      if (!requestGate.current(request)) return;
+      if (!Array.isArray(data.users)) throw new Error('استجابة المراقبة غير صالحة');
+      setUsers(data.users);
+      setLoadError(false);
       if (data.summary) setSummary(data.summary);
       if (data.pagination) { setPagination(data.pagination); pageRef.current = data.pagination.page; }
     } catch {
-      if (!isPoll) addToast({ type: 'error', title: 'Failed to load data' });
+      if (!requestGate.current(request)) return;
+      setLoadError(true);
+      if (!isPoll) addToast({ type: 'error', title: 'تعذر تحميل بيانات المراقبة' });
     } finally {
-      if (!isPoll) setLoading(false);
+      if (requestGate.finish(request)) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, stateFilter]);
 
   // Search runs on the server (paging is in the database), so debounce it.
   useEffect(() => {
+    requestGate.invalidate();
+    pageRef.current = 1;
+    setLoading(true);
     const timer = setTimeout(() => loadData(1), 300);
     const interval = setInterval(() => loadData(pageRef.current, true), 30000);
-    return () => { clearTimeout(timer); clearInterval(interval); };
+    return () => { clearTimeout(timer); clearInterval(interval); requestGate.invalidate(); };
   }, [loadData]);
 
-  const lastSeen = (u: OfflineUser) => (u.lastOnlineAt ? formatWIB(u.lastOnlineAt, 'dd MMM yyyy HH:mm') : 'Belum pernah');
+  const lastSeen = (u: OfflineUser) => (u.lastOnlineAt ? formatWIB(u.lastOnlineAt, 'dd MMM yyyy HH:mm') : 'لم يتصل سابقًا');
 
   return (
     <div className="p-4 lg:p-6 space-y-4">
@@ -83,18 +97,19 @@ export default function TechnicianOfflinePage() {
           <div>
             <h1 className="text-lg font-bold text-foreground">{t('techPortal.offlineUsers')}</h1>
             <p className="text-xs text-muted-foreground">
-              {summary ? `${summary.offline} offline` : '...'}
-              {summary && summary.unknown > 0 ? ` · ${summary.unknown} tidak diketahui` : ''}
-              {' · pelanggan aktif yang tidak sedang terhubung'}
+              {summary ? `${summary.offline} غير متصل` : '...'}
+              {summary && summary.unknown > 0 ? ` · ${summary.unknown} غير معروف` : ''}
+              {' · المشتركون النشطون غير المتصلين حاليًا'}
             </p>
           </div>
         </div>
-        <button onClick={() => loadData(pagination.page)} title="Perbarui Data" className="p-2 bg-slate-100 dark:bg-muted border border-border rounded-xl hover:bg-slate-200 dark:hover:bg-primary/10 transition">
+        <button onClick={() => loadData(pagination.page)} title="تحديث البيانات" aria-label="تحديث البيانات" className="p-2 bg-slate-100 dark:bg-muted border border-border rounded-xl hover:bg-slate-200 dark:hover:bg-primary/10 transition">
           <RefreshCw className={`w-4 h-4 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       <UnreachableNotice routers={summary?.unreachableRouters} />
+      {loadError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">تعذر تحديث بيانات المراقبة. قد تكون النتائج السابقة قديمة. <button type="button" onClick={() => loadData(pageRef.current)} className="ms-2 font-semibold underline">إعادة المحاولة</button></div>}
 
       {/* Search + state filter */}
       <div className="flex flex-col sm:flex-row gap-2">
@@ -105,7 +120,7 @@ export default function TechnicianOfflinePage() {
         <div className="flex gap-1">
           {(['all', 'offline', 'unknown'] as const).map((f) => (
             <button key={f} onClick={() => setStateFilter(f)} className={`px-3 py-2 text-xs font-bold rounded-xl transition ${stateFilter === f ? 'bg-primary text-primary-foreground' : 'bg-slate-100 dark:bg-muted border border-border text-muted-foreground hover:bg-slate-200 dark:hover:bg-primary/10'}`}>
-              {f === 'all' ? t('techPortal.all') : f === 'offline' ? 'Offline' : 'Tidak diketahui'}
+              {f === 'all' ? t('techPortal.all') : f === 'offline' ? 'غير متصل' : 'غير معروف'}
             </button>
           ))}
         </div>
@@ -116,7 +131,7 @@ export default function TechnicianOfflinePage() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
         </div>
-      ) : users.length === 0 ? (
+       ) : loadError && users.length === 0 ? null : users.length === 0 ? (
         <div className="text-center py-20 text-muted-foreground/70">
           <WifiOff className="w-10 h-10 mx-auto mb-2 opacity-30" />
           <p className="text-sm">{t('techPortal.noData')}</p>
@@ -128,14 +143,14 @@ export default function TechnicianOfflinePage() {
             <table className="ao-table w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left">
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Username</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">اسم المستخدم</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">{t('techPortal.name')}</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">{t('techPortal.phone')}</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Profile</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Router / Area</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Terakhir online</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Tagihan</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Status</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">الباقة</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">الراوتر / المنطقة</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">آخر اتصال</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">الفواتير</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">الحالة</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,7 +163,7 @@ export default function TechnicianOfflinePage() {
                     <td className="px-4 py-3 text-muted-foreground/80">{u.router?.name || '-'}{u.area ? ` • ${u.area.name}` : ''}</td>
                     <td className="px-4 py-3 text-xs text-muted-foreground/80">{lastSeen(u)}</td>
                     <td className="px-4 py-3">
-                      {u.paymentStatus && <span className={`px-2 py-0.5 text-xs font-bold rounded-lg ${PAY_LABEL[u.paymentStatus].cls}`}>{PAY_LABEL[u.paymentStatus].text}</span>}
+                      {u.paymentStatus && <span className={`px-2 py-0.5 text-xs font-bold rounded-lg ${(PAY_LABEL[u.paymentStatus]?.cls || '')}`}>{(PAY_LABEL[u.paymentStatus]?.text || u.paymentStatus)}</span>}
                     </td>
                     <td className="px-4 py-3"><ConnectionBadge state={u.connection} /></td>
                   </tr>
@@ -174,13 +189,13 @@ export default function TechnicianOfflinePage() {
                     <span className="text-foreground/80">{u.phone || '-'}</span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground/70">Profile: </span>
+                    <span className="text-muted-foreground/70">الباقة: </span>
                     <span className="text-foreground/80">{u.profile?.name || '-'}</span>
                   </div>
                 </div>
                 <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-100 dark:border-border text-xs">
                   <span className="text-muted-foreground flex items-center gap-1"><Clock className="w-3 h-3" />{lastSeen(u)}</span>
-                  {u.paymentStatus && <span className={`px-2 py-0.5 rounded-lg font-bold ${PAY_LABEL[u.paymentStatus].cls}`}>{PAY_LABEL[u.paymentStatus].text}</span>}
+                  {u.paymentStatus && <span className={`px-2 py-0.5 rounded-lg font-bold ${(PAY_LABEL[u.paymentStatus]?.cls || '')}`}>{(PAY_LABEL[u.paymentStatus]?.text || u.paymentStatus)}</span>}
                 </div>
                 <p className="text-[11px] text-muted-foreground">{u.router?.name || '-'}{u.area ? ` • ${u.area.name}` : ''}</p>
               </div>
@@ -202,15 +217,15 @@ export default function TechnicianOfflinePage() {
         <CustomerDetailSheet customer={detail} onClose={() => setDetail(null)}>
           <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">Koneksi</span>
+              <span className="font-semibold text-foreground">الاتصال</span>
               <ConnectionBadge state={detail.connection} />
             </div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
-              <dt className="text-muted-foreground">Terakhir online</dt><dd className="text-right text-foreground">{lastSeen(detail)}</dd>
-              <dt className="text-muted-foreground">Router</dt><dd className="text-right text-foreground">{detail.router?.name || '-'}</dd>
+              <dt className="text-muted-foreground">آخر اتصال</dt><dd className="text-right text-foreground">{lastSeen(detail)}</dd>
+              <dt className="text-muted-foreground">الراوتر</dt><dd className="text-right text-foreground">{detail.router?.name || '-'}</dd>
             </dl>
             {detail.connection === 'unknown' && (
-              <p className="text-xs text-amber-600 dark:text-amber-400">Router pelanggan ini tidak dapat dihubungi, jadi status online-nya tidak bisa dipastikan.</p>
+              <p className="text-xs text-amber-600 dark:text-amber-400">تعذر الوصول إلى راوتر المشترك؛ لا يمكن تأكيد حالة اتصاله.</p>
             )}
           </div>
         </CustomerDetailSheet>

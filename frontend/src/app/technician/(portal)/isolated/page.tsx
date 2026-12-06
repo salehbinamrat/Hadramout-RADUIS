@@ -2,8 +2,9 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Shield, Search, RefreshCw, Loader2, DollarSign, ChevronDown, ChevronUp } from 'lucide-react';
+import { createMonitorRequestGate } from '@/lib/monitor-request-gate';
 import { useToast } from '@/components/cyberpunk/CyberToast';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatCurrency } from '@/lib/utils';
@@ -55,6 +56,8 @@ export default function TechnicianIsolatedPage() {
   const [users, setUsers] = useState<IsolatedUser[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const requestGate = useRef(createMonitorRequestGate()).current;
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<'all' | 'online' | 'offline' | 'unknown'>('all');
   const [unreachable, setUnreachable] = useState<Array<{ id: string; name: string }>>([]);
@@ -62,33 +65,38 @@ export default function TechnicianIsolatedPage() {
   const [expandedUser, setExpandedUser] = useState<string | null>(null);
 
 
-  const fetchData = useCallback(async () => {
+  const fetchData = useCallback(async (isPoll = false) => {
+    const request = requestGate.begin(isPoll);
+    if (request === null) return;
     try {
-      setLoading(true);
+      if (!isPoll) setLoading(true);
       const data = await apiAdmin<{ success: boolean; data?: IsolatedUser[]; stats?: Stats | null; unreachableRouters?: Array<{ id: string; name: string }> }>('/api/technician/isolated');
-      if (data.success) {
-        setUsers(data.data || []);
-        setStats(data.stats || null);
-        setUnreachable(data.unreachableRouters || []);
-      }
+      if (!requestGate.current(request)) return;
+      if (!data.success || !Array.isArray(data.data)) throw new Error('استجابة المراقبة غير صالحة');
+      setUsers(data.data);
+      setStats(data.stats || null);
+      setUnreachable(data.unreachableRouters || []);
+      setLoadError(false);
     } catch {
-      addToast({ type: 'error', title: 'Failed to load data' });
+      if (!requestGate.current(request)) return;
+      setLoadError(true);
+      if (!isPoll) addToast({ type: 'error', title: 'تعذر تحميل بيانات المراقبة' });
     } finally {
-      setLoading(false);
+      if (requestGate.finish(request)) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
     fetchData();
-    const interval = setInterval(fetchData, 30000);
-    return () => clearInterval(interval);
+    const interval = setInterval(() => fetchData(true), 30000);
+    return () => { clearInterval(interval); requestGate.invalidate(); };
   }, [fetchData]);
 
   const filtered = users.filter(u => {
     const matchSearch = u.username.toLowerCase().includes(search.toLowerCase()) ||
-      u.name.toLowerCase().includes(search.toLowerCase()) ||
-      u.phone.includes(search);
+      (u.name || '').toLowerCase().includes(search.toLowerCase()) ||
+      (u.phone || '').includes(search);
     const matchFilter = filter === 'all' || u.connection === filter;
     return matchSearch && matchFilter;
   });
@@ -106,7 +114,7 @@ export default function TechnicianIsolatedPage() {
             <p className="text-xs text-muted-foreground">{filtered.length} {t('techPortal.customers')}</p>
           </div>
         </div>
-        <button onClick={fetchData} title="Perbarui Data" className="p-2 bg-slate-100 dark:bg-muted border border-border rounded-xl hover:bg-slate-200 dark:hover:bg-primary/10 transition">
+        <button onClick={() => fetchData()} title="تحديث البيانات" aria-label="تحديث البيانات" className="p-2 bg-slate-100 dark:bg-muted border border-border rounded-xl hover:bg-slate-200 dark:hover:bg-primary/10 transition">
           <RefreshCw className={`w-4 h-4 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -116,24 +124,25 @@ export default function TechnicianIsolatedPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <div className="bg-card border border-border rounded-xl p-3 text-center">
             <p className="text-lg font-bold text-foreground">{stats.totalIsolated}</p>
-            <p className="text-[11px] text-muted-foreground">Total</p>
+            <p className="text-[11px] text-muted-foreground">الإجمالي</p>
           </div>
           <div className="bg-card border border-slate-200 dark:border-green-500/20 rounded-xl p-3 text-center">
             <p className="text-lg font-bold text-green-600 dark:text-green-400">{stats.totalOnline}</p>
-            <p className="text-[11px] text-muted-foreground">Online</p>
+            <p className="text-[11px] text-muted-foreground">متصل</p>
           </div>
           <div className="bg-card border border-slate-200 dark:border-red-500/20 rounded-xl p-3 text-center">
             <p className="text-lg font-bold text-red-600 dark:text-red-400">{stats.totalOffline}</p>
-            <p className="text-[11px] text-muted-foreground">Offline</p>
+            <p className="text-[11px] text-muted-foreground">غير متصل</p>
           </div>
           <div className="bg-card border border-slate-200 dark:border-amber-500/20 rounded-xl p-3 text-center">
             <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{stats.totalUnknown}</p>
-            <p className="text-[11px] text-muted-foreground">Tidak diketahui</p>
+            <p className="text-[11px] text-muted-foreground">غير معروف</p>
           </div>
         </div>
       )}
 
       <UnreachableNotice routers={unreachable} />
+      {loadError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">تعذر تحديث بيانات المراقبة. قد تكون النتائج السابقة قديمة. <button type="button" onClick={() => fetchData()} className="ms-2 font-semibold underline">إعادة المحاولة</button></div>}
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-2">
@@ -144,7 +153,7 @@ export default function TechnicianIsolatedPage() {
         <div className="flex gap-1">
           {(['all', 'online', 'offline', 'unknown'] as const).map(f => (
             <button key={f} onClick={() => setFilter(f)} className={`px-3 py-2 text-xs font-bold rounded-xl transition ${filter === f ? 'bg-primary text-primary-foreground ' : 'bg-slate-100 dark:bg-muted border border-border text-muted-foreground hover:bg-slate-200 dark:hover:bg-primary/10'}`}>
-              {f === 'all' ? t('techPortal.all') : f === 'online' ? 'Online' : f === 'offline' ? 'Offline' : 'Tidak diketahui'}
+              {f === 'all' ? t('techPortal.all') : f === 'online' ? 'متصل' : f === 'offline' ? 'غير متصل' : 'غير معروف'}
             </button>
           ))}
         </div>
@@ -155,7 +164,7 @@ export default function TechnicianIsolatedPage() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
         </div>
-      ) : filtered.length === 0 ? (
+      ) : loadError && filtered.length === 0 ? null : filtered.length === 0 ? (
         <div className="text-center py-20 text-muted-foreground/70">
           <Shield className="w-10 h-10 mx-auto mb-2 opacity-30" />
           <p className="text-sm">{t('techPortal.noData')}</p>
@@ -167,11 +176,11 @@ export default function TechnicianIsolatedPage() {
             <table className="ao-table w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left">
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Username</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">اسم المستخدم</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">{t('techPortal.name')}</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Profile</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Area</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Status</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">الباقة</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">المنطقة</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">الحالة</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">{t('techPortal.unpaid')}</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">IP</th>
                 </tr>
@@ -207,7 +216,7 @@ export default function TechnicianIsolatedPage() {
                     <div className="flex items-center gap-2">
                       <ConnectionBadge state={u.connection} />
                       <SourceBadge source={u.source} />
-                      <button type="button" aria-label="Tagihan" onClick={(e) => { e.stopPropagation(); setExpandedUser(expandedUser === u.id ? null : u.id); }} className="p-1">
+                      <button type="button" aria-label="الفواتير" onClick={(e) => { e.stopPropagation(); setExpandedUser(expandedUser === u.id ? null : u.id); }} className="p-1">
                         {expandedUser === u.id ? <ChevronUp className="w-4 h-4 text-slate-400" /> : <ChevronDown className="w-4 h-4 text-slate-400" />}
                       </button>
                     </div>
@@ -243,12 +252,12 @@ export default function TechnicianIsolatedPage() {
         <CustomerDetailSheet customer={detail.customer} onClose={() => setDetail(null)}>
           <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">Koneksi</span>
+              <span className="font-semibold text-foreground">الاتصال</span>
               <span className="flex items-center gap-2"><SourceBadge source={detail.source} /><ConnectionBadge state={detail.connection} /></span>
             </div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
               <dt className="text-muted-foreground">IP</dt><dd className="text-right font-mono text-foreground">{detail.ipAddress || '-'}</dd>
-              <dt className="text-muted-foreground">Router</dt><dd className="text-right text-foreground">{detail.routerName || '-'}</dd>
+              <dt className="text-muted-foreground">الراوتر</dt><dd className="text-right text-foreground">{detail.routerName || '-'}</dd>
             </dl>
           </div>
           <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
@@ -257,10 +266,10 @@ export default function TechnicianIsolatedPage() {
               <span className="text-xs font-bold text-red-600 dark:text-red-400">{formatCurrency(detail.totalUnpaid)}</span>
             </div>
             {detail.unpaidInvoices.length === 0 ? (
-              <p className="text-xs text-muted-foreground">Tidak ada tagihan tertunggak.</p>
+              <p className="text-xs text-muted-foreground">لا توجد فواتير متأخرة.</p>
             ) : detail.unpaidInvoices.map((inv) => (
               <div key={inv.id} className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">{inv.invoiceNumber} · jatuh tempo {formatWIB(inv.dueDate, 'dd MMM yyyy')}</span>
+                <span className="text-muted-foreground">{inv.invoiceNumber} · تاريخ الاستحقاق {formatWIB(inv.dueDate, 'dd MMM yyyy')}</span>
                 <span className="font-bold text-red-600 dark:text-red-400">{formatCurrency(inv.amount)}</span>
               </div>
             ))}

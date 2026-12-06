@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic';
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { Wifi, Search, RefreshCw, Loader2, Signal, ArrowDown, ArrowUp } from 'lucide-react';
+import { createMonitorRequestGate } from '@/lib/monitor-request-gate';
 import { useToast } from '@/components/cyberpunk/CyberToast';
 import { useTranslation } from '@/hooks/useTranslation';
 import { apiAdmin } from '@/lib/api/client';
@@ -47,6 +48,8 @@ export default function TechnicianOnlinePage() {
   const [sessions, setSessions] = useState<Session[]>([]);
   const [routers, setRouters] = useState<Router[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const requestGate = useRef(createMonitorRequestGate()).current;
   const [search, setSearch] = useState('');
   const [routerFilter, setRouterFilter] = useState('');
   const [sourceFilter, setSourceFilter] = useState('');
@@ -67,6 +70,9 @@ export default function TechnicianOnlinePage() {
   };
 
   const fetchSessions = useCallback(async (page: number = 1, isPoll = false) => {
+    const request = requestGate.begin(isPoll);
+    if (request === null) return;
+    if (!isPoll) pageRef.current = page;
     try {
       if (!isPoll) setLoading(true);
       const params = new URLSearchParams();
@@ -77,13 +83,18 @@ export default function TechnicianOnlinePage() {
       if (search) params.set('search', search);
 
       const data = await apiAdmin<{ sessions?: Session[]; pagination?: Pagination; summary?: Summary }>(`/api/technician/sessions?${params}`, { cache: 'no-store' });
-      setSessions(data.sessions || []);
+      if (!requestGate.current(request)) return;
+      if (!Array.isArray(data.sessions)) throw new Error('استجابة المراقبة غير صالحة');
+      setSessions(data.sessions);
+      setLoadError(false);
       if (data.summary) setSummary(data.summary);
       if (data.pagination) { setPagination(data.pagination); pageRef.current = data.pagination.page; }
     } catch {
-      if (!isPoll) addToast({ type: 'error', title: 'Failed to load sessions' });
+      if (!requestGate.current(request)) return;
+      setLoadError(true);
+      if (!isPoll) addToast({ type: 'error', title: 'تعذر تحميل بيانات المراقبة' });
     } finally {
-      if (!isPoll) setLoading(false);
+      if (requestGate.finish(request)) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routerFilter, sourceFilter, search]);
@@ -93,9 +104,11 @@ export default function TechnicianOnlinePage() {
   }, []);
 
   useEffect(() => {
+    requestGate.invalidate();
+    pageRef.current = 1;
     fetchSessions(1);
     const interval = setInterval(() => fetchSessions(pageRef.current, true), 5000);
-    return () => clearInterval(interval);
+    return () => { clearInterval(interval); requestGate.invalidate(); };
   }, [fetchSessions]);
 
   return (
@@ -110,16 +123,17 @@ export default function TechnicianOnlinePage() {
             <h1 className="text-lg font-bold text-foreground">{t('techPortal.onlineUsers')}</h1>
             <p className="text-xs text-muted-foreground">
               {pagination.total} {t('techPortal.activeUsers')}
-              {summary && <span className="ml-1">· RADIUS {summary.radius} · Lokal {summary.mikrotik}</span>}
+              {summary && <span className="ml-1">· RADIUS {summary.radius} · محلي {summary.mikrotik}</span>}
             </p>
           </div>
         </div>
-        <button onClick={() => fetchSessions(pagination.page)} title="Perbarui Data" className="p-2 bg-slate-100 dark:bg-muted border border-border rounded-xl hover:bg-slate-200 dark:hover:bg-primary/10 transition">
+        <button onClick={() => fetchSessions(pagination.page)} title="تحديث البيانات" aria-label="تحديث البيانات" className="p-2 bg-slate-100 dark:bg-muted border border-border rounded-xl hover:bg-slate-200 dark:hover:bg-primary/10 transition">
           <RefreshCw className={`w-4 h-4 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
 
       <UnreachableNotice routers={summary?.unreachableRouters} />
+      {loadError && <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">تعذر تحديث بيانات المراقبة. قد تكون النتائج السابقة قديمة. <button type="button" onClick={() => fetchSessions(pageRef.current)} className="ms-2 font-semibold underline">إعادة المحاولة</button></div>}
 
       {/* Filters */}
       <div className="flex flex-col sm:flex-row gap-2">
@@ -132,9 +146,9 @@ export default function TechnicianOnlinePage() {
           {routers.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}
         </select>
         <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value)} className="px-3 py-2.5 bg-card border border-border rounded-xl text-sm text-foreground">
-          <option value="">Semua sumber</option>
+          <option value="">جميع المصادر</option>
           <option value="radius">RADIUS</option>
-          <option value="mikrotik">Lokal (MikroTik)</option>
+          <option value="mikrotik">محلي (MikroTik)</option>
         </select>
       </div>
 
@@ -143,7 +157,7 @@ export default function TechnicianOnlinePage() {
         <div className="flex items-center justify-center py-20">
           <Loader2 className="w-8 h-8 animate-spin text-brand-500" />
         </div>
-      ) : sessions.length === 0 ? (
+       ) : loadError && sessions.length === 0 ? null : sessions.length === 0 ? (
         <div className="text-center py-20 text-muted-foreground/70">
           <Wifi className="w-10 h-10 mx-auto mb-2 opacity-30" />
           <p className="text-sm">{t('techPortal.noData')}</p>
@@ -155,15 +169,15 @@ export default function TechnicianOnlinePage() {
             <table className="ao-table w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left">
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Username</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">اسم المستخدم</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">{t('techPortal.name')}</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">IP</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">MAC</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Uptime</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Download</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Upload</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Router</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">Sumber</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">مدة الاتصال</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">التنزيل</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">الرفع</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">الراوتر</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">المصدر</th>
                 </tr>
               </thead>
               <tbody>
@@ -171,7 +185,7 @@ export default function TechnicianOnlinePage() {
                   <tr key={s.id} onClick={() => setDetail(s)} className="border-b border-slate-100 dark:border-border hover:bg-slate-50 dark:hover:bg-primary/10 transition cursor-pointer">
                     <td className="px-4 py-3 font-medium text-foreground">
                       {s.username}
-                      {(s.status === 'isolated' || s.status === 'suspended') && <span className="ml-2 rounded bg-orange-500/10 px-1.5 py-0.5 text-[11px] font-bold text-orange-600 dark:text-orange-400">Isolir</span>}
+                      {(s.status === 'isolated' || s.status === 'suspended') && <span className="ml-2 rounded bg-orange-500/10 px-1.5 py-0.5 text-[11px] font-bold text-orange-600 dark:text-orange-400">معزول</span>}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground/80">{s.user?.name || '-'}</td>
                     <td className="px-4 py-3 text-muted-foreground/80 font-mono text-xs">{s.framedIpAddress}</td>
@@ -193,7 +207,7 @@ export default function TechnicianOnlinePage() {
               <div key={s.id} onClick={() => setDetail(s)} className="bg-card border border-border rounded-2xl p-4 space-y-2 cursor-pointer">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="text-sm font-bold text-foreground flex items-center gap-1.5">{s.username} <SourceBadge source={s.source} />{(s.status === 'isolated' || s.status === 'suspended') && <span className="rounded bg-orange-500/10 px-1.5 py-0.5 text-[11px] font-bold text-orange-600 dark:text-orange-400">Isolir</span>}</p>
+                    <p className="text-sm font-bold text-foreground flex items-center gap-1.5">{s.username} <SourceBadge source={s.source} />{(s.status === 'isolated' || s.status === 'suspended') && <span className="rounded bg-orange-500/10 px-1.5 py-0.5 text-[11px] font-bold text-orange-600 dark:text-orange-400">معزول</span>}</p>
                     <p className="text-xs text-muted-foreground">{s.user?.name || '-'}</p>
                   </div>
                   <div className="flex items-center gap-1 px-2 py-1 bg-green-500/10 rounded-lg">
@@ -241,16 +255,16 @@ export default function TechnicianOnlinePage() {
         <CustomerDetailSheet customer={detail.customer} onClose={() => setDetail(null)}>
           <div className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm">
             <div className="flex items-center justify-between">
-              <span className="font-semibold text-foreground">Koneksi</span>
+              <span className="font-semibold text-foreground">الاتصال</span>
               <span className="flex items-center gap-2"><SourceBadge source={detail.source} /><ConnectionBadge state="online" /></span>
             </div>
             <dl className="grid grid-cols-2 gap-x-3 gap-y-1 text-xs">
               <dt className="text-muted-foreground">IP</dt><dd className="text-right font-mono text-foreground">{detail.framedIpAddress || '-'}</dd>
               <dt className="text-muted-foreground">MAC</dt><dd className="text-right font-mono text-foreground">{detail.macAddress || '-'}</dd>
-              <dt className="text-muted-foreground">Uptime</dt><dd className="text-right text-foreground">{formatUptime(detail.duration)}</dd>
-              <dt className="text-muted-foreground">Download</dt><dd className="text-right text-foreground">{detail.downloadFormatted}</dd>
-              <dt className="text-muted-foreground">Upload</dt><dd className="text-right text-foreground">{detail.uploadFormatted}</dd>
-              <dt className="text-muted-foreground">Router</dt><dd className="text-right text-foreground">{detail.router?.name || '-'}</dd>
+              <dt className="text-muted-foreground">مدة الاتصال</dt><dd className="text-right text-foreground">{formatUptime(detail.duration)}</dd>
+              <dt className="text-muted-foreground">التنزيل</dt><dd className="text-right text-foreground">{detail.downloadFormatted}</dd>
+              <dt className="text-muted-foreground">الرفع</dt><dd className="text-right text-foreground">{detail.uploadFormatted}</dd>
+              <dt className="text-muted-foreground">الراوتر</dt><dd className="text-right text-foreground">{detail.router?.name || '-'}</dd>
             </dl>
           </div>
         </CustomerDetailSheet>
