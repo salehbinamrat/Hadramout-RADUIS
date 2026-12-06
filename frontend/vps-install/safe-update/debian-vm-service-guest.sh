@@ -61,9 +61,23 @@ setup)
   curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$base/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
   curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$base/$filename" -o "$tmp/$filename"
   (cd "$tmp";awk -v n="$filename" '$2==n{print}' SHASUMS256.txt > selected;[ "$(wc -l <selected)" = 1 ];sha256sum -c selected)
-  tar -xJf "$tmp/$filename" -C /usr/local --strip-components=1
+  (umask 022; tar -xJf "$tmp/$filename" -C /usr/local --strip-components=1)
   rm -rf "$tmp"
-  npm install -g pnpm@11.21.0 pm2@6.0.8 --no-audit --no-fund
+  # The supervisor uses a fixed system PATH. Do not inherit npm's global
+  # prefix or the root-only fixture umask when installing public executables.
+  (umask 022; /usr/local/bin/node /usr/local/lib/node_modules/npm/bin/npm-cli.js install --global --prefix /usr/local pnpm@11.21.0 pm2@6.0.8 --no-audit --no-fund)
+  # Check resolution and actual execution under the SAME unprivileged account
+  # before the build. Keep all fixture state and credentials mode 0700/0600.
+  for executable in node npm pnpm pm2;do
+    [ -x "/usr/local/bin/$executable" ]
+    resolved=$(as_app bash -c 'command -v "$1"' bash "$executable") || { echo "Tool unavailable to labapp: $executable" >&2;exit 1; }
+    [ "$resolved" = "/usr/local/bin/$executable" ]
+  done
+  [ "$(as_app node --version)" = "$version" ]
+  [ "$(as_app pnpm --version)" = 11.21.0 ]
+  # pm2 --version starts its daemon; use its package metadata instead.
+  [ "$(as_app node -p 'require("/usr/local/lib/node_modules/pm2/package.json").version')" = 6.0.8 ]
+  echo 'PASS: pinned Node, pnpm and PM2 are accessible to labapp before build.'
   install -m 644 /home/laboperator/source.bundle /home/labapp/source.bundle
   install -d -o "$user" -g "$user" "$app" /var/data/salfanet/baileys_auth /var/data/salfanet/uploads
   git_app clone --no-checkout /home/labapp/source.bundle "$app"
