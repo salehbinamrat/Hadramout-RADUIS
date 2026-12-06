@@ -1547,3 +1547,53 @@ test('Arabic customer account, speed test, suspend and ticket pages retain user-
   assert.ok(details.includes("senderType: 'CUSTOMER'"));
   assert.ok(details.includes('isInternal: false'));
 });
+
+
+test('Arabic ticket composer and attachments preserve upload and internal-note semantics', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/app/customer/tickets/create/page.tsx",
+    "expected": [
+      "اختياري — يساعد الفني على العثور على منزلك. يمكنك إدخال الموقع يدويًا أو تحديده عبر GPS أو استخدام بيانات المشترك.",
+      "اختياري — أرفق صور العطل أو لقطة شاشة للخطأ أو مستندات داعمة أخرى.",
+      "تعذر تحديد موقع GPS. تأكد من السماح بالوصول إلى الموقع."
+    ]
+  },
+  {
+    "path": "frontend/src/components/tickets/ticket-ui.tsx",
+    "expected": [
+      "الحد الأقصى ${MAX_REPLY_FILES} مرفقات لكل رد.",
+      "لا توجد ردود بعد. ستظهر الرسالة الأولى هنا.",
+      "'جارٍ الإرسال' : internal ? 'حفظ الملاحظة' : 'إرسال'"
+    ]
+  },
+  {
+    "path": "frontend/src/components/tickets/MessageAttachments.tsx",
+    "expected": [
+      "alt={`صورة ${index + 1}`}",
+      "فتح الصورة ${index + 1}",
+      "فتح PDF ${index + 1}"
+    ]
+  },
+  {
+    "path": "frontend/src/components/tickets/TicketAttachments.tsx",
+    "expected": [
+      "alt={`مرفق ${idx + 1}`}",
+      "المرفقات ({files.length})"
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
+  }
+  const ui = read('frontend/src/components/tickets/ticket-ui.tsx');
+  assert.ok(ui.includes('MAX_REPLY_FILES = 5'));
+  assert.ok(ui.includes('maxBytes = 10 * 1024 * 1024'));
+  assert.ok(ui.includes('await onSend({ text: text.trim(), files, internal })'));
+  assert.ok(ui.includes('لا يرى هذه الملاحظة إلا مسؤولو الإدارة والفنيون'));
+  assert.ok(read('frontend/src/components/tickets/MessageAttachments.tsx').includes('Foto dikirim$/i'));
+  const create = read('frontend/src/app/customer/tickets/create/page.tsx');
+  assert.ok(create.includes('description.trim().length < 10'));
+  assert.ok(create.includes('timeout: 10000'));
+  assert.ok(create.includes('image/jpeg,image/png,image/webp,application/pdf'));
+});
