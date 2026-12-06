@@ -173,7 +173,14 @@ test('Updater uses independent release source and main; shell syntax is valid', 
   assert.ok(worker.indexOf('as_app bash "$LIB/check-origin.sh" "$APP"') < worker.indexOf('step verify'));
   assert.ok(worker.includes('--single-branch --branch main https://github.com/salehbinamrat/Hadramout-RADUIS.git'));
   assert.ok(worker.includes('merge-base --is-ancestor "$TARGET" refs/remotes/origin/main'));
-  assert.ok(bootstrap.includes('check-origin.sh; do'));
+  const installLoop = bootstrap.match(/^for f in ([^;\n]+); do\n\s*install -m 755 "\$ROOT\/frontend\/vps-install\/safe-update\/\$f" "\$LIB\/\$f"\n\s*done$/m);
+  assert.ok(installLoop, 'supervisor helpers must actually be installed by the privileged bootstrap');
+  const installed = installLoop[1].trim().split(/\s+/);
+  for (const file of ['worker.sh','db-backup-verify.sh','swap-dirs.sh','verify-approval.mjs','copy-install-config.sh','check-install-tree.sh','verify-recovery.sh','check-origin.sh','http-health.sh']) {
+    assert.ok(installed.includes(file), 'missing installed helper: ' + file);
+  }
+  assert.equal(new Set(installed).size, installed.length);
+  assert.ok(worker.includes('source "$LIB/http-health.sh"'));
   assert.ok(guard.includes('https://github.com/salehbinamrat/Hadramout-RADUIS.git'));
   for (const src of [terminal, worker, bootstrap, guard]) {
     assert.ok(!src.includes('origin/master'));
