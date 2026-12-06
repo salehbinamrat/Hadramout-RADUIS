@@ -223,7 +223,7 @@ export default function AgentLoginPage() {
                 disabled={loading}
                 className="flex-1 py-3 bg-muted hover:bg-muted/80 disabled:opacity-50 text-foreground text-sm font-semibold rounded-lg transition flex items-center justify-center gap-2"
               >
-                <ChevronLeft className="w-4 h-4" />Kembali
+                <ChevronLeft className="w-4 h-4" />رجوع
               </button>
               <button
                 type="submit"
