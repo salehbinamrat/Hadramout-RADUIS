@@ -297,7 +297,7 @@ export default function AgentSessionsPage() {
                     <span className="text-pink-600 dark:text-pink-400 font-medium">{formatBytes(session.acctOutputOctets || 0)}</span>
                   </div>
                   <div className="col-span-2 flex justify-between">
-                    <span className="text-muted-foreground/70">Start:</span>
+                    <span className="text-muted-foreground/70">البدء:</span>
                     <span className="text-muted-foreground">{session.acctStartTime ? formatLocal(session.acctStartTime, 'dd MMM HH:mm') : '-'}</span>
                   </div>
                 </div>

@@ -109,7 +109,7 @@ function AgentSidebar({
             <div className="flex items-center gap-3">
               {company.logo ? (
                 <div className="w-12 h-12 rounded-lg bg-white/90 p-1 border border-brand-400/30 flex items-center justify-center overflow-hidden">
-                  <Image unoptimized src={company.logo} alt={company.name || 'Logo'} width={48} height={48} className="max-w-full max-h-full w-auto h-auto object-contain" />
+                  <Image unoptimized src={company.logo} alt={company.name || 'الشعار'} width={48} height={48} className="max-w-full max-h-full w-auto h-auto object-contain" />
                 </div>
               ) : (
                 <div className="w-12 h-12 rounded-lg bg-brand-500 flex items-center justify-center border border-brand-400/40">
@@ -126,7 +126,7 @@ function AgentSidebar({
             <button
               onClick={() => setSidebarOpen(false)}
               className="lg:hidden p-2 hover:bg-sidebar-accent rounded-lg"
-              aria-label="Close menu"
+              aria-label="إغلاق القائمة"
             >
               <X className="w-4 h-4 text-sidebar-foreground/60" />
             </button>
@@ -146,7 +146,7 @@ function AgentSidebar({
         )}
 
         {/* Navigation */}
-        <nav aria-label="Main navigation" className="p-3 space-y-1 flex-1 min-h-0 overflow-y-auto">
+        <nav aria-label="التنقل الرئيسي" className="p-3 space-y-1 flex-1 min-h-0 overflow-y-auto">
           {menuItems.map((item, navIdx) => (
             <Link
               key={item.href}
@@ -327,7 +327,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
           <div className="px-6 py-3 flex items-center justify-between">
             <div>
               <h2 className="text-sm font-bold text-foreground">{t('agent.portal.welcome')}</h2>
-              <p className="text-xs text-muted-foreground">{agent?.name || 'Agent'}</p>
+              <p className="text-xs text-muted-foreground">{agent?.name || 'الموزع'}</p>
             </div>
             <div className="flex items-center gap-3">
               {/* Live datetime */}
@@ -353,7 +353,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
               <button
                 onClick={() => setSidebarOpen(true)}
                 className="p-2.5 hover:bg-card rounded-xl transition"
-                aria-label="Open menu"
+                aria-label="فتح القائمة"
               >
                 <Menu className="w-5 h-5 text-foreground" />
               </button>
@@ -369,7 +369,7 @@ function AgentLayoutInner({ children }: { children: React.ReactNode }) {
               <button
                 onClick={handleLogout}
                 className="p-2 bg-card/50 hover:bg-card rounded-xl transition border border-border flex items-center justify-center"
-                aria-label="Logout"
+                aria-label="تسجيل الخروج"
               >
                 <LogOut className="w-4 h-4 text-foreground" />
               </button>

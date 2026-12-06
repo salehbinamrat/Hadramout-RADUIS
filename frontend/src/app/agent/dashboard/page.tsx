@@ -221,7 +221,7 @@ export default function AgentDashboardPage() {
       }
     } catch (error) {
       console.error('Load dashboard error:', error);
-      setLoadError(error instanceof Error ? error.message : 'Gagal memuat dashboard');
+      setLoadError(error instanceof Error ? error.message : 'تعذر تحميل لوحة التحكم');
     } finally {
       setLoading(false);
     }
@@ -266,7 +266,7 @@ export default function AgentDashboardPage() {
 
   const _handleSendWhatsApp = async () => {
     if (selectedVouchers.length === 0) {
-      await showError('Pilih voucher terlebih dahulu');
+      await showError('اختر الكروت أولًا');
       return;
     }
     setShowWhatsAppDialog(true);
@@ -274,7 +274,7 @@ export default function AgentDashboardPage() {
 
   const _handleWhatsAppSubmit = async () => {
     if (!whatsappPhone) {
-      await showError('Masukkan nomor WhatsApp');
+      await showError('أدخل رقم واتساب');
       return;
     }
 
@@ -505,17 +505,17 @@ export default function AgentDashboardPage() {
     }
 
     if (adminBankAccounts.length === 0 || !selectedAdminBankKey) {
-      await showError('Rekening admin belum tersedia. Hubungi admin untuk mengisi rekening tujuan transfer.');
+      await showError('حساب الإدارة المصرفي غير متاح. تواصل مع الإدارة لإضافة حساب التحويل.');
       return;
     }
 
     if (!senderAccountName.trim()) {
-      await showError('Nama pemilik rekening pengirim wajib diisi');
+      await showError('اسم صاحب حساب المرسل مطلوب');
       return;
     }
 
     if (!proofFile) {
-      await showError('Bukti transfer wajib diupload');
+      await showError('يجب رفع إثبات التحويل');
       return;
     }
 
@@ -535,7 +535,7 @@ export default function AgentDashboardPage() {
         body: uploadForm,
       });
       if (!uploadData.success || !uploadData.url) {
-        throw new Error(uploadData.error || 'Gagal upload bukti transfer');
+        throw new Error(uploadData.error || 'تعذر رفع إثبات التحويل');
       }
       setUploadingProof(false);
 
@@ -557,10 +557,10 @@ export default function AgentDashboardPage() {
         },
       );
       if (!data.success) {
-        throw new Error(data.error || 'Gagal membuat permintaan deposit manual');
+        throw new Error(data.error || 'تعذر إنشاء طلب الإيداع اليدوي');
       }
 
-      await showSuccess('Permintaan deposit manual berhasil dikirim ke admin');
+      await showSuccess('تم إرسال طلب الإيداع اليدوي إلى الإدارة');
       setShowDepositModal(false);
       setDepositAmount('');
       setDepositPaymentMethod('');
@@ -573,7 +573,7 @@ export default function AgentDashboardPage() {
       setProofPreviewUrl(null);
       await loadDashboard();
     } catch (error: unknown) {
-      await showError((error instanceof Error ? error.message : String(error)) || 'Gagal membuat permintaan deposit manual');
+      await showError((error instanceof Error ? error.message : String(error)) || 'تعذر إنشاء طلب الإيداع اليدوي');
     } finally {
       setUploadingProof(false);
       setCreatingManualDeposit(false);
@@ -605,13 +605,13 @@ export default function AgentDashboardPage() {
     return (
       <div className="min-h-[50vh] flex items-center justify-center p-4">
         <div className="text-center max-w-sm">
-          <p className="text-destructive font-medium mb-1">Gagal memuat dashboard</p>
+          <p className="text-destructive font-medium mb-1">تعذر تحميل لوحة التحكم</p>
           {loadError && <p className="text-xs text-muted-foreground mb-4">{loadError}</p>}
           <button
             onClick={() => loadDashboard()}
             className="px-4 py-2 rounded-xl ao-gradient-primary text-white text-sm font-semibold hover:brightness-110"
           >
-            Coba Lagi
+            إعادة المحاولة
           </button>
         </div>
       </div>
@@ -645,7 +645,7 @@ export default function AgentDashboardPage() {
             </button>
             <button
               onClick={() => loadDashboard()}
-              aria-label="Muat ulang"
+              aria-label="إعادة التحميل"
               className="ao-focus flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground transition-colors hover:border-primary/40 hover:text-primary"
             >
               <RefreshCcw className="h-4 w-4" />
@@ -712,11 +712,11 @@ export default function AgentDashboardPage() {
               >
                 <option value="alpha-upper" className="bg-card">{t('agent.portal.uppercase')}</option>
                 <option value="alpha-lower" className="bg-card">{t('agent.portal.lowercase')}</option>
-                <option value="alpha-mixed" className="bg-card">Huruf Besar + Kecil</option>
+                <option value="alpha-mixed" className="bg-card">أحرف كبيرة وصغيرة</option>
                 <option value="numeric" className="bg-card">{t('agent.portal.numeric')}</option>
                 <option value="alphanumeric-upper" className="bg-card">{t('agent.portal.alphaNum')}</option>
-                <option value="alphanumeric-lower" className="bg-card">Huruf Kecil + Angka</option>
-                <option value="alphanumeric-mixed" className="bg-card">Besar + Kecil + Angka</option>
+                <option value="alphanumeric-lower" className="bg-card">أحرف صغيرة وأرقام</option>
+                <option value="alphanumeric-mixed" className="bg-card">أحرف كبيرة وصغيرة وأرقام</option>
               </select>
             </div>
             <div>
@@ -737,7 +737,7 @@ export default function AgentDashboardPage() {
                 maxLength={5}
                 value={voucherPrefix}
                 onChange={(e) => setVoucherPrefix(e.target.value)}
-                placeholder="mis. HS-"
+                placeholder="مثل HS-"
                 className="w-full px-3 py-2.5 text-sm bg-card border border-border rounded-[10px] text-foreground focus:border-primary focus:ring-4 focus:ring-primary/15 outline-none placeholder:text-muted-foreground/60 hover:border-primary/40"
               />
             </div>
@@ -869,7 +869,7 @@ export default function AgentDashboardPage() {
                       : 'bg-muted border-border text-muted-foreground hover:bg-accent'
                   }`}
                 >
-                  Bayar Otomatis
+                  الدفع التلقائي
                 </button>
                 <button
                   type="button"
@@ -880,7 +880,7 @@ export default function AgentDashboardPage() {
                       : 'bg-muted border-border text-muted-foreground hover:bg-accent'
                   }`}
                 >
-                  Request Manual
+                  طلب يدوي
                 </button>
               </div>
 
@@ -937,22 +937,22 @@ export default function AgentDashboardPage() {
                   {depositGateway && parseInt(depositAmount) >= 10000 && (
                     <div>
                       <label className="block text-xs font-medium text-muted-foreground mb-2">
-                        Pilih Kanal Pembayaran
+                        اختر قناة الدفع
                       </label>
                       {loadingMethods ? (
                         <div className="flex items-center gap-2 p-3 text-sm text-muted-foreground">
                           <div className="w-4 h-4 border border-border border-t-cyan-500 dark:border-t-cyan-400 rounded-full animate-spin"></div>
-                          Memuat metode pembayaran...
+                          جارٍ تحميل طرق الدفع...
                         </div>
                       ) : paymentMethods.length === 0 ? (
                         <div className="flex items-center justify-between p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700/30 rounded-xl">
-                          <p className="text-xs text-red-600 dark:text-red-400">Gagal memuat metode pembayaran</p>
+                          <p className="text-xs text-red-600 dark:text-red-400">تعذر تحميل طرق الدفع</p>
                           <button
                             onClick={() => loadPaymentMethods(depositGateway, parseInt(depositAmount))}
                             className="text-xs text-cyan-600 dark:text-cyan-400 hover:underline ml-2 flex-shrink-0"
                             type="button"
                           >
-                            Coba lagi
+                            إعادة المحاولة
                           </button>
                         </div>
                       ) : paymentMethods.length === 1 && (paymentMethods[0].code === 'snap' || paymentMethods[0].code === 'invoice') ? (
@@ -986,7 +986,7 @@ export default function AgentDashboardPage() {
                                 <p className="text-sm font-medium text-foreground truncate">{method.name}</p>
                                 {method.totalFee !== undefined && method.totalFee > 0 && (
                                   <p className="text-xs text-muted-foreground">
-                                    Biaya: {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(method.totalFee)}
+                                    الرسوم: {new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(method.totalFee)}
                                   </p>
                                 )}
                               </div>
@@ -1003,7 +1003,7 @@ export default function AgentDashboardPage() {
               ) : (
                 <div className="space-y-3">
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Rekening Tujuan Admin</label>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">حساب الإدارة المستلم</label>
                     {adminBankAccounts.length > 0 ? (
                       <select
                         value={selectedAdminBankKey}
@@ -1014,42 +1014,42 @@ export default function AgentDashboardPage() {
                           const key = `${account.bankName}|${account.accountNumber}|${account.accountName}`;
                           return (
                             <option key={key} value={key} className="bg-card">
-                              {account.bankName} - {account.accountNumber} (a/n {account.accountName})
+                              {account.bankName} - {account.accountNumber} (باسم {account.accountName})
                             </option>
                           );
                         })}
                       </select>
                     ) : (
                       <div className="text-sm text-red-600 dark:text-red-400 p-3 bg-red-50 dark:bg-red-900/20 rounded-xl border border-red-200 dark:border-red-700/30">
-                        Tidak ada rekening admin untuk transfer manual.
+                        لا يوجد حساب للإدارة متاح للتحويل اليدوي.
                       </div>
                     )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Nama Rekening Pengirim</label>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">اسم صاحب حساب المرسل</label>
                     <input
                       type="text"
                       value={senderAccountName}
                       onChange={(e) => setSenderAccountName(e.target.value)}
-                      placeholder="Nama pemilik rekening pengirim"
+                      placeholder="اسم صاحب حساب المرسل"
                       className="w-full px-3 py-2.5 text-sm bg-card border border-border rounded-[10px] text-foreground focus:border-primary focus:ring-4 focus:ring-primary/15 outline-none hover:border-primary/40"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Nomor Rekening Pengirim (opsional)</label>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">رقم حساب المرسل (اختياري)</label>
                     <input
                       type="text"
                       value={senderAccountNumber}
                       onChange={(e) => setSenderAccountNumber(e.target.value)}
-                      placeholder="Contoh: 1234567890"
+                      placeholder="مثال: 1234567890"
                       className="w-full px-3 py-2.5 text-sm bg-card border border-border rounded-[10px] text-foreground focus:border-primary focus:ring-4 focus:ring-primary/15 outline-none hover:border-primary/40"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Upload Bukti Transfer</label>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">رفع إثبات التحويل</label>
                     <input
                       type="file"
                       accept="image/jpeg,image/jpg,image/png,image/webp"
@@ -1064,22 +1064,22 @@ export default function AgentDashboardPage() {
                     {proofPreviewUrl && (
                       <div className="mt-2 rounded-lg overflow-hidden border border-border">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={proofPreviewUrl} alt="Bukti transfer" className="w-full max-h-48 object-contain bg-muted" loading="lazy" />
+                        <img src={proofPreviewUrl} alt="إثبات التحويل" className="w-full max-h-48 object-contain bg-muted" loading="lazy" />
                       </div>
                     )}
                   </div>
 
                   <div>
-                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">Catatan (opsional)</label>
+                    <label className="block text-xs font-medium text-muted-foreground mb-1.5">ملاحظات (اختياري)</label>
                     <textarea
                       value={manualDepositNote}
                       onChange={(e) => setManualDepositNote(e.target.value)}
-                      placeholder="Contoh: Transfer BCA via m-banking"
+                      placeholder="مثال: تحويل عبر التطبيق المصرفي"
                       rows={3}
                       className="w-full px-3 py-2.5 text-sm bg-card border border-border rounded-[10px] text-foreground focus:border-primary focus:ring-4 focus:ring-primary/15 outline-none hover:border-primary/40"
                     />
                     <p className="text-[11px] text-muted-foreground mt-1">
-                      Permintaan akan masuk ke admin untuk diverifikasi manual.
+                      سيُرسل الطلب إلى الإدارة للتحقق اليدوي.
                     </p>
                   </div>
                 </div>
@@ -1092,7 +1092,7 @@ export default function AgentDashboardPage() {
                   </p>
                   {depositPaymentMethod && paymentMethods.find(m => m.code === depositPaymentMethod)?.totalFee ? (
                     <p className="text-xs text-muted-foreground mt-1">
-                      Total bayar: <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      إجمالي الدفع: <span className="font-bold text-emerald-600 dark:text-emerald-400">
                         {formatCurrency(parseInt(depositAmount) + (paymentMethods.find(m => m.code === depositPaymentMethod)?.totalFee ?? 0))}
                       </span>
                     </p>
