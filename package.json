@@ -3,7 +3,7 @@
   "version": "5.51.0",
   "license": "MIT",
   "private": true,
-  "description": "Salfanet Radius — ISP/RADIUS management system (monorepo)",
+  "description": "Hadramout RADIUS — ISP/RADIUS management system (monorepo)",
   "scripts": {
     "dev": "pnpm --filter frontend dev",
     "dev:backend": "pnpm --filter backend dev",
