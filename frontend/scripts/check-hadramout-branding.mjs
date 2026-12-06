@@ -891,3 +891,135 @@ test('Arabic billing and accounting guides preserve structure and financial term
   const taxGuide = source.slice(start, source.indexOf('\n  },', start));
   for (const term of ['BHP', 'USO', '0.5%', '1.25%', 'NPWP', 'DPP', 'PPN', 'Komdigi']) assert.ok(taxGuide.includes(term), term);
 });
+
+
+test('Arabic network, OLT and FreeRADIUS guides preserve structure and diagnostic identifiers', () => {
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  for (const guide of [
+  {
+    "path": "/admin/sessions/pppoe",
+    "title": "جلسات PPPoE",
+    "steps": 2,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/sessions/hotspot",
+    "title": "جلسات Hotspot",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/routers",
+    "title": "الراوتر / NAS",
+    "steps": 5,
+    "notes": 2,
+    "labels": 2
+  },
+  {
+    "path": "/admin/network/vpn-server",
+    "title": "خادم VPN",
+    "steps": 3,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/network/vpn-client",
+    "title": "عميل VPN",
+    "steps": 4,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/olts",
+    "title": "بيانات OLT",
+    "steps": 7,
+    "notes": 7,
+    "labels": 1
+  },
+  {
+    "path": "/admin/olt/monitoring",
+    "title": "مراقبة OLT",
+    "steps": 5,
+    "notes": 3,
+    "labels": 0
+  },
+  {
+    "path": "/admin/olt/alerts",
+    "title": "تنبيهات OLT",
+    "steps": 3,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/freeradius/status",
+    "title": "حالة FreeRADIUS",
+    "steps": 2,
+    "notes": 2,
+    "labels": 2
+  },
+  {
+    "path": "/admin/freeradius/config",
+    "title": "محرر تهيئة FreeRADIUS",
+    "steps": 2,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/freeradius/radtest",
+    "title": "RadTest",
+    "steps": 2,
+    "notes": 1,
+    "labels": 3
+  },
+  {
+    "path": "/admin/freeradius/radcheck",
+    "title": "RadCheck",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/freeradius/logs",
+    "title": "سجل FreeRADIUS",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/freeradius/auth-log",
+    "title": "سجل المصادقة",
+    "steps": 2,
+    "notes": 2,
+    "labels": 0
+  },
+  {
+    "path": "/admin/freeradius/backup",
+    "title": "النسخ الاحتياطي لـ FreeRADIUS",
+    "steps": 3,
+    "notes": 1,
+    "labels": 0
+  },
+  {
+    "path": "/admin/ippool",
+    "title": "مجموعات عناوين IP",
+    "steps": 2,
+    "notes": 1,
+    "labels": 0
+  }
+]) {
+    const start = source.indexOf("    path: '" + guide.path + "',", source.indexOf('export const GUIDES:'));
+    assert.ok(start >= 0, guide.path);
+    const block = source.slice(start, source.indexOf('\n  },', start));
+    assert.ok(block.includes("title: '" + guide.title + "'"), guide.path);
+    for (const key of ['steps', 'notes']) {
+      const match = block.match(new RegExp(key + ':\\s*\\[([\\s\\S]*?)\\]'));
+      const values = match ? Array.from(match[1].matchAll(/'([^']*)'/g), m => m[1]) : [];
+      assert.equal(values.length, guide[key], guide.path + ' ' + key);
+      for (const value of values) assert.ok(/[\u0600-\u06ff]/.test(value), guide.path + ' ' + key);
+    }
+    assert.equal((block.match(/label: /g) || []).length, guide.labels, guide.path);
+  }
+  for (const term of ['unknown client', 'RouterOS 6', 'WireGuard', 'SSTP', 'SNMP SET', 'OLT Poll', 'Access-Accept', 'Access-Reject', 'RADIUS Auth Log Cleanup']) assert.ok(source.includes(term), term);
+});
