@@ -7,3 +7,12 @@ export function normalizeCompanyWhatsApp(value: unknown): string | null {
   if (!/^[1-9][0-9]{7,14}$/.test(digits) || digits === '6281234567890') return null;
   return digits;
 }
+
+/** User-entered recipient: international digits (with optional + or 00). */
+export function normalizeVoucherWhatsAppRecipient(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!/^(?:\+|00)?[0-9 ()-]+$/.test(raw)) return null;
+  const digits = raw.replace(/^(?:\+|00)/, '').replace(/[ ()-]/g, '');
+  return /^[1-9][0-9]{7,14}$/.test(digits) ? digits : null;
+}
