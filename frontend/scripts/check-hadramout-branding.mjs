@@ -109,3 +109,14 @@ for (const [path, expected] of [
     assert.ok(read(path).includes(expected));
   });
 }
+
+
+test('Collector reuses the root variable font without a second Google font import', () => {
+  const root = read('frontend/src/app/layout.tsx');
+  const collector = read('frontend/src/app/collector/(portal)/layout.tsx');
+  assert.match(root, /Plus_Jakarta_Sans\(\{[\s\S]*?weight: "variable"/);
+  assert.ok(!collector.includes('next/font/google'));
+  assert.ok(collector.includes('className="font-sans"'));
+  assert.ok(collector.includes('<CollectorPortalLayout>{children}</CollectorPortalLayout>'));
+  assert.ok(read('frontend/src/app/globals.css').includes('--font-sans: var(--font-jakarta)'));
+});
