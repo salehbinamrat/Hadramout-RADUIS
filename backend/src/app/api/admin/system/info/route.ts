@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server';
 import { requirePermission } from '@/server/middleware/api-auth';
-import { execSync, execFileSync } from 'child_process';
-import { readFileSync, existsSync } from 'fs';
+import { execSync } from 'child_process';
 import { getAppDir, getAppVersion } from '@/server/app-version';
-import { gitUpdateStatus } from '@/server/update-source';
+import { readApprovedUpdate, readServerUpdateStatus } from '@/server/server-update';
+import { isSuperAdmin } from '@/server/auth/permissions';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,7 +19,7 @@ export async function GET() {
   const authCheck = await requirePermission('settings.view');
   if (!authCheck.authorized) return authCheck.response;
   const session = authCheck.session;
-  if ((session.user as any)?.role !== 'SUPER_ADMIN') {
+  if (session.user.role !== 'SUPER_ADMIN' || !(await isSuperAdmin(authCheck.userId))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   }
 
@@ -40,26 +40,11 @@ export async function GET() {
     ? `${appVersion}+${totalCommits}`
     : appVersion;
 
-  // Check only the independent repository and do not advertise divergent histories.
-  const { remoteCommit, hasUpdate, behindCount } = gitUpdateStatus(
-    (args) => execFileSync('git', args, { cwd: appDir, timeout: 10000, stdio: 'pipe' }).toString().trim(),
-    localCommit,
-  );
-
-  const logExists = existsSync('/tmp/salfanet-update.log');
-  const pidExists = existsSync('/tmp/salfanet-update.pid');
-  let updateRunning = false;
-  if (pidExists) {
-    try {
-      const pid = parseInt(readFileSync('/tmp/salfanet-update.pid', 'utf-8').trim());
-      if (Number.isInteger(pid) && pid > 0) {
-        execFileSync('kill', ['-0', pid.toString()], { timeout: 2000, stdio: 'pipe' });
-        updateRunning = true;
-      } else {
-        updateRunning = false;
-      }
-    } catch { updateRunning = false; }
-  }
+  const update = await readApprovedUpdate();
+  const status = readServerUpdateStatus();
+  const { remoteCommit, hasUpdate, behindCount } = update;
+  const updateRunning = status.phase === 'running';
+  const logExists = status.phase !== 'idle';
 
   return NextResponse.json({
     version:       autoVersion,
@@ -73,10 +58,13 @@ export async function GET() {
     behindCount,
     remoteCommit:  remoteCommit !== 'unknown' ? remoteCommit.slice(0, 7) : 'unknown',
     hasUpdate,
+    remoteCommitFull: remoteCommit,
+    updateReady: update.ready,
+    updateReason: update.reason,
     updateRunning,
     logExists,
     nodeVersion:   process.version,
     platform:      process.platform,
     uptime:        Math.floor(process.uptime()),
-  });
+  }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

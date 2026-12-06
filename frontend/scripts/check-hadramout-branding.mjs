@@ -161,37 +161,71 @@ import { execFileSync, spawnSync } from 'node:child_process';
 const updater = fileURLToPath(new URL('../vps-install/updater.sh', import.meta.url));
 const isolatedEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' };
 
+const originGuard = fileURLToPath(new URL('../vps-install/safe-update/check-origin.sh', import.meta.url));
+
 test('Updater uses independent release source and main; shell syntax is valid', () => {
-  const src = read('frontend/vps-install/updater.sh');
-  assert.match(src, /GITHUB_REPO="salehbinamrat\/Hadramout-RADUIS"/);
-  assert.match(src, /USE_BRANCH="main"/);
-  assert.ok(!src.includes('GITHUB_REPO="s4lfanet/salfanet-radius"'));
+  const terminal = read('frontend/vps-install/updater.sh');
+  const worker = read('frontend/vps-install/safe-update/worker.sh');
+  const bootstrap = read('frontend/vps-install/safe-update/bootstrap.sh');
+  const guard = read('frontend/vps-install/safe-update/check-origin.sh');
+  assert.ok(terminal.includes('/usr/local/sbin/hadramout-update-request'));
+  assert.ok(worker.includes('as_app bash "$LIB/check-origin.sh" "$APP"'));
+  assert.ok(worker.indexOf('as_app bash "$LIB/check-origin.sh" "$APP"') < worker.indexOf('step verify'));
+  assert.ok(worker.includes('--single-branch --branch main https://github.com/salehbinamrat/Hadramout-RADUIS.git'));
+  assert.ok(worker.includes('merge-base --is-ancestor "$TARGET" refs/remotes/origin/main'));
+  const installLoop = bootstrap.match(/^for f in ([^;\n]+); do\n\s*install -m 755 "\$ROOT\/frontend\/vps-install\/safe-update\/\$f" "\$LIB\/\$f"\n\s*done$/m);
+  assert.ok(installLoop, 'supervisor helpers must actually be installed by the privileged bootstrap');
+  const installed = installLoop[1].trim().split(/\s+/);
+  for (const file of ['worker.sh','db-backup-verify.sh','swap-dirs.sh','verify-approval.mjs','copy-install-config.sh','check-install-tree.sh','verify-recovery.sh','check-origin.sh','http-health.sh']) {
+    assert.ok(installed.includes(file), 'missing installed helper: ' + file);
+  }
+  assert.equal(new Set(installed).size, installed.length);
+  assert.ok(worker.includes('source "$LIB/http-health.sh"'));
+  assert.ok(guard.includes('https://github.com/salehbinamrat/Hadramout-RADUIS.git'));
+  for (const src of [terminal, worker, bootstrap, guard]) {
+    assert.ok(!src.includes('origin/master'));
+    assert.ok(!src.includes('--accept-data-loss'));
+  }
   execFileSync('bash', ['-n', updater]);
+  execFileSync('bash', ['-n', originGuard]);
 });
 
-for (const [name, urls] of [
-  ['upstream', ['https://github.com/s4lfanet/salfanet-radius.git']],
-  ['lookalike', ['https://github.com/salehbinamrat/Hadramout-RADUIS-other.git']],
-  ['multiple origins', ['https://github.com/salehbinamrat/Hadramout-RADUIS.git', 'https://github.com/s4lfanet/salfanet-radius.git']],
-  ['missing origin', []]
+for (const [name, urls, expected] of [
+  ['upstream', ['https://github.com/s4lfanet/salfanet-radius.git'], 1],
+  ['lookalike', ['https://github.com/salehbinamrat/Hadramout-RADUIS-other.git'], 1],
+  ['multiple origins', ['https://github.com/salehbinamrat/Hadramout-RADUIS.git', 'https://github.com/s4lfanet/salfanet-radius.git'], 1],
+  ['missing origin', [], 1],
+  ['approved HTTPS', ['https://github.com/salehbinamrat/Hadramout-RADUIS.git'], 0],
+  ['approved SSH', ['git@github.com:salehbinamrat/Hadramout-RADUIS.git'], 0]
 ]) {
-  test('Updater refuses ' + name + ' before any privileged work', () => {
+  test('Supervisor origin guard: ' + name, () => {
     const dir = mkdtempSync(join(tmpdir(), 'hadramout-updater-'));
     try {
       const git = (...args) => execFileSync('git', ['-C', dir, ...args], { env: isolatedEnv, stdio: 'pipe' });
       git('init', '-q');
       if (urls.length) git('remote', 'add', 'origin', urls[0]);
       for (const url of urls.slice(1)) git('remote', 'set-url', '--add', 'origin', url);
-      const result = spawnSync('bash', [updater, '--app-dir', dir], { env: isolatedEnv, encoding: 'utf8', timeout: 5000 });
+      const result = spawnSync('bash', [originGuard, dir], { env: isolatedEnv, encoding: 'utf8', timeout: 5000 });
       assert.ifError(result.error);
-      assert.equal(result.status, 1);
-      assert.match(result.stderr, /Hadramout update refused: Git origin/);
-      assert.doesNotMatch(result.stdout, /Creating backup|Updating via git branch|Fetching release information/);
+      assert.equal(result.status, expected);
+      if (expected) assert.match(result.stderr, /Hadramout update refused: Git origin/);
+      else assert.equal(result.stderr, '');
+      assert.equal(result.stdout, '');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
 }
+
+test('Legacy terminal options cannot bypass the approved request or backup', () => {
+  for (const args of [[], ['--branch','master','--skip-backup'], ['--app-dir','/tmp/test'], ['--commit','abc','--sha256','d'.repeat(64)], ['--commit','a'.repeat(40),'--sha256','bad'], ['--commit','a'.repeat(40),'--sha256','d'.repeat(64),'--skip-backup']]) {
+    const result = spawnSync('bash', [updater, ...args], { env: isolatedEnv, encoding: 'utf8', timeout: 5000 });
+    assert.ifError(result.error);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /SHA/);
+    assert.equal(result.stdout, '');
+  }
+});
 
 
 test('Arabic dictionary covers every original key and preserves placeholders', () => {
@@ -398,11 +432,12 @@ test('Arabic notification controls, push explanations and install copy', () => {
 test('Arabic shared dialogs, pagination and error states retain display copy', () => {
   for (const { path, expected } of [
   {
-    "path": "frontend/src/components/admin/UpdateAvailableDialog.tsx",
+    "path": "frontend/src/components/admin/ServerUpdatePanel.tsx",
     "expected": [
-      "سيجلب التحديث أحدث الكود ويعيد البناء ثم يعيد تشغيل جميع الخدمات. سيتعذر الوصول إلى الويب مؤقتًا أثناء إعادة التشغيل.",
-      "يستغرق التحديث عادةً 5–15 دقيقة. يمكنك إغلاق النافذة وسيستمر التحديث، ويمكن متابعة حالته في صفحة النظام.",
-      "قد تكون بعض التغييرات قد طُبقت قبل الفشل، بما فيها تغييرات قاعدة البيانات. تحقق من حالة النظام والسجل الكامل في صفحة النظام."
+      "تُعرض الإصدارات المعتمدة من مستودع حضرموت فقط. لا يكفي نجاح البناء.",
+      "يمكنك إغلاق الصفحة والعودة إليها لمتابعة الحالة.",
+      "سيجري فحص الحزمة والنسخ والاستعادة قبل التبديل؛ قد تتوقف الخدمات مؤقتًا.",
+      "لم يؤكد الخادم قبول الطلب. تحقق من الحالة وأعد الفحص قبل المحاولة."
     ]
   },
   {
@@ -467,10 +502,15 @@ test('Arabic shared dialogs, pagination and error states retain display copy', (
     const source = read(path);
     for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
   }
-  const updater = read('frontend/src/components/admin/UpdateAvailableDialog.tsx');
-  assert.ok(updater.includes('قد تكون بعض التغييرات قد طُبقت قبل الفشل، بما فيها تغييرات قاعدة البيانات.'));
-  assert.ok(updater.includes("const STEPS = ['Git pull', 'Prisma db push', 'Backend build', 'Frontend build', 'PM2 restart'] as const;"));
-  assert.ok(!updater.includes('Data tidak berubah bila gagal sebelum langkah restart.'));
+  const popup = read('frontend/src/components/admin/UpdateAvailableDialog.tsx');
+  const system = read('frontend/src/app/admin/system/page.tsx');
+  const panel = read('frontend/src/components/admin/ServerUpdatePanel.tsx');
+  assert.ok(popup.includes('<ServerUpdatePanel'));
+  assert.ok(system.includes('<ServerUpdatePanel'));
+  assert.ok(panel.includes('targetCommit:confirmed.commit,archiveSha256:confirmed.archiveSha256'));
+  assert.ok(panel.includes("status.phase==='done'?'اكتمل التحديث وفحص الصحة'"));
+  assert.ok(!panel.includes('logTail'));
+  assert.ok(!panel.includes('Prisma db push'));
 });
 
 
