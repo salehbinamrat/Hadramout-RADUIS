@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { createMonitorRequestGate } from '../src/lib/monitor-request-gate.ts';
 import { canReadTechnicianTicket, readTechnicianThread } from '../../backend/src/lib/technician-ticket-read.ts';
 import { planTechnicianClaim, executeTechnicianClaim } from '../../backend/src/lib/technician-ticket-claim.ts';
 import { sendWithRateLimit } from '../../backend/src/lib/utils/rateLimiter.ts';
@@ -1958,4 +1959,31 @@ test('technician read API uses a consistent snapshot and UI clears revoked threa
   assert.ok(!route.includes('ticketTargetsTechnician('));
   const page = read('frontend/src/app/technician/(portal)/tickets/page.tsx');
   for (const term of ['if (!isCurrent()) return', 'error instanceof ApiError && [401, 403, 404].includes(error.status)', 'closeDetail();', '++listRequestRef.current', 'error.status === 401 ? [] : prev.filter(ticket => ticket.id !== ticketId)', 'لم تعد لديك صلاحية الوصول إلى هذه التذكرة.']) assert.ok(page.includes(term), term);
+});
+
+
+test('monitor request gate prevents overlapping polls and stale foreground results', () => {
+  const gate = createMonitorRequestGate();
+  const first = gate.begin();
+  assert.equal(gate.begin(true), null);
+  const next = gate.begin();
+  assert.equal(gate.current(first), false);
+  assert.equal(gate.finish(first), false);
+  assert.equal(gate.begin(true), null);
+  assert.equal(gate.current(next), true);
+  assert.equal(gate.finish(next), true);
+  const poll = gate.begin(true);
+  assert.notEqual(poll, null);
+  gate.invalidate();
+  assert.equal(gate.current(poll), false);
+  assert.equal(gate.finish(poll), false);
+  assert.notEqual(gate.begin(true), null);
+});
+test('technician monitoring preserves polling intervals and displays failed refresh separately', () => {
+  for (const [name, route, delay] of [['online','sessions','5000'], ['offline','offline','30000'], ['isolated','isolated','30000']]) {
+    const page = read('frontend/src/app/technician/(portal)/' + name + '/page.tsx');
+    for (const term of ['createMonitorRequestGate', 'requestGate.begin(isPoll)', 'if (request === null) return', 'requestGate.current(request)', 'requestGate.finish(request)', 'requestGate.invalidate()', 'setLoadError(true)', 'setLoadError(false)', 'role="alert"', 'إعادة المحاولة', '/api/technician/' + route, delay, 'UnreachableNotice']) assert.ok(page.includes(term), name + ': ' + term);
+  }
+  const badge = read('frontend/src/components/field/ConnectionBadge.tsx');
+  for (const term of ["label: 'متصل'", "label: 'غير متصل'", "label: 'غير معروف'", 'STATE_STYLE[state] || STATE_STYLE.unknown', 'بدل اعتبارهم غير متصلين', "'RADIUS'", "'محلي'"]) assert.ok(badge.includes(term), term);
 });
