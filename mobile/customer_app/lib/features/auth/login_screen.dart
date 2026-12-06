@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show HadramoutAuthSurface, hadramoutServerConfigured, hadramoutServerLabel;
 import 'package:provider/provider.dart';
 import '../../core/api/api_client.dart';
 import '../../core/company/company_logo.dart';
@@ -27,6 +28,10 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) {
+      await _openServerSettings();
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
     setState(() {
       _submitting = true;
@@ -35,9 +40,9 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await context.read<AuthProvider>().login(_identifierController.text.trim());
     } on ApiException catch (e) {
-      setState(() => _errorText = e.message);
+      if (mounted) setState(() => _errorText = e.message);
     } catch (_) {
-      setState(() => _errorText = 'Terjadi kesalahan. Coba lagi.');
+      if (mounted) setState(() => _errorText = 'حدث خطأ. حاول مرة أخرى.');
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -46,19 +51,21 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _openServerSettings() async {
     final changed = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerSettingsScreen()));
     if (!mounted) return;
-    setState(() {});
+    setState(() { if (changed == true) { _errorText = null; _identifierController.clear(); } });
     if (changed == true) context.read<CompanyProvider>().load();
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HadramoutAuthSurface(child: Builder(builder: _buildForm));
+
+  Widget _buildForm(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final company = context.watch<CompanyProvider>().info;
     // With the keyboard up the brand block shrinks so the form keeps its room.
     final compact = MediaQuery.of(context).viewInsets.bottom > 0;
     return Scaffold(
-      backgroundColor: scheme.primary,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -69,15 +76,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Align(
-                    alignment: Alignment.centerRight,
+                    alignment: AlignmentDirectional.centerEnd,
                     child: IconButton(
                       icon: Icon(Icons.settings_outlined, color: scheme.onPrimary),
-                      tooltip: 'Pengaturan Server',
-                      onPressed: _openServerSettings,
+                      tooltip: 'إعدادات الخادم',
+                      onPressed: _submitting ? null : _openServerSettings,
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(right: 20),
+                    padding: const EdgeInsetsDirectional.only(end: 20),
                     child: Row(
                       children: [
                         Container(
@@ -88,7 +95,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(width: 14),
                         Expanded(
                           child: Text(
-                            company?.name ?? 'Portal Pelanggan',
+                            company?.name ?? 'حضرموت راديوس — المشتركين',
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: text.titleLarge?.copyWith(color: scheme.onPrimary, fontWeight: FontWeight.w800),
@@ -114,26 +121,31 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Text('Masuk', style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
+                        Text('تسجيل الدخول', style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
                         Text(
-                          'Gunakan nomor HP atau ID pelanggan yang terdaftar.',
+                          'استخدم رقم الهاتف أو معرف المشترك المسجل.',
                           style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 28),
+                        if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) ...[
+                          const Text('لم يتم إعداد الخادم. أدخل عنوان خادم حضرموت راديوس واختبر الاتصال أولاً.'),
+                          const SizedBox(height: 12),
+                        ],
                         TextFormField(
                           controller: _identifierController,
+                          textDirection: TextDirection.ltr,
                           keyboardType: TextInputType.phone,
                           textInputAction: TextInputAction.done,
                           autofillHints: const [AutofillHints.telephoneNumber],
                           onFieldSubmitted: (_) => _submitting ? null : _submit(),
                           decoration: const InputDecoration(
-                            labelText: 'No. HP / ID Pelanggan',
+                            labelText: 'رقم الهاتف / معرف المشترك',
                             prefixIcon: Icon(Icons.person_outline),
                           ),
                           validator: (value) {
                             if (value == null || value.trim().length < 4) {
-                              return 'Masukkan nomor HP atau ID pelanggan yang valid';
+                              return 'أدخل رقم هاتف أو معرف مشترك صحيحًا';
                             }
                             return null;
                           },
@@ -168,7 +180,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           onPressed: _submitting ? null : _submit,
                           child: _submitting
                               ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                              : const Text('Lanjut'),
+                              : const Text('متابعة'),
                         ),
                         if (company?.phone != null && company!.phone!.isNotEmpty) ...[
                           const SizedBox(height: 20),
@@ -179,7 +191,7 @@ class _LoginScreenState extends State<LoginScreen> {
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'Belum punya akun atau lupa nomor terdaftar? Hubungi ${company.phone}',
+                                  'ليس لديك حساب أو نسيت رقمك المسجل؟ تواصل مع ${company.phone}',
                                   style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                                 ),
                               ),
@@ -192,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             onPressed: _openServerSettings,
                             icon: const Icon(Icons.dns_outlined, size: 15),
                             label: Text(
-                              Uri.tryParse(ApiClient.instance.baseUrl)?.host ?? ApiClient.instance.baseUrl,
+                              hadramoutServerLabel(ApiClient.instance.baseUrl),
                               style: text.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
                             ),
                           ),

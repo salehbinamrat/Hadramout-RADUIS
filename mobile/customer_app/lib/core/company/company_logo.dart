@@ -48,7 +48,7 @@ class CompanyLogo extends StatelessWidget {
 
   Widget _initials(ColorScheme scheme) {
     final name = company?.name.trim();
-    final letter = (name != null && name.isNotEmpty) ? name[0].toUpperCase() : 'S';
+    final letter = (name != null && name.isNotEmpty) ? name[0].toUpperCase() : 'ح';
     return Text(
       letter,
       style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.bold, color: scheme.primary),

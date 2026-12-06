@@ -2,11 +2,11 @@ import 'package:dio/dio.dart';
 
 import '../storage/app_storage.dart';
 
-/// Every Salfanet Radius installation runs on its own operator-chosen domain,
+/// Every Hadramout RADIUS installation runs on its own operator-chosen domain,
 /// so this is only the fallback shown before the agent sets their own server
 /// (ServerSettingsScreen / ApiClient.setBaseUrl). Override at build time for
 /// local dev: --dart-define=API_BASE_URL=http://10.0.2.2:3001
-const String kDefaultServerUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://radius.salfa.my.id');
+const String kDefaultServerUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'https://hadramout.invalid');
 
 class ApiException implements Exception {
   ApiException(this.message, {this.statusCode});

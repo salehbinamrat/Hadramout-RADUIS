@@ -13,6 +13,7 @@ import '../../core/location/tracking_controller.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/state_views.dart';
+import 'attendance_work_location.dart';
 
 final _timeFmt = DateFormat('HH:mm');
 
@@ -57,20 +58,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
     super.dispose();
   }
 
-  /// Lokasi kerja yang berlaku sekarang: shift yang akan dimulai, atau shift yang sedang berjalan.
-  Map<String, dynamic>? _workLocation(Map<String, dynamic>? data) {
-    if (data == null) return null;
-    final phase = '${data['phase']}';
-    final raw = phase == 'READY'
-        ? (data['shift'] as Map?)?['location']
-        : phase == 'IN'
-            ? (data['currentShift'] as Map?)?['workLocation']
-            : null;
-    return raw is Map ? Map<String, dynamic>.from(raw) : null;
-  }
 
   Future<void> _refreshPos() async {
-    if (_reading || _workLocation(_data) == null) return;
+    if (_reading || attendanceWorkLocation(_data) == null) return;
     _reading = true;
     try {
       final p = await _currentPosition();
@@ -289,7 +279,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> with WidgetsBinding
     }
 
     final faceEnrolled = (data['face'] as Map?)?['enrolled'] == true;
-    final loc = _workLocation(data);
+    final loc = attendanceWorkLocation(data);
     final pos = _pos;
     final distance = (loc != null && pos != null)
         ? Geolocator.distanceBetween(pos.latitude, pos.longitude, (loc['latitude'] as num).toDouble(), (loc['longitude'] as num).toDouble())
