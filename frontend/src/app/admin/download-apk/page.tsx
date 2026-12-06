@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Smartphone, Download, Shield, Wifi, Users, UserCheck,
   CheckCircle2, XCircle, Clock, AlertTriangle, RefreshCw,
@@ -11,6 +11,7 @@ import { apiAdmin, buildUrl } from '@/lib/api';
 import { showError } from '@/lib/sweetalert';
 import { useApiQuery } from '@/lib/api/hooks';
 import { formatWIB } from '@/lib/timezone';
+import { APK_ROLES, APK_ROLE_LABELS, isApkBuildStatus, apkBuildActionAllowed } from '@/lib/apk-build-status';
 
 // ─── types ────────────────────────────────────────────────────────────────────
 
@@ -38,8 +39,8 @@ interface BuildStatus {
 const ROLES = [
   {
     key: 'admin',
-    label: 'Admin Panel',
-    description: 'Manajemen billing, pelanggan, keuangan, dan konfigurasi sistem.',
+    label: 'تطبيق الإدارة',
+    description: 'إدارة الفوترة والمشتركين والمالية وإعدادات النظام.',
     icon: <Shield className="w-5 h-5" />,
     gradient: 'from-blue-600 to-blue-800',
     border: 'border-blue-500/30',
@@ -49,19 +50,19 @@ const ROLES = [
   },
   {
     key: 'customer',
-    label: 'Portal Pelanggan',
-    description: 'Pelanggan melihat tagihan, riwayat pembayaran, dan profil langganan.',
+    label: 'تطبيق المشترك',
+    description: 'عرض الفواتير وسجل المدفوعات وبيانات الاشتراك.',
     icon: <Users className="w-5 h-5" />,
     gradient: 'from-cyan-600 to-cyan-800',
     border: 'border-cyan-500/30',
-    iconBg: 'bg-cyan-500/20 text-cyan-400',
+    iconBg: 'bg-cyan-500/20 text-primary',
     btn: 'from-cyan-600 to-cyan-700 hover:from-cyan-500 hover:to-cyan-600',
     pathSuffix: '/customer',
   },
   {
     key: 'collector',
-    label: 'Kolektor Lapangan',
-    description: 'Penagih menandai lunas, catat janji bayar, dan cek setoran dari HP.',
+    label: 'تطبيق المحصل',
+    description: 'التحصيل وتسجيل المدفوعات ووعود السداد ومتابعة الإيداعات وطباعة الفواتير وإرسال إثبات السداد.',
     icon: <HandCoins className="w-5 h-5" />,
     gradient: 'from-emerald-600 to-emerald-800',
     border: 'border-emerald-500/30',
@@ -71,8 +72,8 @@ const ROLES = [
   },
   {
     key: 'technician',
-    label: 'Portal Teknisi',
-    description: 'Teknisi lapangan mengelola instalasi, tiket, dan jadwal kunjungan.',
+    label: 'تطبيق الفني',
+    description: 'إدارة التركيب والتذاكر ومواعيد الزيارات الميدانية.',
     icon: <Wifi className="w-5 h-5" />,
     gradient: 'from-emerald-600 to-emerald-800',
     border: 'border-emerald-500/30',
@@ -82,8 +83,8 @@ const ROLES = [
   },
   {
     key: 'agent',
-    label: 'Portal Agen',
-    description: 'Agen marketing mengelola referral, komisi, dan monitoring downline.',
+    label: 'تطبيق الموزع',
+    description: 'إدارة الموزعين والإحالات والعمولات والمتابعة.',
     icon: <UserCheck className="w-5 h-5" />,
     gradient: 'from-primary to-violet-800',
     border: 'border-border',
@@ -91,17 +92,7 @@ const ROLES = [
     btn: 'from-primary to-violet-700 hover:from-primary hover:to-primary',
     pathSuffix: '/agent',
   },
-  {
-    key: 'collector',
-    label: 'Portal Kolektor',
-    description: 'Kolektor menagih pelanggan, cetak invoice via Bluetooth printer, dan kirim bukti lunas WhatsApp.',
-    icon: <Wallet className="w-5 h-5" />,
-    gradient: 'from-amber-600 to-amber-800',
-    border: 'border-amber-500/30',
-    iconBg: 'bg-amber-500/20 text-amber-400',
-    btn: 'from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600',
-    pathSuffix: '/collector',
-  },
+
 ] as const;
 
 type RoleKey = typeof ROLES[number]['key'];
@@ -124,8 +115,11 @@ function CopyButton({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <button
-      onClick={() => { navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); }}
-      className="p-1 rounded text-slate-400 hover:text-white transition-colors"
+      aria-label="نسخ الأمر" onClick={async () => {
+        try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); }
+        catch { showError('تعذر النسخ التلقائي؛ انسخ النص يدويًا.'); }
+      }}
+      className="p-1 rounded text-muted-foreground hover:text-white transition-colors"
     >
       {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
     </button>
@@ -151,11 +145,11 @@ echo 'Selesai!'`;
     return (
       <div className="flex items-center gap-3 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3">
         <CheckCircle2 className="w-4 h-4 text-emerald-400 flex-shrink-0" />
-        <div className="flex-1 text-sm text-emerald-300">
-          <span className="font-semibold">Build environment siap.</span>{' '}
-          <span className="text-emerald-200/70">Java {env.javaVersion} · Android SDK di {env.androidHome}</span>
+        <div className="flex-1 text-sm text-emerald-800 dark:text-emerald-300">
+          <span className="font-semibold">بيئة البناء جاهزة.</span>{' '}
+          <span className="text-emerald-800 dark:text-emerald-200/70">Java {env.javaVersion} · Android SDK في {env.androidHome}</span>
         </div>
-        <button onClick={onRecheck} className="text-emerald-400 hover:text-emerald-300" aria-label="Muat ulang">
+        <button onClick={onRecheck} className="text-emerald-400 hover:text-emerald-800 dark:text-emerald-300" aria-label="إعادة الفحص">
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -167,32 +161,32 @@ echo 'Selesai!'`;
       <div className="flex items-start gap-3 px-4 py-3">
         <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
         <div className="flex-1">
-          <p className="text-sm font-semibold text-amber-300">Build environment belum siap</p>
-          <div className="flex gap-4 mt-1 text-xs text-amber-200/70">
-            <span>{env.java ? '✓' : '✗'} Java {env.java ? env.javaVersion : '(tidak ada)'}</span>
+          <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">بيئة البناء غير جاهزة</p>
+          <div className="flex gap-4 mt-1 text-xs text-amber-800 dark:text-amber-200/70">
+            <span>{env.java ? '✓' : '✗'} Java {env.java ? env.javaVersion : '(غير متوفر)'}</span>
             <span>{env.androidSdk ? '✓' : '✗'} Android SDK</span>
           </div>
         </div>
         <button
           onClick={() => setShowSetup(!showSetup)}
-          className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1 whitespace-nowrap"
+          className="text-xs text-amber-400 hover:text-amber-800 dark:text-amber-300 flex items-center gap-1 whitespace-nowrap"
         >
-          Cara install <ChevronDown className={`w-3 h-3 transition-transform ${showSetup ? 'rotate-180' : ''}`} />
+          طريقة التثبيت <ChevronDown className={`w-3 h-3 transition-transform ${showSetup ? 'rotate-180' : ''}`} />
         </button>
-        <button onClick={onRecheck} className="text-amber-400 hover:text-amber-300 ml-1" aria-label="Muat ulang">
+        <button onClick={onRecheck} className="text-amber-400 hover:text-amber-800 dark:text-amber-300 ml-1" aria-label="إعادة الفحص">
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
       </div>
       {showSetup && (
         <div className="px-4 pb-4">
-          <p className="text-xs text-amber-200/70 mb-2">
-            Jalankan di server via SSH (satu kali, ~500MB download pertama kali):
+          <p className="text-xs text-amber-800 dark:text-amber-200/70 mb-2">
+            أوامر تجهيز الخادم عبر SSH لمرة واحدة، بعد مراجعتها والتحقق من ملاءمتها للخادم:
           </p>
           <div className="relative rounded-lg bg-slate-950/80 border border-amber-500/20 p-3 pr-10">
-            <pre className="text-[11px] text-emerald-400 whitespace-pre-wrap break-all leading-relaxed">{installCmd}</pre>
+            <pre dir="ltr" className="text-[11px] text-emerald-400 whitespace-pre-wrap break-all leading-relaxed">{installCmd}</pre>
             <div className="absolute top-2 right-2"><CopyButton text={installCmd} /></div>
           </div>
-          <p className="text-xs text-amber-200/50 mt-2">Setelah install, restart server lalu klik tombol refresh di atas.</p>
+          <p className="text-xs text-amber-800 dark:text-amber-200/50 mt-2">بعد تثبيت المتطلبات، تحقق من إعدادات بيئة الخدمة ثم أعد الفحص.</p>
         </div>
       )}
     </div>
@@ -202,22 +196,25 @@ echo 'Selesai!'`;
 // ─── RoleCard ─────────────────────────────────────────────────────────────────
 
 function RoleCard({
-  role, status, envReady, onBuild, onDownload,
+  role, status, envReady, statusError, pending, onRetry, onBuild, onDownload,
 }: {
   role: typeof ROLES[number];
   status: BuildStatus | null;
   envReady: boolean;
+  statusError: boolean;
+  pending: boolean;
+  onRetry: () => void;
   onBuild: (r: RoleKey) => void;
   onDownload: (r: RoleKey) => void;
 }) {
-  const isBuilding = status?.status === 'building';
+  const isBuilding = pending || status?.status === 'building';
   const isDone     = status?.status === 'done';
   const isFailed   = status?.status === 'failed' || status?.status === 'stale';
   const hasApk     = !!status?.apkAvailable;
 
   return (
-    <div className={`relative overflow-hidden rounded-xl border ${role.border} bg-slate-900/60`}>
-      <div className={`h-1 w-full bg-gradient-to-r ${role.gradient}`} />
+    <div className={`relative overflow-hidden rounded-xl border ${role.border} bg-card`}>
+      <div className={`h-1 w-full ao-gradient-primary`} />
       <div className="p-5">
         {/* Header */}
         <div className="flex items-center gap-3 mb-3">
@@ -225,32 +222,32 @@ function RoleCard({
             {role.icon}
           </div>
           <div>
-            <h3 className="text-sm font-bold text-white">{role.label}</h3>
-            <span className="text-[11px] font-mono text-slate-500">...{role.pathSuffix}</span>
+            <h3 className="text-sm font-bold text-foreground">{role.label}</h3>
+            <span className="text-[11px] font-mono text-muted-foreground">...{role.pathSuffix}</span>
           </div>
         </div>
 
-        <p className="text-xs text-slate-400 leading-relaxed mb-4">{role.description}</p>
+        <p className="text-xs text-muted-foreground leading-relaxed mb-4">{role.description}</p>
 
         {/* Status badge */}
         {status && status.status !== 'idle' && (
           <div className={`mb-3 rounded-lg px-3 py-2 text-xs border ${
             isBuilding ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
-              : isDone  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
+              : isDone  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
               : isFailed? 'bg-red-500/10 border-red-500/30 text-red-300'
-              : 'bg-slate-800 border-slate-700 text-slate-400'
+              : 'bg-slate-800 border-border text-muted-foreground'
           }`}>
             {isBuilding && (
               <div className="flex items-center gap-2">
                 <div className="w-3 h-3 border border-blue-400/40 border-t-blue-400 rounded-full animate-spin" />
-                <span>Build berjalan… <span className="opacity-60 text-[11px]">{formatTime(status.startedAt)}</span></span>
+                <span>جارٍ البناء… <span className="opacity-60 text-[11px]">{formatTime(status.startedAt)}</span></span>
               </div>
             )}
             {isDone && (
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Selesai · {formatTime(status.finishedAt)}</span>
+                  <span>اكتمل البناء · {formatTime(status.finishedAt)}</span>
                 </div>
                 {status.apkSize && <span className="font-mono opacity-70">{formatBytes(status.apkSize)}</span>}
               </div>
@@ -259,7 +256,7 @@ function RoleCard({
               <div>
                 <div className="flex items-center gap-1.5">
                   <XCircle className="w-3.5 h-3.5" />
-                  <span>{status.status === 'stale' ? 'Build berhenti tanpa kabar (lebih dari 15 menit)' : 'Build gagal'} · {formatTime(status.finishedAt ?? status.startedAt)}</span>
+                  <span>{status.status === 'stale' ? 'لم تُحدّث حالة البناء منذ أكثر من 15 دقيقة' : 'فشل البناء'} · {formatTime(status.finishedAt ?? status.startedAt)}</span>
                 </div>
                 {status.error && <pre className="mt-1 ml-5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded bg-black/5 p-2 font-mono text-[11px] leading-snug dark:bg-white/5">{status.error}</pre>}
               </div>
@@ -267,26 +264,28 @@ function RoleCard({
           </div>
         )}
 
+        {statusError && <div role="alert" className="mb-3 text-xs text-destructive">تعذر التحقق من الحالة الحالية. <button type="button" onClick={onRetry} className="underline font-semibold">إعادة الفحص</button></div>}
+        {!status && !statusError && <p className="mb-3 text-xs text-muted-foreground">جارٍ التحقق من حالة البناء…</p>}
         {/* Action buttons */}
         <div className="flex gap-2">
-          {hasApk && (
+          {hasApk && !statusError && !isBuilding && (
             <button
               onClick={() => onDownload(role.key)}
               className="flex-1 flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition"
             >
               <Download className="w-3.5 h-3.5" />
-              Download APK
+              تنزيل APK
             </button>
           )}
           <button
             onClick={() => onBuild(role.key)}
-            disabled={isBuilding || !envReady}
-            className={`${hasApk ? '' : 'flex-1'} flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition text-white bg-gradient-to-r ${role.btn} disabled:opacity-40 disabled:cursor-not-allowed`}
+            disabled={!apkBuildActionAllowed(envReady, status?.status, statusError, pending)}
+            className={`${hasApk ? '' : 'flex-1'} flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-bold transition text-white ao-gradient-primary disabled:opacity-40 disabled:cursor-not-allowed`}
           >
             {isBuilding ? (
-              <><div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" /> Building…</>
+              <><div className="w-3 h-3 border-2 border-white/30 border-t-white rounded-full animate-spin" /> جارٍ البناء…</>
             ) : (
-              <><Package className="w-3.5 h-3.5" />{hasApk ? 'Rebuild' : 'Build APK'}</>
+              <><Package className="w-3.5 h-3.5" />{hasApk ? 'إعادة البناء' : 'بناء APK'}</>
             )}
           </button>
         </div>
@@ -336,7 +335,7 @@ function ReleasePanel() {
       await apiAdmin('/api/admin/apk/source', { method: 'PUT', body: JSON.stringify({ source: next }) });
       await sourceQuery.refetch();
     } catch (e) {
-      setSourceError(e instanceof Error ? e.message : 'Gagal menyimpan sumber pembaruan.');
+      setSourceError(e instanceof Error ? e.message : 'تعذر حفظ مصدر التحديث.');
     } finally {
       setSavingSource(false);
     }
@@ -346,11 +345,11 @@ function ReleasePanel() {
 
   const upload = (target: string, file: File) => {
     if (!file.name.toLowerCase().endsWith('.apk')) {
-      setErrors((e) => ({ ...e, [target]: 'Pilih file berekstensi .apk.' }));
+      setErrors((e) => ({ ...e, [target]: 'اختر ملفًا بامتداد .apk.' }));
       return;
     }
     if (file.size > maxBytes) {
-      setErrors((e) => ({ ...e, [target]: `Ukuran ${formatBytes(file.size)} melebihi batas ${formatBytes(maxBytes)}.` }));
+      setErrors((e) => ({ ...e, [target]: `الحجم ${formatBytes(file.size)} يتجاوز الحد ${formatBytes(maxBytes)}.` }));
       return;
     }
     setErrors((e) => ({ ...e, [target]: null }));
@@ -378,45 +377,43 @@ function ReleasePanel() {
       } else {
         setErrors((e) => ({
           ...e,
-          [target]: body.error || (xhr.status === 413 ? 'File terlalu besar untuk server.' : `Gagal mengunggah (HTTP ${xhr.status}).`),
+          [target]: body.error || (xhr.status === 413 ? 'الملف أكبر من الحد المسموح به في الخادم.' : `تعذر الرفع (HTTP ${xhr.status}).`),
         }));
       }
     };
     xhr.onerror = () => {
       setProgress((p) => ({ ...p, [target]: null }));
-      setErrors((e) => ({ ...e, [target]: 'Koneksi terputus saat mengunggah.' }));
+      setErrors((e) => ({ ...e, [target]: 'انقطع الاتصال أثناء الرفع.' }));
     };
     xhr.send(form);
   };
 
   return (
-    <div className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-4">
-      <div className="flex items-center gap-2 text-slate-300 text-xs font-semibold mb-1">
-        <Upload className="w-3.5 h-3.5 text-cyan-400" /> Rilis APK di Halaman Login
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold mb-1">
+        <Upload className="w-3.5 h-3.5 text-primary" /> نشر إصدارات التطبيقات
       </div>
-      <p className="text-[11px] text-slate-400 mb-3">
-        APK yang diunggah di sini muncul sebagai tombol unduh di halaman login pelanggan dan admin, dan ditawarkan sebagai
-        update di aplikasi yang sudah terpasang. Gunakan APK release aplikasi native (bukan hasil Build APK di bawah),
-        maksimal {formatBytes(maxBytes)}. Nomor build harus lebih tinggi dari yang sekarang dan kunci tanda tangannya
-        harus sama.
+      <p className="text-[11px] text-muted-foreground mb-3">
+        انشر هنا إصدار التطبيق الأصلي الموقّع، وليس غلاف WebView المبني أدناه. الحد الأقصى {formatBytes(maxBytes)}.
+        يجب أن يكون رقم البناء أعلى وأن يكون توقيع الإصدار متوافقًا مع التطبيق المثبت.
       </p>
-      <div className="rounded-lg border border-slate-700/60 bg-slate-800/40 p-3 mb-3">
-        <p className="text-xs font-semibold text-white mb-1">Sumber pembaruan di aplikasi</p>
-        <p className="text-[11px] text-slate-400 mb-2">
+      <div className="rounded-lg border border-border bg-muted p-3 mb-3">
+        <p className="text-xs font-semibold text-foreground mb-1">مصدر تحديث التطبيقات</p>
+        <p className="text-[11px] text-muted-foreground mb-2">
           Dengan GitHub, aplikasi admin, pelanggan, kolektor, dan agen yang terpasang langsung ditawari build terbaru dari rilis
           <span className="font-mono"> apk-latest</span> (sesuai arsitektur HP), tanpa perlu mengunggah APK di sini. Pakai
-          Unggahan sendiri bila APK Anda memakai logo, alamat server, atau kunci tanda tangan sendiri; build GitHub bisa
+          رفع نسخة خاصة bila APK Anda memakai logo, alamat server, atau kunci tanda tangan sendiri; build GitHub bisa
           ditolak Android bila kunci tanda tangannya berbeda. Bila GitHub tidak terjangkau, APK unggahan yang ditawarkan.
         </p>
-        <div className="flex rounded-lg border border-slate-600 p-0.5 w-fit" role="group" aria-label="Sumber pembaruan">
-          {([['upload', 'Unggahan sendiri'], ['github', 'GitHub']] as const).map(([key, label]) => (
+        <div className="flex rounded-lg border border-border p-0.5 w-fit" role="group" aria-label="مصدر التحديث">
+          {([['upload', 'رفع نسخة خاصة'], ['github', 'GitHub']] as const).map(([key, label]) => (
             <button
               key={key}
               type="button"
               aria-pressed={source === key}
               disabled={savingSource || sourceQuery.isLoading}
               onClick={() => source !== key && changeSource(key)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-60 ${source === key ? 'bg-cyan-600 text-white' : 'text-slate-300 hover:text-white'}`}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-60 ${source === key ? 'bg-primary text-white' : 'text-muted-foreground hover:text-white'}`}
             >
               {label}
             </button>
@@ -425,38 +422,38 @@ function ReleasePanel() {
         {sourceError && <p className="text-xs text-red-400 mt-2">{sourceError}</p>}
       </div>
       {query.isLoading && (
-        <div className="flex items-center gap-2 text-slate-400 text-xs"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Memuat…</div>
+        <div className="flex items-center gap-2 text-muted-foreground text-xs"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> جارٍ التحميل…</div>
       )}
-      {query.error && <p className="text-xs text-red-400">Gagal memuat data rilis. Halaman ini khusus Super Admin.</p>}
+      {query.error && <p className="text-xs text-red-400">تعذر تحميل بيانات الإصدارات. يتطلب هذا القسم صلاحيات المدير العام.</p>}
       <div className="space-y-2">
         {releases.map((r) => {
           const busy = progress[r.target] != null;
           return (
-            <div key={r.target} className="rounded-lg border border-slate-700/60 bg-slate-800/40 p-3">
+            <div key={r.target} className="rounded-lg border border-border bg-muted p-3">
               <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                 <div className="flex-1 min-w-0">
-                  <p className="text-sm font-semibold text-white">{r.label}</p>
+                  <p className="text-sm font-semibold text-foreground">{APK_ROLE_LABELS[r.target]}</p>
                   {r.available ? (
-                    <p className="text-[11px] text-slate-400 mt-0.5 break-words">
+                    <p className="text-[11px] text-muted-foreground mt-0.5 break-words">
                       {r.versionCode !== undefined && (
-                        <span className="text-slate-200">
-                          Versi {r.versionName ?? '-'} (build {r.versionCode}) ·{' '}
+                        <span className="text-foreground">
+                          الإصدار {r.versionName ?? '-'} (البناء {r.versionCode}) ·{' '}
                         </span>
                       )}
-                      {formatBytes(r.size ?? 0)} · diunggah {formatTime(r.updatedAt)}{r.uploadedBy ? ` oleh ${r.uploadedBy}` : ''} ·{' '}
-                      <a href={r.url} className="text-cyan-400 hover:underline">unduh untuk cek</a>
+                      {formatBytes(r.size ?? 0)} · تاريخ الرفع {formatTime(r.updatedAt)}{r.uploadedBy ? ` بواسطة ${r.uploadedBy}` : ''} ·{' '}
+                      <a href={r.url} className="text-primary hover:underline">تنزيل للفحص</a>
                     </p>
                   ) : (
-                    <p className="text-[11px] text-amber-400 mt-0.5">Belum ada APK; tombol unduh di halaman login disembunyikan.</p>
+                    <p className="text-[11px] text-amber-400 mt-0.5">لا يوجد إصدار مرفوع؛ زر التنزيل في صفحة الدخول مخفي.</p>
                   )}
-                  {r.available && r.note && <p className="text-[11px] text-slate-400 mt-0.5 break-words">Catatan: {r.note}</p>}
+                  {r.available && r.note && <p className="text-[11px] text-muted-foreground mt-0.5 break-words">الملاحظات: {r.note}</p>}
                   {r.available && r.minVersionCode !== undefined && (
-                    <p className="text-[11px] text-amber-300 mt-0.5">Wajib update untuk aplikasi di bawah build {r.minVersionCode}.</p>
+                    <p className="text-[11px] text-amber-800 dark:text-amber-300 mt-0.5">التحديث إلزامي للإصدارات الأقدم من البناء {r.minVersionCode}.</p>
                   )}
                 </div>
                 <label className="shrink-0">
-                  <span className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] py-2 px-4 rounded-lg text-xs font-bold text-white transition ${busy ? 'bg-slate-700 cursor-not-allowed' : 'bg-cyan-600 hover:bg-cyan-500 cursor-pointer'}`}>
-                    {busy ? <><RefreshCw className="w-3 h-3 animate-spin" /> {progress[r.target]}%</> : <><Upload className="w-3 h-3" /> {r.available ? 'Ganti APK' : 'Unggah APK'}</>}
+                  <span className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] py-2 px-4 rounded-lg text-xs font-bold text-white transition ${busy ? 'bg-slate-700 cursor-not-allowed' : 'bg-primary hover:brightness-110 cursor-pointer'}`}>
+                    {busy ? <><RefreshCw className="w-3 h-3 animate-spin" /> {progress[r.target]}%</> : <><Upload className="w-3 h-3" /> {r.available ? 'استبدال APK' : 'رفع APK'}</>}
                   </span>
                   <input
                     type="file"
@@ -478,28 +475,27 @@ function ReleasePanel() {
                   onChange={(e) => setNotes((n) => ({ ...n, [r.target]: e.target.value }))}
                   maxLength={200}
                   disabled={busy}
-                  placeholder="Catatan rilis untuk pengguna (opsional), mis. Perbaikan pembayaran"
-                  aria-label={`Catatan rilis ${r.label}`}
-                  className="flex-1 min-w-0 min-h-[40px] rounded-lg border border-slate-700 bg-slate-900/60 px-3 text-xs text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                  placeholder="ملاحظات الإصدار للمستخدم (اختياري)"
+                  aria-label={`ملاحظات الإصدار ${r.label}`}
+                  className="flex-1 min-w-0 min-h-[40px] rounded-lg border border-border bg-input px-3 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
                 />
-                <label className="inline-flex items-center gap-2 min-h-[40px] text-xs text-slate-300 cursor-pointer select-none">
+                <label className="inline-flex items-center gap-2 min-h-[40px] text-xs text-muted-foreground cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={mandatory[r.target] ?? false}
                     onChange={(e) => setMandatory((m) => ({ ...m, [r.target]: e.target.checked }))}
                     disabled={busy}
-                    className="w-4 h-4 accent-cyan-500"
+                    className="w-4 h-4 accent-primary"
                   />
-                  Wajib update
+                  تحديث إلزامي
                 </label>
               </div>
-              <p className="text-[11px] text-slate-500 mt-1">
-                Isi catatan dan centang Wajib update dulu bila perlu, lalu pilih file. Wajib update: aplikasi versi lama tidak
-                bisa dipakai sebelum diperbarui.
+              <p className="text-[11px] text-muted-foreground mt-1">
+                اكتب الملاحظات قبل اختيار الملف. لا تفعّل التحديث الإلزامي إلا بعد اختبار الإصدار؛ فقد يمنع النسخ القديمة من الاستخدام.
               </p>
               {busy && (
                 <div className="mt-2 h-1.5 rounded-full bg-slate-700 overflow-hidden">
-                  <div className="h-full bg-cyan-500 transition" style={{ width: `${progress[r.target]}%` }} />
+                  <div className="h-full bg-primary transition" style={{ width: `${progress[r.target]}%` }} />
                 </div>
               )}
               {errors[r.target] && <p className="text-[11px] text-red-400 mt-2">{errors[r.target]}</p>}
@@ -524,11 +520,11 @@ const FIREBASE_FILES: Array<{ kind: FirebaseKind; label: string; hint: string }>
   {
     kind: 'google-services',
     label: 'google-services.json',
-    hint: 'Firebase console → Project settings → Your apps → aplikasi Android → unduh google-services.json',
+    hint: 'Firebase console → Project settings → Your apps → aplikasi Android → تنزيل google-services.json',
   },
   {
     kind: 'service-account',
-    label: 'Kunci service account',
+    label: 'مفتاح حساب الخدمة',
     hint: 'Firebase console → Project settings → Service accounts → Generate new private key',
   },
 ];
@@ -549,7 +545,7 @@ function FirebasePanel() {
       await apiAdmin('/api/admin/push-config', { method: 'POST', body: form });
       await query.refetch();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal mengunggah file.');
+      setError(e instanceof Error ? e.message : 'تعذر رفع الملف.');
     } finally {
       setBusy(null);
     }
@@ -562,7 +558,7 @@ function FirebasePanel() {
       await apiAdmin(`/api/admin/push-config?kind=${kind}`, { method: 'DELETE' });
       await query.refetch();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Gagal menghapus file.');
+      setError(e instanceof Error ? e.message : 'تعذر حذف الملف.');
     } finally {
       setBusy(null);
     }
@@ -572,45 +568,44 @@ function FirebasePanel() {
     if (!status) return null;
     if (kind === 'google-services') {
       return status.clientConfig
-        ? `Project ${status.clientConfig.projectId} · aplikasi: ${status.clientConfig.apps.map((a) => (a === 'admin' ? 'admin' : a === 'collector' ? 'kolektor' : a === 'agent' ? 'agen' : a === 'technician' ? 'teknisi' : 'pelanggan')).join(', ')}`
+        ? `Project ${status.clientConfig.projectId} · التطبيقات: ${status.clientConfig.apps.map((a) => (a === 'admin' ? 'admin' : a === 'collector' ? 'kolektor' : a === 'agent' ? 'agen' : a === 'technician' ? 'teknisi' : 'pelanggan')).join(', ')}`
         : null;
     }
     return status.serviceAccount
-      ? `Project ${status.serviceAccount.projectId} · ${status.serviceAccount.clientEmail}${status.serviceAccount.source === 'env' ? ' (dari .env)' : ''}`
+      ? `Project ${status.serviceAccount.projectId} · ${status.serviceAccount.clientEmail}${status.serviceAccount.source === 'env' ? ' (من .env)' : ''}`
       : null;
   };
 
   return (
-    <div className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-4">
-      <div className="flex items-center gap-2 text-slate-300 text-xs font-semibold mb-1">
-        <Bell className="w-3.5 h-3.5 text-cyan-400" /> Notifikasi Push Aplikasi (opsional)
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold mb-1">
+        <Bell className="w-3.5 h-3.5 text-primary" /> الإشعارات الفورية (اختياري)
       </div>
-      <p className="text-[11px] text-slate-400 mb-3">
-        Aplikasi native mengambil pengaturan ini dari server, jadi satu APK bisa dipakai di instalasi mana pun. Tanpa
-        Firebase, aplikasi tetap menerima notifikasi dengan mengecek server sekitar tiap 15 menit, dan langsung saat
-        aplikasi dibuka. Dengan Firebase, notifikasi masuk seketika. Unggah dua file dari project Firebase yang sama.
+      <p className="text-[11px] text-muted-foreground mb-3">
+        تحصل التطبيقات الأصلية على إعدادات الإشعارات من الخادم. دون Firebase تستخدم التطبيقات المدعومة الفحص الدوري وعند فتح التطبيق.
+        للإشعارات الفورية، ارفع ملفي إعدادات من مشروع Firebase نفسه. حافظ على سرية مفتاح حساب الخدمة.
       </p>
       {query.isLoading && (
-        <div className="flex items-center gap-2 text-slate-400 text-xs"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> Memuat…</div>
+        <div className="flex items-center gap-2 text-muted-foreground text-xs"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> جارٍ التحميل…</div>
       )}
-      {query.error && <p className="text-xs text-red-400">Gagal memuat pengaturan Firebase. Bagian ini khusus Super Admin.</p>}
+      {query.error && <p className="text-xs text-red-400">تعذر تحميل إعدادات Firebase. يتطلب القسم صلاحيات المدير العام.</p>}
       {status && (
         <>
           <div className="flex flex-wrap gap-2 mb-3">
             {(['customer', 'admin', 'collector', 'agent', 'technician'] as const).map((app) => (
               <span
                 key={app}
-                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] border ${status.ready[app] ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-slate-600 bg-slate-800/60 text-slate-300'}`}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] border ${status.ready[app] ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300' : 'border-border bg-muted text-muted-foreground'}`}
               >
                 {status.ready[app] ? <CheckCircle2 className="w-3 h-3" /> : <Clock className="w-3 h-3" />}
-                Aplikasi {app === 'admin' ? 'admin' : app === 'collector' ? 'kolektor' : app === 'agent' ? 'agen' : app === 'technician' ? 'teknisi' : 'pelanggan'}: {status.ready[app] ? 'Firebase (seketika)' : 'cek berkala'}
+                تطبيق {APK_ROLE_LABELS[app]}: {status.ready[app] ? 'Firebase (فوري)' : 'فحص دوري'}
               </span>
             ))}
           </div>
           {status.projectMismatch && (
-            <p className="text-[11px] text-amber-300 mb-3">
-              Kedua file berasal dari project Firebase yang berbeda ({status.clientConfig?.projectId} dan{' '}
-              {status.serviceAccount?.projectId}). Aplikasi tetap memakai cek berkala sampai keduanya dari project yang sama.
+            <p className="text-[11px] text-amber-800 dark:text-amber-300 mb-3">
+              الملفان من مشروعين مختلفين ({status.clientConfig?.projectId} و{' '}
+              {status.serviceAccount?.projectId}). يستمر الفحص الدوري حتى تتطابق إعدادات المشروع.
             </p>
           )}
           <div className="space-y-2">
@@ -618,11 +613,11 @@ function FirebasePanel() {
               const info = describe(kind);
               const fromEnv = kind === 'service-account' && status.serviceAccount?.source === 'env';
               return (
-                <div key={kind} className="rounded-lg border border-slate-700/60 bg-slate-800/40 p-3 flex flex-col sm:flex-row sm:items-center gap-3">
+                <div key={kind} className="rounded-lg border border-border bg-muted p-3 flex flex-col sm:flex-row sm:items-center gap-3">
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-white">{label}</p>
-                    <p className={`text-[11px] mt-0.5 break-words ${info ? 'text-slate-300' : 'text-slate-500'}`}>{info ?? 'Belum diunggah.'}</p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{hint}</p>
+                    <p className="text-sm font-semibold text-foreground">{label}</p>
+                    <p className={`text-[11px] mt-0.5 break-words ${info ? 'text-muted-foreground' : 'text-muted-foreground'}`}>{info ?? 'لم يُرفع بعد.'}</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">{hint}</p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     {info && !fromEnv && (
@@ -630,17 +625,17 @@ function FirebasePanel() {
                         type="button"
                         onClick={() => remove(kind)}
                         disabled={busy !== null}
-                        aria-label={`Hapus ${label}`}
-                        className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg border border-slate-600 text-slate-300 hover:text-red-300 hover:border-red-500/40 disabled:opacity-50"
+                        aria-label={`حذف ${label}`}
+                        className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg border border-border text-muted-foreground hover:text-red-300 hover:border-red-500/40 disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                     {!fromEnv && (
                       <label>
-                        <span className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] py-2 px-4 rounded-lg text-xs font-bold text-white ${busy ? 'bg-slate-700 cursor-not-allowed' : 'bg-cyan-600 hover:bg-cyan-500 cursor-pointer'}`}>
+                        <span className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] py-2 px-4 rounded-lg text-xs font-bold text-white ${busy ? 'bg-slate-700 cursor-not-allowed' : 'bg-primary hover:brightness-110 cursor-pointer'}`}>
                           {busy === kind ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Upload className="w-3 h-3" />}
-                          {info ? 'Ganti' : 'Unggah'}
+                          {info ? 'استبدال' : 'رفع'}
                         </span>
                         <input
                           type="file"
@@ -661,8 +656,8 @@ function FirebasePanel() {
             })}
           </div>
           {status.serviceAccount?.source === 'env' && (
-            <p className="text-[11px] text-slate-500 mt-2">
-              Kunci service account diambil dari FIREBASE_SERVICE_ACCOUNT_JSON di .env backend. Hapus variabel itu bila ingin
+            <p className="text-[11px] text-muted-foreground mt-2">
+              مفتاح حساب الخدمة diambil dari FIREBASE_SERVICE_ACCOUNT_JSON di .env backend. Hapus variabel itu bila ingin
               mengaturnya dari sini.
             </p>
           )}
@@ -676,13 +671,16 @@ function FirebasePanel() {
 export default function DownloadApkPage() {
   const [statuses, setStatuses] = useState<Partial<Record<RoleKey, BuildStatus>>>({});
   const [building, setBuilding] = useState<Set<RoleKey>>(new Set());
+  const [statusErrors, setStatusErrors] = useState<Partial<Record<RoleKey, boolean>>>({});
+  const checking = useRef(new Set<RoleKey>());
+  const triggering = useRef(new Set<RoleKey>());
   const [customUrl, setCustomUrl] = useState('');
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [logoError, setLogoError] = useState('');
 
   // ─── React Query: Env status + default URL ──────────────────────────────────
   const envQuery = useApiQuery<EnvStatus & { defaultUrl?: string }>('/api/admin/apk/trigger');
-  const env = envQuery.data ?? (envQuery.error ? { ready: false, java: false, androidSdk: false } as EnvStatus : null);
+  const env = envQuery.isError ? null : envQuery.data ?? null;
   useEffect(() => {
     if (envQuery.data?.defaultUrl && !customUrl) setCustomUrl(envQuery.data.defaultUrl);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -709,10 +707,10 @@ export default function DownloadApkPage() {
         });
         companyQuery.refetch();
       } else {
-        setLogoError(data.error || 'Upload gagal');
+        setLogoError(data.error || 'تعذر الرفع');
       }
     } catch (e: unknown) {
-      setLogoError((e instanceof Error ? e.message : String(e)) || 'Gagal menghubungi server');
+      setLogoError((e instanceof Error ? e.message : String(e)) || 'تعذر الاتصال بالخادم');
     } finally {
       setUploadingLogo(false);
       e.target.value = '';
@@ -720,15 +718,31 @@ export default function DownloadApkPage() {
   };
 
   const fetchStatus = useCallback(async (role: RoleKey) => {
+    if (checking.current.has(role) || triggering.current.has(role)) return null;
+    checking.current.add(role);
     try {
-      const data = await apiAdmin<BuildStatus>(`/api/admin/apk/status?role=${role}`);
+      const data = await apiAdmin<BuildStatus>(`/api/admin/apk/status?role=${role}`, { cache: 'no-store' });
+      if (!isApkBuildStatus(data)) throw new Error('استجابة حالة البناء غير صالحة');
+      if (triggering.current.has(role)) return null;
       setStatuses(prev => ({ ...prev, [role]: data }));
+      setStatusErrors(prev => ({ ...prev, [role]: false }));
+      setBuilding(prev => {
+        if (prev.has(role) === (data.status === 'building')) return prev;
+        const next = new Set(prev);
+        if (data.status === 'building') next.add(role); else next.delete(role);
+        return next;
+      });
       return data;
-    } catch { return null; }
+    } catch {
+      setStatusErrors(prev => ({ ...prev, [role]: true }));
+      return null;
+    } finally {
+      checking.current.delete(role);
+    }
   }, []);
 
   useEffect(() => {
-    ROLES.forEach(r => fetchStatus(r.key));
+    APK_ROLES.forEach(role => void fetchStatus(role));
   }, [fetchStatus]);
 
   // Poll roles that are building
@@ -736,83 +750,90 @@ export default function DownloadApkPage() {
     if (building.size === 0) return;
     const id = setInterval(async () => {
       for (const role of building) {
-        const data = await fetchStatus(role);
-        if (data && data.status !== 'building') {
-          setBuilding(prev => { const s = new Set(prev); s.delete(role); return s; });
-        }
+        await fetchStatus(role);
       }
     }, 3000);
     return () => clearInterval(id);
   }, [building, fetchStatus]);
 
   async function handleBuild(role: RoleKey) {
+    if (checking.current.has(role) || triggering.current.has(role) ||
+        !apkBuildActionAllowed(!!env?.ready, statuses[role]?.status, !!statusErrors[role], building.has(role))) return;
+    triggering.current.add(role);
     setBuilding(prev => new Set([...prev, role]));
-    setStatuses(prev => ({ ...prev, [role]: { status: 'building', startedAt: new Date().toISOString() } }));
+    setStatuses(prev => ({ ...prev, [role]: { ...prev[role], status: 'building', startedAt: new Date().toISOString() } }));
     try {
       const urlParam = customUrl.trim() ? `&url=${encodeURIComponent(customUrl.trim())}` : '';
-      await apiAdmin(`/api/admin/apk/trigger?role=${role}${urlParam}`, { method: 'POST' });
+      const result = await apiAdmin<{ status: string }>(`/api/admin/apk/trigger?role=${role}${urlParam}`, { method: 'POST' });
+      if (result.status !== 'building') throw new Error('لم يؤكد الخادم بدء البناء');
     } catch (e: unknown) {
-      setStatuses(prev => ({ ...prev, [role]: { status: 'failed', error: (e instanceof Error ? e.message : String(e)) || 'Gagal memulai build' } }));
-      setBuilding(prev => { const s = new Set(prev); s.delete(role); return s; });
-      showError((e instanceof Error ? e.message : String(e)) || 'Gagal memulai build');
+      setStatusErrors(prev => ({ ...prev, [role]: true }));
+      showError((e instanceof Error ? e.message : String(e)) || 'تعذر تأكيد بدء البناء. تحقق من الحالة قبل المحاولة مجددًا.');
+    } finally {
+      triggering.current.delete(role);
+      await fetchStatus(role);
     }
   }
 
   return (
-    <div className="space-y-5 p-4 sm:p-6 max-w-4xl mx-auto">
+    <div dir="rtl" className="space-y-5 p-4 sm:p-6 max-w-5xl mx-auto">
       {/* Header */}
-      <div className="relative overflow-hidden rounded-2xl border border-cyan-500/20 bg-gradient-to-br from-slate-900 to-slate-950 p-5">
-        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-cyan-400 to-transparent" />
+      <div className="relative overflow-hidden rounded-2xl ao-card p-5">
+        <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-primary to-transparent" />
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-cyan-500/20 flex items-center justify-center border border-cyan-500/30">
-            <span aria-hidden className="ao-gradient-primary hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:inline-flex"><Smartphone className="h-5 w-5" /></span>
+            <span aria-hidden className="ao-gradient-primary flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm"><Smartphone className="h-5 w-5" /></span>
           </div>
           <div>
-            <h1 className="text-[1.375rem] sm:text-2xl font-bold text-white tracking-tight">Build Aplikasi Android</h1>
-            <p className="text-xs text-slate-400 mt-0.5">Build APK langsung di server - download setelah selesai, tanpa GitHub.</p>
+            <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">مركز تطبيقات Android</h1>
+            <p className="text-xs text-muted-foreground mt-0.5">بناء التطبيقات على الخادم وإدارة الإصدارات والتحديثات والإشعارات.</p>
           </div>
         </div>
       </div>
 
-      {/* Published releases for the login pages */}
-      <ReleasePanel />
-
-      <FirebasePanel />
+      <div className="ao-card p-4 text-sm text-muted-foreground space-y-2">
+        <h2 className="font-bold text-foreground">دليل الاستخدام</h2>
+        <p>ابنِ نسخة WebView للتجربة، أو انشر إصدارًا أصليًا موقّعًا للتحديثات. لا يتطلب تشغيل نظام راديوس بناء تطبيقات Android.</p>
+        <div className="flex flex-wrap gap-2 text-xs"><a href="#apk-build" className="rounded-lg border border-border px-3 py-2 text-primary">بناء التطبيقات</a><a href="#apk-release" className="rounded-lg border border-border px-3 py-2 text-primary">نشر الإصدارات</a><a href="#apk-push" className="rounded-lg border border-border px-3 py-2 text-primary">الإشعارات</a></div>
+      </div>
+      <h2 id="apk-build" className="text-lg font-bold text-foreground scroll-mt-24">1. بناء تطبيقات WebView</h2>
 
       {/* URL Config */}
-      <div className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-4">
-        <div className="flex items-center gap-2 text-slate-300 text-xs font-semibold mb-3">
-          <Globe className="w-3.5 h-3.5 text-cyan-400" /> URL Server (digunakan sebagai base URL di dalam APK)
+      <div className="rounded-xl border border-border bg-card p-4">
+        <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold mb-3">
+          <Globe className="w-3.5 h-3.5 text-primary" /> عنوان الخادم داخل تطبيق WebView
         </div>
         <div className="flex flex-col sm:flex-row gap-2">
           <input
             type="url"
+            dir="ltr"
+            aria-label="عنوان الخادم"
             value={customUrl}
             onChange={e => setCustomUrl(e.target.value)}
-            placeholder="https://radius.hotspotapp.net"
-            className="flex-1 bg-slate-800 border border-slate-600 text-white text-xs rounded-lg px-3 py-2 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-cyan-500 focus:border-cyan-500"
+            placeholder="https://radius.example.com"
+            className="flex-1 bg-input border border-border text-foreground text-xs rounded-lg px-3 py-2 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </div>
-        <p className="text-[11px] text-slate-500 mt-2">
-          URL ini akan di-hardcode ke dalam APK sebagai tujuan WebView. Gunakan subdomain Cloudflare Tunnel atau IP publik.
-          Contoh: <code className="text-slate-400">https://radius.hotspotapp.net</code>
+        <p className="text-[11px] text-muted-foreground mt-2">
+          عنوان ثابت يتصل به تطبيق WebView. استخدم عنوانًا محليًا يمكن الوصول إليه داخل الشبكة أو عنوان HTTPS موثوقًا للوصول الخارجي.
+          مثال: <code dir="ltr" className="text-muted-foreground">https://radius.example.com</code>
         </p>
       </div>
 
       {/* Logo APK */}
-      <div className="rounded-xl border border-slate-700/50 bg-slate-900/60 p-4">
-        <div className="flex items-center gap-2 text-slate-300 text-xs font-semibold mb-3">
-          <ImageIcon className="w-3.5 h-3.5 text-cyan-400" /> Logo Aplikasi (digunakan sebagai ikon APK)
+      <div className="rounded-xl border border-border bg-card p-4">
+        <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold mb-3">
+          <ImageIcon className="w-3.5 h-3.5 text-primary" /> شعار التطبيقات
         </div>
         {/* Preview - full width */}
-        <div className="w-44 h-44 mx-auto rounded-xl border border-slate-700 bg-slate-800/60 flex items-center justify-center overflow-hidden mb-3">
+        <div className="w-44 h-44 mx-auto rounded-xl border border-border bg-muted flex items-center justify-center overflow-hidden mb-3">
           {currentLogo ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={currentLogo} alt="Logo" className="max-h-full max-w-full object-contain p-3" loading="lazy" />
           ) : (
             <div className="flex flex-col items-center gap-2">
-              <ImageIcon className="w-10 h-10 text-slate-600" />
-              <span className="text-xs text-slate-500">Belum ada logo</span>
+              <ImageIcon className="w-10 h-10 text-muted-foreground" />
+              <span className="text-xs text-muted-foreground">لا يوجد شعار</span>
             </div>
           )}
         </div>
@@ -820,12 +841,12 @@ export default function DownloadApkPage() {
         <div className="flex items-center gap-3">
           <label className="flex items-center gap-2 cursor-pointer">
             <span className={`inline-flex items-center gap-1.5 py-2 px-4 rounded-lg text-xs font-bold transition text-white ${
-              uploadingLogo ? 'bg-slate-700 cursor-not-allowed' : 'bg-cyan-600 hover:bg-cyan-500'
+              uploadingLogo ? 'bg-slate-700 cursor-not-allowed' : 'bg-primary hover:brightness-110'
             }`}>
               {uploadingLogo ? (
-                <><RefreshCw className="w-3 h-3 animate-spin" /> Mengupload…</>
+                <><RefreshCw className="w-3 h-3 animate-spin" /> جارٍ الرفع…</>
               ) : (
-                <><Upload className="w-3 h-3" /> {currentLogo ? 'Ganti Logo' : 'Upload Logo'}</>
+                <><Upload className="w-3 h-3" /> {currentLogo ? 'استبدال الشعار' : 'رفع الشعار'}</>
               )}
             </span>
             <input
@@ -837,12 +858,12 @@ export default function DownloadApkPage() {
             />
           </label>
           <div>
-            <p className="text-[11px] text-slate-500">
-              PNG/JPG/SVG/WebP/AVIF/GIF, maks 2MB. Logo otomatis menyesuaikan layout dan digunakan sebagai ikon saat build APK.
+            <p className="text-[11px] text-muted-foreground">
+              PNG/JPG/SVG/WebP/AVIF/GIF, الحد 2 MB. يُستخدم الشعار أيقونةً عند بناء التطبيق.
             </p>
             {logoError && <p className="text-[11px] text-red-400 mt-1">{logoError}</p>}
             {currentLogo && !logoError && (
-              <p className="text-[11px] text-emerald-400 mt-1">Logo aktif tersimpan di server.</p>
+              <p className="text-[11px] text-emerald-400 mt-1">الشعار الحالي محفوظ في الخادم.</p>
             )}
           </div>
         </div>
@@ -850,11 +871,9 @@ export default function DownloadApkPage() {
 
       {/* Env Banner */}
       {env && <EnvBanner env={env} onRecheck={() => envQuery.refetch()} />}
-      {!env && (
-        <div className="flex items-center gap-2 text-slate-400 text-sm">
-          <RefreshCw className="w-4 h-4 animate-spin" /> Memeriksa environment…
-        </div>
-      )}
+      {envQuery.isError ? (
+        <div role="alert" className="ao-card p-3 text-sm text-destructive">تعذر فحص بيئة البناء؛ لا يعني ذلك أن Java أو Android SDK غير مثبتين. <button type="button" onClick={() => envQuery.refetch()} className="ms-2 font-semibold underline">إعادة الفحص</button></div>
+      ) : !env && <div className="flex items-center gap-2 text-muted-foreground text-sm"><RefreshCw className="w-4 h-4 animate-spin" /> جارٍ فحص بيئة البناء…</div>}
 
       {/* Role Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -864,37 +883,46 @@ export default function DownloadApkPage() {
             role={role}
             status={statuses[role.key] ?? null}
             envReady={!!env?.ready}
+            statusError={!!statusErrors[role.key]}
+            pending={building.has(role.key)}
+            onRetry={() => void fetchStatus(role.key)}
             onBuild={handleBuild}
             onDownload={(r) => { window.location.href = `/api/admin/apk/file?role=${r}`; }}
           />
         ))}
       </div>
 
+      <h2 id="apk-release" className="text-lg font-bold text-foreground scroll-mt-24">2. نشر الإصدارات والتحديثات</h2>
+      <ReleasePanel />
+      <details id="apk-push" className="ao-card p-4 scroll-mt-24">
+        <summary className="cursor-pointer font-bold text-foreground">3. إعداد الإشعارات الفورية (اختياري)</summary>
+        <div className="mt-3"><FirebasePanel /></div>
+      </details>
       {/* Info */}
-      <div className="rounded-xl border border-slate-700/50 bg-slate-900/40 p-4 space-y-2">
-        <div className="flex items-center gap-2 text-slate-300 text-xs font-semibold mb-1">
-          <Terminal className="w-3.5 h-3.5" /> Informasi Build
+      <div className="rounded-xl border border-border bg-card p-4 space-y-2">
+        <div className="flex items-center gap-2 text-muted-foreground text-xs font-semibold mb-1">
+          <Terminal className="w-3.5 h-3.5" /> معلومات البناء
         </div>
-        <div className="space-y-1.5 text-xs text-slate-400">
+        <div className="space-y-1.5 text-xs text-muted-foreground">
           <div className="flex items-start gap-2">
-            <Clock className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-slate-500" />
-            <span>Build pertama ~3-5 menit (download dependencies). Selanjutnya ~1 menit (cache Gradle).</span>
+            <Clock className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-muted-foreground" />
+            <span>قد يستغرق البناء الأول مدة أطول بسبب تنزيل الاعتماديات؛ تختلف المدة حسب إمكانات الخادم والاتصال.</span>
           </div>
           <div className="flex items-start gap-2">
-            <HardDrive className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-slate-500" />
-            <span>APK disimpan di <code className="text-slate-300 font-mono">/var/data/salfanet/apk/</code> dan tersedia sampai di-rebuild.</span>
+            <HardDrive className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-muted-foreground" />
+            <span>يُحفظ ملف APK في <code className="text-muted-foreground font-mono">/var/data/salfanet/apk/</code> ويظل متاحًا حتى إعادة البناء.</span>
           </div>
           <div className="flex items-start gap-2">
             <CheckCircle2 className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-emerald-500" />
-            <span>Logo yang diupload di atas otomatis digunakan sebagai ikon APK saat build di server (Build APK) maupun di project ZIP.</span>
+            <span>يُستخدم الشعار المرفوع عند بناء التطبيق أو تنزيل مشروع ZIP.</span>
           </div>
         </div>
       </div>
 
       {/* Fallback: ZIP download */}
-      <details className="rounded-xl border border-slate-700/40 bg-slate-900/30 overflow-hidden group">
-        <summary className="flex items-center justify-between px-4 py-3 cursor-pointer text-xs text-slate-500 hover:text-slate-400 select-none">
-          <span>Alternatif: Download project ZIP untuk build manual (GitHub Actions / Android Studio)</span>
+      <details className="rounded-xl border border-border bg-card overflow-hidden group">
+        <summary className="flex items-center justify-between px-4 py-3 cursor-pointer text-xs text-muted-foreground hover:text-muted-foreground select-none">
+          <span>خيارات متقدمة: تنزيل مشروع ZIP للبناء اليدوي (GitHub Actions / Android Studio)</span>
           <ChevronDown className="w-3.5 h-3.5 group-open:rotate-180 transition-transform" />
         </summary>
         <div className="px-4 pb-4 grid grid-cols-2 sm:grid-cols-4 gap-2">
@@ -902,9 +930,9 @@ export default function DownloadApkPage() {
             <a
               key={r.key}
               href={`/api/admin/download-apk?role=${r.key}`}
-              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium text-slate-400 hover:text-white border border-slate-700/50 hover:border-slate-600 bg-slate-800/50 hover:bg-slate-800 transition"
+              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium text-muted-foreground hover:text-white border border-border hover:border-border bg-muted hover:bg-slate-800 transition"
             >
-              <Download className="w-3 h-3" />{r.label.split(' ').pop()}
+              <Download className="w-3 h-3" />{APK_ROLE_LABELS[r.key]}
             </a>
           ))}
         </div>
