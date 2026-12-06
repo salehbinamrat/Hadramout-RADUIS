@@ -5,21 +5,25 @@ set -Eeuo pipefail
 umask 077
 [ "${GITHUB_ACTIONS:-}" = true ] && [ -f /etc/debian_version ] && [ "$(id -u)" = 0 ] || exit 2
 [ ! -d /var/www/salfanet-radius ] && [ "$(ps -p 1 -o comm=)" != systemd ] || exit 2
-ROOT=$(pwd)
+ROOT=$(pwd -P)
+# Checkout sets safe.directory in a temporary HOME that is not retained by the
+# container's next step. Trust only this exact CI checkout, never a wildcard.
+[ -n "${GITHUB_WORKSPACE:-}" ] && [ "$ROOT" = "$(realpath "$GITHUB_WORKSPACE")" ] && [ -d "$ROOT/.git" ] || exit 2
+git config --global --add safe.directory "$ROOT"
 tool="$ROOT/frontend/vps-install/safe-update"
 source "$tool/http-health.sh"
 DIR=$(mktemp -d)
 export PM2_HOME="$DIR/pm2"
 radius_pid=
 cleanup() {
-  pm2 kill >/dev/null 2>&1 || true
+  if [ -S "$PM2_HOME/rpc.sock" ]; then pm2 kill >/dev/null 2>&1 || true;fi
   if [ -f "$DIR/nginx.pid" ]; then nginx -p "$DIR/" -c "$DIR/nginx.conf" -s quit >/dev/null 2>&1 || true;fi
   if [ -n "$radius_pid" ]; then kill "$radius_pid" 2>/dev/null || true;wait "$radius_pid" 2>/dev/null || true;fi
   rm -rf -- "$DIR"
 }
 trap cleanup EXIT
-trap 'echo "Runtime fixture failed at line $LINENO" >&2;pm2 list || true;pm2 logs --nostream --lines 15 || true' ERR
-target=$(git rev-parse HEAD)
+trap 'echo "Runtime fixture failed at line $LINENO" >&2; if [ -S "$PM2_HOME/rpc.sock" ]; then pm2 list || true;pm2 logs --nostream --lines 15 || true;fi' ERR
+target=$(git -C "$ROOT" rev-parse HEAD)
 [[ "$target" =~ ^[a-f0-9]{40}$ ]]
 export NEXTAUTH_SECRET="$(openssl rand -hex 32)"
 export CRON_SECRET="$(openssl rand -hex 32)"
