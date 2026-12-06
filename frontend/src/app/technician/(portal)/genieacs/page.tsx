@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { Server, Search, RefreshCw, Loader2, Wifi, WifiOff, Eye, X, Power, Pencil, Check, ChevronRight } from 'lucide-react';
 import { Pagination } from '@/components/Pagination';
 import { useToast } from '@/components/cyberpunk/CyberToast';
@@ -10,6 +10,8 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { formatWIB } from '@/lib/timezone';
 import { showConfirm } from '@/lib/sweetalert';
 import { apiTechnician } from '@/lib/api/client';
+import { createMonitorRequestGate } from '@/lib/monitor-request-gate';
+import { validGenieDeviceList, validGenieDeviceDetail, genieTaskMessage } from '@/lib/genieacs-field-response';
 
 interface GenieACSDevice {
   _id: string;
@@ -75,69 +77,108 @@ export default function TechnicianGenieACSPage() {
   const [filterStatus, setFilterStatus] = useState<'all' | 'online' | 'offline'>('all');
   const [filterManufacturer, setFilterManufacturer] = useState<string>('all');
   const [devicesError, setDevicesError] = useState<string | null>(null);
+  const listGate = useRef(createMonitorRequestGate()).current;
+  const detailGate = useRef(createMonitorRequestGate()).current;
+  const activeDevice = useRef<string | null>(null);
+  const operationLock = useRef(false);
   const PAGE_SIZE = 20;
 
   const fetchDevices = useCallback(async () => {
+    const request = listGate.begin();
+    if (request === null) return;
     setLoading(true);
     setDevicesError(null);
     try {
-      const [devData, settData] = await Promise.all([
-        apiTechnician<{ devices?: GenieACSDevice[] }>('/api/technician/genieacs/devices').catch((e: unknown) => { throw e; }),
-        apiTechnician<{ settings?: { host?: string } }>('/api/technician/genieacs').catch(() => null),
-      ]);
-      if (settData) {
-        setIsConfigured(!!settData?.settings?.host);
+      const settData = await apiTechnician<{ settings: { host?: string } | null }>('/api/technician/genieacs');
+      if (!listGate.current(request)) return;
+      if (settData.settings === null) {
+        setIsConfigured(false);
+        setDevices([]);
+        return;
       }
-      setDevices(devData.devices || []);
+      if (!settData.settings?.host) throw new Error('استجابة إعدادات GenieACS غير صالحة');
+      setIsConfigured(true);
+      const devData = await apiTechnician<{ success: boolean; devices?: GenieACSDevice[]; error?: string }>('/api/technician/genieacs/devices');
+      if (!listGate.current(request)) return;
+      if (!validGenieDeviceList(devData)) throw new Error(devData.error || 'استجابة الأجهزة غير صالحة');
+      setDevices(devData.devices!);
     } catch (e: unknown) {
-      setDevicesError(e instanceof Error ? e.message : 'Gagal memuat daftar perangkat');
+      if (!listGate.current(request)) return;
+      setDevicesError(e instanceof Error ? e.message : 'تعذر تحميل قائمة الأجهزة');
       addToast({ type: 'error', title: t('techPortal.failedLoadDevices') });
     } finally {
-      setLoading(false);
+      if (listGate.finish(request)) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => { fetchDevices(); }, [fetchDevices]);
+  useEffect(() => { fetchDevices(); return () => { listGate.invalidate(); detailGate.invalidate(); activeDevice.current = null; }; }, [fetchDevices, listGate, detailGate]);
+
+  const closeDetail = () => {
+    activeDevice.current = null;
+    detailGate.invalidate();
+    setDetailDevice(null);
+    setLoadingDetail(false);
+    setWifiEdit(null);
+  };
 
   const handleViewDetail = async (deviceId: string) => {
+    const request = detailGate.begin();
+    if (request === null) return;
+    activeDevice.current = deviceId;
+    setWifiEdit(null);
     setLoadingDetail(true);
     setDetailDevice(null);
     try {
-      const data = await apiTechnician<{ device?: DeviceDetail } & Partial<DeviceDetail>>(`/api/technician/genieacs/devices/${encodeURIComponent(deviceId)}`);
-      setDetailDevice(data.device ?? (data as DeviceDetail));
+      const data = await apiTechnician<{ success: boolean; device?: DeviceDetail }>(`/api/technician/genieacs/devices/${encodeURIComponent(deviceId)}`);
+      if (!detailGate.current(request) || activeDevice.current !== deviceId) return;
+      if (!validGenieDeviceDetail(data, deviceId)) throw new Error('استجابة تفاصيل الجهاز غير صالحة');
+      setDetailDevice(data.device!);
     } catch {
-      addToast({ type: 'error', title: t('techPortal.failedLoadDetail') });
+      if (detailGate.current(request)) addToast({ type: 'error', title: t('techPortal.failedLoadDetail') });
     } finally {
-      setLoadingDetail(false);
+      if (detailGate.finish(request)) setLoadingDetail(false);
     }
   };
 
   const handleReboot = async (deviceId: string) => {
-    if (!(await showConfirm(t('techPortal.rebootConfirm')))) return;
+    if (operationLock.current) return;
+    operationLock.current = true;
+    try {
+      if (!(await showConfirm(t('techPortal.rebootConfirm')))) return;
+    } catch {
+      return;
+    } finally {
+      operationLock.current = false;
+    }
+    if (operationLock.current) return;
+    operationLock.current = true;
     setRebootingId(deviceId);
     try {
-      const data = await apiTechnician<{ success: boolean; error?: string }>(`/api/technician/genieacs/devices/${encodeURIComponent(deviceId)}`, {
+      const data = await apiTechnician<{ success: boolean; queued?: boolean; error?: string }>(`/api/technician/genieacs/devices/${encodeURIComponent(deviceId)}`, {
         method: 'POST',
         body: JSON.stringify({ action: 'reboot' }),
       });
       if (data.success) {
-        addToast({ type: 'success', title: t('techPortal.rebootSuccess') });
+        addToast({ type: 'success', title: genieTaskMessage(data.queued === true) });
       } else {
         addToast({ type: 'error', title: t('techPortal.rebootFailed'), description: data.error });
       }
     } catch {
       addToast({ type: 'error', title: t('techPortal.rebootFailed') });
     } finally {
+      operationLock.current = false;
       setRebootingId(null);
     }
   };
 
   const handleSaveWifi = async () => {
-    if (!wifiEdit) return;
+    if (!wifiEdit || operationLock.current || activeDevice.current !== wifiEdit.deviceId) return;
+    const edit = wifiEdit;
+    operationLock.current = true;
     setSavingWifi(true);
     try {
-      const data = await apiTechnician<{ success: boolean; error?: string }>(`/api/technician/genieacs/devices/${encodeURIComponent(wifiEdit.deviceId)}`, {
+      const data = await apiTechnician<{ success: boolean; queued?: boolean; error?: string }>(`/api/technician/genieacs/devices/${encodeURIComponent(wifiEdit.deviceId)}`, {
         method: 'POST',
         body: JSON.stringify({
           action: 'setWifi',
@@ -147,16 +188,18 @@ export default function TechnicianGenieACSPage() {
         }),
       });
       if (data.success) {
-        addToast({ type: 'success', title: t('techPortal.wifiSaved') });
-        setWifiEdit(null);
-        // Refresh detail
-        if (detailDevice) handleViewDetail(detailDevice._id);
+        addToast({ type: 'success', title: genieTaskMessage(data.queued === true) });
+        if (activeDevice.current === edit.deviceId) {
+          setWifiEdit(null);
+          if (!data.queued) void handleViewDetail(edit.deviceId);
+        }
       } else {
         addToast({ type: 'error', title: t('techPortal.wifiFailed'), description: data.error });
       }
     } catch {
       addToast({ type: 'error', title: t('techPortal.wifiFailed') });
     } finally {
+      operationLock.current = false;
       setSavingWifi(false);
     }
   };
@@ -189,11 +232,12 @@ export default function TechnicianGenieACSPage() {
     return formatWIB(d, 'dd/MM/yyyy HH:mm');
   };
 
-  if (!isConfigured && !loading) {
+  if (!isConfigured && !loading && !devicesError) {
     return (
       <div className="p-4 lg:p-6 text-center py-20 text-muted-foreground/70">
         <Server className="w-12 h-12 mx-auto mb-3 opacity-30" />
         <p className="text-sm font-medium">{t('techPortal.genieacsNotConfigured')}</p>
+        <button type="button" onClick={fetchDevices} className="mt-3 text-sm underline">إعادة المحاولة</button>
       </div>
     );
   }
@@ -211,7 +255,7 @@ export default function TechnicianGenieACSPage() {
             <p className="text-xs text-muted-foreground">{filtered.length} / {devices.length} {t('techPortal.devices')}</p>
           </div>
         </div>
-        <button onClick={fetchDevices} title="Perbarui Data" className="p-2 bg-slate-100 dark:bg-muted border border-border rounded-xl hover:bg-slate-200 dark:hover:bg-primary/10 transition">
+        <button onClick={fetchDevices} title="تحديث البيانات" aria-label="تحديث البيانات" className="p-2 bg-slate-100 dark:bg-muted border border-border rounded-xl hover:bg-slate-200 dark:hover:bg-primary/10 transition">
           <RefreshCw className={`w-4 h-4 text-muted-foreground ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -231,7 +275,7 @@ export default function TechnicianGenieACSPage() {
               onClick={() => handleFilterChange(s)}
               className={`px-3 py-1 rounded-lg text-xs font-semibold transition ${filterStatus === s ? 'bg-brand-500 text-white shadow' : 'text-muted-foreground hover:bg-slate-100 dark:hover:bg-primary/10'}`}
             >
-              {s === 'all' ? 'Semua' : s === 'online' ? 'Online' : 'Offline'}
+              {s === 'all' ? 'الكل' : s === 'online' ? 'متصل' : 'غير متصل'}
               {s !== 'all' && (
                 <span className="ml-1 opacity-70">({devices.filter(d => d.status === s).length})</span>
               )}
@@ -244,7 +288,7 @@ export default function TechnicianGenieACSPage() {
             onChange={e => handleFilterChange('all', e.target.value)}
             className="px-3 py-1.5 bg-card border border-border rounded-xl text-xs text-foreground/80 focus:outline-none focus:ring-2 focus:ring-brand-500/30"
           >
-            <option value="all">Semua Merk</option>
+            <option value="all">جميع الشركات المصنّعة</option>
             {manufacturers.map(m => (
               <option key={m} value={m}>{m}</option>
             ))}
@@ -260,10 +304,10 @@ export default function TechnicianGenieACSPage() {
       ) : devicesError ? (
         <div className="text-center py-20 text-destructive">
           <Server className="w-10 h-10 mx-auto mb-2 opacity-50" />
-          <p className="text-sm font-medium mb-1">Gagal memuat perangkat</p>
+          <p className="text-sm font-medium mb-1">تعذر تحميل الأجهزة</p>
           <p className="text-xs text-muted-foreground mb-4">{devicesError}</p>
           <button onClick={fetchDevices} className="px-4 py-2 rounded-xl bg-destructive text-white text-sm font-semibold hover:brightness-110">
-            Coba Lagi
+            إعادة المحاولة
           </button>
         </div>
       ) : filtered.length === 0 ? (
@@ -281,9 +325,9 @@ export default function TechnicianGenieACSPage() {
                   <th className="px-4 py-3 font-semibold text-muted-foreground">S/N</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">{t('techPortal.manufacturer')}</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">{t('techPortal.model')}</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">PPPoE User</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">مستخدم PPPoE</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">IP</th>
-                  <th className="px-4 py-3 font-semibold text-muted-foreground">RX Power</th>
+                  <th className="px-4 py-3 font-semibold text-muted-foreground">قدرة الاستقبال (RX)</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground">{t('techPortal.status')}</th>
                   <th className="px-4 py-3 font-semibold text-muted-foreground"></th>
                 </tr>
@@ -317,7 +361,7 @@ export default function TechnicianGenieACSPage() {
                       </button>
                       <button
                         onClick={() => handleReboot(d._id)}
-                        disabled={rebootingId === d._id}
+                        disabled={rebootingId !== null || savingWifi}
                         title={t('techPortal.reboot')}
                         className="p-1.5 hover:bg-red-50 dark:hover:bg-red-500/10 rounded-lg transition disabled:opacity-50"
                       >
@@ -380,7 +424,7 @@ export default function TechnicianGenieACSPage() {
                   </button>
                   <button
                     onClick={() => handleReboot(d._id)}
-                    disabled={rebootingId === d._id}
+                    disabled={rebootingId !== null || savingWifi}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2.5 min-h-[44px] text-xs font-semibold bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-500/20 rounded-xl hover:bg-red-100 dark:hover:bg-red-500/20 transition disabled:opacity-50"
                   >
                     {rebootingId === d._id
@@ -406,7 +450,7 @@ export default function TechnicianGenieACSPage() {
 
       {/* Detail Modal */}
       {(detailDevice || loadingDetail) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 dark:bg-black/60 backdrop-blur-sm p-4" onClick={() => { setDetailDevice(null); setLoadingDetail(false); setWifiEdit(null); }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 dark:bg-black/60 backdrop-blur-sm p-4" onClick={() => { closeDetail(); }}>
           <div className="bg-card border border-border rounded-[20px] w-full max-w-lg max-h-[85vh] overflow-y-auto shadow-lg" onClick={e => e.stopPropagation()}>
             {loadingDetail ? (
               <div className="flex items-center justify-center py-20">
@@ -419,7 +463,7 @@ export default function TechnicianGenieACSPage() {
                     <h2 className="text-base font-bold text-foreground">{detailDevice.model}</h2>
                     <p className="text-xs text-muted-foreground">{detailDevice.serialNumber}</p>
                   </div>
-                  <button onClick={() => { setDetailDevice(null); setWifiEdit(null); }} className="p-1.5 hover:bg-slate-100 dark:hover:bg-primary/10 rounded-lg transition" aria-label="Tutup">
+                  <button onClick={() => { closeDetail(); }} className="p-1.5 hover:bg-slate-100 dark:hover:bg-primary/10 rounded-lg transition" aria-label="إغلاق">
                     <X className="w-5 h-5 text-slate-500" />
                   </button>
                 </div>
@@ -429,7 +473,7 @@ export default function TechnicianGenieACSPage() {
                     <p className="text-xs font-bold text-foreground/80 mb-2">{t('techPortal.deviceActions')}</p>
                     <button
                       onClick={() => handleReboot(detailDevice._id)}
-                      disabled={rebootingId === detailDevice._id}
+                      disabled={rebootingId !== null || savingWifi}
                       className="flex items-center gap-2 px-4 py-2 text-sm font-semibold bg-red-50 dark:bg-red-500/10 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-500/30 rounded-xl hover:bg-red-100 dark:hover:bg-red-500/20 transition disabled:opacity-50"
                     >
                       {rebootingId === detailDevice._id
@@ -491,11 +535,11 @@ export default function TechnicianGenieACSPage() {
                         [t('techPortal.model'), detailDevice.model],
                         ['TR-069 IP', detailDevice.tr069IP],
                         ['MAC', detailDevice.macAddress],
-                        ['TX Power', detailDevice.txPower],
-                        ['PON Mode', detailDevice.ponMode],
-                        [t('techPortal.uptime') || 'Uptime', detailDevice.uptime],
-                        ['Software', detailDevice.softwareVersion],
-                        ['Hardware', detailDevice.hardwareVersion],
+                        ['قدرة الإرسال (TX)', detailDevice.txPower],
+                        ['وضع PON', detailDevice.ponMode],
+                        [t('techPortal.uptime') || 'مدة التشغيل', detailDevice.uptime],
+                        ['البرمجيات', detailDevice.softwareVersion],
+                        ['العتاد', detailDevice.hardwareVersion],
                         ['LAN IP', detailDevice.lanIP],
                         [t('techPortal.lastInform'), formatDate(detailDevice.lastInform)],
                       ].map(([label, value]) => (
@@ -505,7 +549,7 @@ export default function TechnicianGenieACSPage() {
                         </div>
                       ))}
                       <div>
-                        <p className="text-muted-foreground/70">RX Power</p>
+                        <p className="text-muted-foreground/70">قدرة الاستقبال (RX)</p>
                         <p className={`font-medium font-mono break-all ${parseFloat(detailDevice.rxPower) > -25 ? 'text-green-600 dark:text-green-400' : parseFloat(detailDevice.rxPower) > -28 ? 'text-yellow-600 dark:text-yellow-400' : 'text-red-600 dark:text-red-400'}`}>
                           {detailDevice.rxPower || '-'}
                         </p>
@@ -527,7 +571,7 @@ export default function TechnicianGenieACSPage() {
                               </div>
                               <div className="flex items-center gap-1.5">
                                 <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${w.enabled ? 'bg-green-500/10 text-green-600' : 'bg-red-500/10 text-red-600'}`}>
-                                  {w.enabled ? 'ON' : 'OFF'}
+                                  {w.enabled ? 'مفعّل' : 'معطّل'}
                                 </span>
                                 <button
                                   onClick={() => setWifiEdit(
@@ -562,7 +606,7 @@ export default function TechnicianGenieACSPage() {
                                     value={wifiEdit.wifiPassword}
                                     onChange={e => setWifiEdit({ ...wifiEdit, wifiPassword: e.target.value })}
                                     className="mt-1 w-full px-2.5 py-1.5 text-xs bg-card border border-border rounded-lg text-foreground focus:ring-1 focus:ring-brand-500/40 outline-none"
-                                    placeholder="password"
+                                    placeholder="كلمة المرور"
                                   />
                                 </div>
                                 <div className="flex gap-2 pt-1">
@@ -574,7 +618,7 @@ export default function TechnicianGenieACSPage() {
                                   </button>
                                   <button
                                     onClick={handleSaveWifi}
-                                    disabled={savingWifi || (!wifiEdit.ssid && !wifiEdit.wifiPassword)}
+                                    disabled={savingWifi || rebootingId !== null || (!wifiEdit.ssid && !wifiEdit.wifiPassword)}
                                     className="flex-1 flex items-center justify-center gap-1.5 py-2.5 min-h-[44px] text-xs font-bold ao-gradient-primary hover:brightness-110 text-white rounded-xl transition disabled:opacity-50"
                                   >
                                     {savingWifi ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
@@ -597,7 +641,7 @@ export default function TechnicianGenieACSPage() {
                         {detailDevice.connectedDevices.map((h, i) => (
                           <div key={i} className="flex items-center justify-between bg-input/50 rounded-lg px-3 py-1.5 text-xs">
                             <div className="min-w-0 flex-1">
-                              <p className="font-medium text-foreground truncate">{h.hostName || 'Unknown'}</p>
+                              <p className="font-medium text-foreground truncate">{h.hostName || 'غير معروف'}</p>
                               <p className="text-muted-foreground/70">{h.ipAddress !== '-' ? h.ipAddress + '  ' : ''}{h.macAddress}</p>
                             </div>
                             <div className="text-right ml-2">

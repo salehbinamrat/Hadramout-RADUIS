@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { validGenieDeviceList, validGenieDeviceDetail, genieTaskMessage } from '../src/lib/genieacs-field-response.ts';
 import { validMonitorStats } from '../src/lib/monitor-summary.ts';
 import { validCustomerCoordinates, parseCustomerCoordinates } from '../src/lib/customer-map-coordinates.ts';
 import { createMonitorRequestGate } from '../src/lib/monitor-request-gate.ts';
@@ -2031,4 +2032,23 @@ test('technician general monitor displays freshness and existing limits without 
   for (const term of ['requestGate.begin(isPoll)', 'requestGate.current(request)', 'requestGate.finish(request)', 'requestGate.invalidate()', 'validMonitorStats(data.stats)', 'setLoadError(true)', 'setLoadError(false)', 'lastRefresh ? s.value', 'lastRefresh && !loadError', 'setInterval(() => loadData(true), 30000)', 'stats.online > sessions.length', 'stats.isolated > isolatedCustomers.length', 'حد العرض 300', 'حد العرض 100', 'آخر تحديث ناجح', 'إعادة المحاولة', 'UnreachableNotice', '[401, 403].includes(error.status)', 'setLastRefresh(null)']) assert.ok(page.includes(term), term);
   const route = read('backend/src/app/api/technician/monitor/route.ts');
   for (const term of ['verifyTechnician(req)', 'getConnectivitySnapshot()', "offlineWhere(snap, 'offline')", "offlineWhere(snap, 'unknown')", 'take: 100', '.slice(0, 300)', "'Cache-Control': 'private, no-store'"]) assert.ok(route.includes(term), term);
+});
+
+
+test('GenieACS response validation distinguishes empty success, upstream failure and mismatched detail', () => {
+  assert.equal(validGenieDeviceList({ success: true, devices: [] }), true);
+  assert.equal(validGenieDeviceList({ success: true, devices: [{ _id: 'A' }] }), true);
+  for (const data of [null, {}, { success: false, devices: [] }, { success: true, devices: null }, { success: true, devices: [{ _id: '' }] }]) assert.equal(validGenieDeviceList(data), false);
+  const detail = { success: true, device: { _id: 'A', pppoeStatus: '-', wlanConfigs: [], connectedDevices: [] } };
+  assert.equal(validGenieDeviceDetail(detail, 'A'), true);
+  assert.equal(validGenieDeviceDetail(detail, 'B'), false);
+  assert.equal(validGenieDeviceDetail({ ...detail, success: false }, 'A'), false);
+  assert.match(genieTaskMessage(true), /الانتظار/);
+  assert.match(genieTaskMessage(false), /تحقق/);
+});
+test('technician GenieACS keeps authorization and explicit commands while guarding device responses', () => {
+  const page = read('frontend/src/app/technician/(portal)/genieacs/page.tsx');
+  for (const term of ['listGate.current(request)', 'detailGate.current(request)', 'detailGate.invalidate()', 'activeDevice.current !== deviceId', 'validGenieDeviceList(devData)', 'validGenieDeviceDetail(data, deviceId)', '!isConfigured && !loading && !devicesError', 'operationLock.current = true', 'genieTaskMessage(data.queued === true)', 'activeDevice.current === edit.deviceId', 'showConfirm(', "action: 'reboot'", "action: 'setWifi'", 'encodeURIComponent(deviceId)']) assert.ok(page.includes(term), term);
+  const route = read('backend/src/app/api/technician/genieacs/devices/[deviceId]/route.ts');
+  for (const term of ['verifyTechnician(req)', 'queued: response.status === 202', 'Array.isArray(devicesRaw)', 'String(devicesRaw[0]?._id', "name: 'reboot'", "name: 'setParameterValues'", 'logActivity(', 'idx < 1 || idx > 8', "'Cache-Control': 'private, no-store'"]) assert.ok(route.includes(term), term);
 });
