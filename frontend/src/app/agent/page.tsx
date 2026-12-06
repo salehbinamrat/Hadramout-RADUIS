@@ -105,9 +105,9 @@ export default function AgentLoginPage() {
       router.push('/agent/dashboard');
     } catch (error) {
       if (error instanceof ApiError) {
-        setError(error.message || 'Kode OTP salah');
+        setError(error.message || 'رمز التحقق غير صحيح');
       } else {
-        setError('Terjadi kesalahan. Silakan coba lagi.');
+        setError('حدث خطأ. يرجى المحاولة مجددًا.');
       }
     } finally {
       setLoading(false);
@@ -131,15 +131,15 @@ export default function AgentLoginPage() {
         <div className="absolute top-[-50px] right-[-50px] w-40 h-40 bg-white/10 rounded-full pointer-events-none" />
         <div className="absolute bottom-[-30px] left-[-30px] w-28 h-28 bg-white/5 rounded-full pointer-events-none" />
         <div className="relative z-10">
-          <span className="text-xs font-semibold text-indigo-200">Portal Agen</span>
+          <span className="text-xs font-semibold text-indigo-200">بوابة الموزعين</span>
           <h1 className="text-3xl font-extrabold text-white mt-1 leading-tight">
             {companyName}
           </h1>
           <p className="text-sm text-indigo-100/80 mt-2 leading-relaxed">
-            Kelola penjualan voucher, pantau komisi, dan daftarkan pelanggan di wilayah Anda.
+            أدر مبيعات الكروت وتابع العمولات وسجل المشتركين في منطقتك.
           </p>
           <div className="flex flex-wrap gap-2 mt-4">
-            {['Komisi Realtime', 'Voucher Hotspot', 'Rekap Penjualan'].map(f => (
+            {['العمولات المباشرة', 'كروت Hotspot', 'ملخص المبيعات'].map(f => (
               <span key={f} className="text-xs font-medium bg-white/20 text-white px-3 py-1 rounded-full">{f}</span>
             ))}
           </div>
@@ -153,7 +153,7 @@ export default function AgentLoginPage() {
 
           {/* Subtitle */}
           <p className="text-center text-sm text-indigo-600 dark:text-indigo-400 font-semibold mb-6">
-            {step === 'otp' ? 'Verifikasi Kode OTP' : t('agent.portal.loginSubtitle')}
+            {step === 'otp' ? 'التحقق من رمز OTP' : t('agent.portal.loginSubtitle')}
           </p>
 
           {/* Error */}
@@ -187,7 +187,7 @@ export default function AgentLoginPage() {
               className="w-full py-3 ao-gradient-primary hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition shadow-sm flex items-center justify-center gap-2"
             >
               {loading ? (
-                <><Loader2 className="w-4 h-4 animate-spin" />{t('agent.portal.loggingIn')}...</>
+                <><Loader2 className="w-4 h-4 animate-spin" />{t('agent.portal.loggingIn')}</>
               ) : (
                 <><LogIn className="w-4 h-4" />{t('agent.portal.login')}</>
               )}
@@ -212,8 +212,8 @@ export default function AgentLoginPage() {
               />
             </div>
             <p className="text-xs text-center text-gray-400 dark:text-slate-500">
-              Kode dikirim ke <strong className="text-indigo-600 dark:text-indigo-400">{phone}</strong>
-              <br />Berlaku {expiresIn} menit
+              أُرسل الرمز إلى <strong className="text-indigo-600 dark:text-indigo-400">{phone}</strong>
+              <br />صالح لمدة {expiresIn} دقيقة
             </p>
 
             <div className="flex gap-3">
@@ -230,7 +230,7 @@ export default function AgentLoginPage() {
                 disabled={loading || otp.length !== 6}
                 className="flex-[2] py-3 ao-gradient-primary hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2"
               >
-                {loading ? <><Loader2 className="w-4 h-4 animate-spin" />Memverifikasi...</> : <>Verifikasi<ArrowRight className="w-4 h-4" /></>}
+                {loading ? <><Loader2 className="w-4 h-4 animate-spin" />جارٍ التحقق...</> : <>تحقق<ArrowRight className="w-4 h-4" /></>}
               </button>
             </div>
 
@@ -240,7 +240,7 @@ export default function AgentLoginPage() {
               disabled={loading}
               className="w-full text-xs text-muted-foreground hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
             >
-              Kirim Ulang Kode
+              إعادة إرسال الرمز
             </button>
           </form>
           )}
@@ -271,14 +271,14 @@ export default function AgentLoginPage() {
 
         <div className="max-w-[calc(100%-2rem)] sm:max-w-lg w-full relative z-10">
           <div className="mb-2">
-            <span className="text-xs font-semibold text-indigo-500 dark:text-indigo-400">Portal Agen</span>
+            <span className="text-xs font-semibold text-indigo-500 dark:text-indigo-400">بوابة الموزعين</span>
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight mb-1 text-foreground">
             {companyName}
           </h1>
           <div className="mb-4 h-1.5 w-28 rounded-full bg-indigo-600" />
           <p className="text-base text-muted-foreground mb-8 leading-relaxed">
-            Portal agen resmi untuk mengelola penjualan voucher, memantau komisi, dan mendaftarkan pelanggan baru di wilayah Anda.
+            بوابة الموزعين الرسمية لإدارة مبيعات الكروت ومتابعة العمولات وتسجيل المشتركين الجدد في منطقتك.
           </p>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
@@ -286,30 +286,30 @@ export default function AgentLoginPage() {
               <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/40 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">Komisi Realtime</p>
-              <p className="text-xs text-muted-foreground leading-snug">Pantau komisi secara langsung</p>
+              <p className="text-sm font-bold text-foreground mb-1">العمولات المباشرة</p>
+              <p className="text-xs text-muted-foreground leading-snug">متابعة العمولات مباشرةً</p>
             </div>
             <div className="bg-card rounded-2xl p-4 shadow-sm border border-border text-center">
               <div className="w-10 h-10 bg-violet-100 dark:bg-violet-900/40 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-violet-600 dark:text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 5v2m0 4v2m0 4v2M5 5a2 2 0 00-2 2v3a2 2 0 110 4v3a2 2 0 002 2h14a2 2 0 002-2v-3a2 2 0 110-4V7a2 2 0 00-2-2H5z" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">Voucher Hotspot</p>
-              <p className="text-xs text-muted-foreground leading-snug">Jual voucher harga agen</p>
+              <p className="text-sm font-bold text-foreground mb-1">كروت Hotspot</p>
+              <p className="text-xs text-muted-foreground leading-snug">بيع الكروت بسعر الموزع</p>
             </div>
             <div className="bg-card rounded-2xl p-4 shadow-sm border border-border text-center">
               <div className="w-10 h-10 bg-purple-100 dark:bg-purple-900/40 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-purple-600 dark:text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">Rekap Penjualan</p>
-              <p className="text-xs text-muted-foreground leading-snug">Laporan harian &amp; bulanan</p>
+              <p className="text-sm font-bold text-foreground mb-1">ملخص المبيعات</p>
+              <p className="text-xs text-muted-foreground leading-snug">تقارير يومية وشهرية</p>
             </div>
           </div>
 
           <div className="space-y-3">
             {[
-              { color: 'bg-indigo-500', text: 'Deposit Agent - Kelola saldo deposit untuk pembelian voucher' },
-              { color: 'bg-violet-500', text: 'Kelola Voucher - Cetak dan distribusikan voucher ke pelanggan' },
-              { color: 'bg-purple-500', text: 'Monitor Pelanggan - Pantau pelanggan yang didaftarkan lewat akun Anda' },
+              { color: 'bg-indigo-500', text: 'رصيد الموزع — إدارة الإيداعات لشراء الكروت' },
+              { color: 'bg-violet-500', text: 'إدارة الكروت — طباعة الكروت وتوزيعها على المشتركين' },
+              { color: 'bg-purple-500', text: 'متابعة المشتركين — متابعة المسجلين عبر حسابك' },
             ].map((item, i) => (
               <div key={i} className="flex items-center gap-3 bg-card/70 rounded-xl px-4 py-3 border border-border">
                 <span className={`w-2 h-2 rounded-full flex-shrink-0 ${item.color}`} />
