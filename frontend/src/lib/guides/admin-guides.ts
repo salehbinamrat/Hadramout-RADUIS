@@ -35,122 +35,122 @@ export interface SetupStep {
 /** First-time setup, in the order the parts depend on each other. */
 export const SETUP_STEPS: SetupStep[] = [
   {
-    title: 'Login pertama dan ganti password',
+    title: 'تسجيل الدخول الأول وتغيير كلمة المرور',
     detail:
-      'Buka alamat panel di browser, misalnya http://IP-SERVER/admin/login. Akun bawaan instalasi baru adalah username superadmin dengan password admin123. Segera ganti password itu: buka Admin & Role, edit akun superadmin, isi password baru lalu simpan. Selama masih memakai password bawaan, siapa pun yang tahu alamat panel bisa masuk.',
-    links: [{ label: 'Admin & Role', href: '/admin/management' }],
+      'افتح عنوان اللوحة في المتصفح، مثل http://IP-SERVER/admin/login. الحساب الافتراضي للتثبيت الجديد هو superadmin وكلمة مروره admin123. غيّر كلمة المرور فورًا: افتح إدارة المستخدمين والأدوار، وعدّل حساب superadmin، وأدخل كلمة مرور جديدة ثم احفظ. ما دامت كلمة المرور الافتراضية مستخدمة، يستطيع من يعرف عنوان اللوحة تسجيل الدخول.',
+    links: [{ label: 'إدارة المستخدمين والأدوار', href: '/admin/management' }],
   },
   {
-    title: 'Pastikan instalasi sehat',
+    title: 'التحقق من سلامة التثبيت',
     detail:
-      'Buka Sistem & Pembaruan untuk melihat versi yang terpasang, dan Cron Jobs untuk memastikan jadwal otomatis berjalan. Pop-up Update tersedia muncul untuk Super Admin bila ada versi baru di GitHub. Cadangkan database sebelum memperbarui.',
+      'افتح النظام والتحديثات لمعرفة الإصدار المثبت، والمهام المجدولة للتأكد من عمل الجدولة التلقائية. تظهر نافذة توفر التحديث للمسؤول العام عند وجود إصدار جديد في GitHub. أنشئ نسخة احتياطية لقاعدة البيانات قبل التحديث.',
     links: [
-      { label: 'Sistem & Pembaruan', href: '/admin/system' },
-      { label: 'Cron Jobs', href: '/admin/settings/cron' },
+      { label: 'النظام والتحديثات', href: '/admin/system' },
+      { label: 'المهام المجدولة', href: '/admin/settings/cron' },
     ],
   },
   {
-    title: 'Isi profil perusahaan',
+    title: 'إعداد بيانات الشركة',
     detail:
-      'Nama, logo, telepon, Base URL (alamat panel yang dipakai di link bayar dan pesan), zona waktu, dan berapa hari sebelum jatuh tempo tagihan dibuat. Base URL yang salah membuat link pembayaran di WhatsApp tidak bisa dibuka pelanggan.',
-    links: [{ label: 'Profil Perusahaan', href: '/admin/settings/company' }],
+      'أدخل الاسم والشعار والهاتف وعنوان Base URL (عنوان اللوحة المستخدم في روابط الدفع والرسائل) والمنطقة الزمنية وعدد الأيام التي تسبق الاستحقاق لإنشاء الفواتير. إذا كان Base URL غير صحيح فلن يستطيع المشتركون فتح روابط الدفع المرسلة عبر واتساب.',
+    links: [{ label: 'بيانات الشركة', href: '/admin/settings/company' }],
   },
   {
-    title: 'Sambungkan router MikroTik (NAS)',
+    title: 'ربط راوتر MikroTik (NAS)',
     detail:
-      'Bila router tidak punya IP publik atau berada di jaringan lain, buat VPN dulu. Lalu tambahkan router, klik Test & Simpan, buat RADIUS Script dan tempel di terminal MikroTik. Tanpa langkah ini pelanggan tidak bisa login PPPoE atau hotspot.',
+      'إذا لم يكن للراوتر عنوان IP عام أو كان في شبكة أخرى، فأنشئ اتصال VPN أولًا. ثم أضف الراوتر واضغط اختبار وحفظ، وأنشئ برنامج إعداد RADIUS النصي والصقه في طرفية MikroTik. دون هذه الخطوة لن يستطيع المشتركون تسجيل الدخول عبر PPPoE أو Hotspot.',
     links: [
-      { label: 'VPN Server', href: '/admin/network/vpn-server' },
-      { label: 'VPN Client', href: '/admin/network/vpn-client' },
-      { label: 'Router / NAS', href: '/admin/network/routers' },
+      { label: 'خادم VPN', href: '/admin/network/vpn-server' },
+      { label: 'عميل VPN', href: '/admin/network/vpn-client' },
+      { label: 'الراوتر / NAS', href: '/admin/network/routers' },
     ],
   },
   {
-    title: 'Pastikan FreeRADIUS menjawab',
+    title: 'التحقق من استجابة FreeRADIUS',
     detail:
-      'Status harus Berjalan. Setelah ada pelanggan, uji login satu username di RadTest. Bila router ditolak, lihat Log Langsung: pesan "unknown client" berarti IP router belum cocok dengan yang terdaftar.',
+      'يجب أن تكون الخدمة قيد التشغيل. بعد إضافة مشترك، اختبر تسجيل الدخول باسم مستخدم واحد في RadTest. إذا رُفض الراوتر، راجع السجلات المباشرة؛ تشير رسالة "unknown client" إلى عدم مطابقة عنوان IP للراوتر المسجل.',
     links: [
-      { label: 'Status FreeRADIUS', href: '/admin/freeradius/status' },
+      { label: 'حالة FreeRADIUS', href: '/admin/freeradius/status' },
       { label: 'RadTest', href: '/admin/freeradius/radtest' },
     ],
   },
   {
-    title: 'Buat area dan paket internet',
+    title: 'إنشاء المناطق وباقات الإنترنت',
     detail:
-      'Area mengelompokkan pelanggan (dipakai juga untuk kolektor). Paket PPPoE berisi harga, kecepatan, dan masa berlaku; setiap paket menjadi group di RADIUS.',
+      'تُستخدم المناطق لتجميع المشتركين وتحديد نطاق عمل المحصلين. تتضمن باقات PPPoE السعر والسرعة ومدة الصلاحية، وتمثل كل باقة مجموعة في RADIUS.',
     links: [
-      { label: 'Area', href: '/admin/pppoe/areas' },
-      { label: 'Paket PPPoE', href: '/admin/pppoe/profiles' },
+      { label: 'المناطق', href: '/admin/pppoe/areas' },
+      { label: 'باقات PPPoE', href: '/admin/pppoe/profiles' },
     ],
   },
   {
-    title: 'Masukkan pelanggan',
+    title: 'إضافة المشتركين',
     detail:
-      'Tambah satu per satu atau import. Pilih Postpaid bila tagihan jatuh tempo pada tanggal tetap tiap bulan, Prepaid bila masa aktif mengikuti tanggal bayar.',
-    links: [{ label: 'Pelanggan PPPoE', href: '/admin/pppoe/users' }],
+      'أضف المشتركين فرديًا أو استوردهم. اختر الدفع الآجل (Postpaid) إذا كان الاستحقاق في تاريخ ثابت شهريًا، أو الدفع المسبق (Prepaid) إذا كانت مدة الصلاحية تتبع تاريخ الدفع.',
+    links: [{ label: 'مشتركو PPPoE', href: '/admin/pppoe/users' }],
   },
   {
-    title: 'Atur isolir',
+    title: 'تهيئة العزل',
     detail:
-      'Aktifkan auto isolir, tentukan masa tenggang, IP pool isolir, dan IP server. Lalu salin script di halaman Setup MikroTik ke router, agar pelanggan yang menunggak diarahkan ke halaman bayar.',
+      'فعّل العزل التلقائي وحدد فترة السماح ومجموعة عناوين IP للعزل وعنوان IP للخادم. ثم انسخ البرنامج النصي من صفحة إعداد MikroTik إلى الراوتر لتوجيه المشتركين المتأخرين عن السداد إلى صفحة الدفع.',
     links: [
-      { label: 'Pengaturan Isolasi', href: '/admin/settings/isolation' },
-      { label: 'Setup MikroTik', href: '/admin/settings/isolation/mikrotik' },
+      { label: 'إعدادات العزل', href: '/admin/settings/isolation' },
+      { label: 'إعداد MikroTik', href: '/admin/settings/isolation/mikrotik' },
     ],
   },
   {
-    title: 'Siapkan cara bayar',
+    title: 'إعداد طرق الدفع',
     detail:
-      'Aktifkan payment gateway (Midtrans, Xendit, Duitku, Tripay) atau QRIS Mandiri dari rekening sendiri, dan isi rekening bank untuk transfer manual.',
+      'فعّل بوابة الدفع (Midtrans أو Xendit أو Duitku أو Tripay) أو QRIS Mandiri من حسابك، وأدخل الحسابات المصرفية للتحويل اليدوي.',
     links: [
-      { label: 'Payment Gateway', href: '/admin/payment-gateway' },
-      { label: 'Rekening Bank', href: '/admin/payment/bank-accounts' },
+      { label: 'بوابات الدفع', href: '/admin/payment-gateway' },
+      { label: 'الحسابات المصرفية', href: '/admin/payment/bank-accounts' },
     ],
   },
   {
-    title: 'Hubungkan WhatsApp dan jadwal pengingat',
+    title: 'ربط واتساب وجدولة التذكيرات',
     detail:
-      'Tambah provider WhatsApp, periksa isi template, lalu atur hari dan jam pengingat tagihan. Email bisa diaktifkan sebagai saluran tambahan.',
+      'أضف مزود واتساب وراجع محتويات القوالب ثم حدد أيام وساعات تذكير الفواتير. يمكن تفعيل البريد الإلكتروني كقناة إضافية.',
     links: [
-      { label: 'WhatsApp', href: '/admin/settings/whatsapp' },
-      { label: 'Email', href: '/admin/settings/email' },
+      { label: 'واتساب', href: '/admin/settings/whatsapp' },
+      { label: 'البريد الإلكتروني', href: '/admin/settings/email' },
     ],
   },
   {
-    title: 'Hotspot dan agen (bila dipakai)',
-    detail: 'Buat profil hotspot dan template cetak, lalu generate voucher. Agen bisa menjual voucher dari saldonya sendiri.',
+    title: 'Hotspot والموزعون (عند الاستخدام)',
+    detail: 'أنشئ باقات Hotspot وقوالب الطباعة ثم ولّد الكروت. يستطيع الموزعون بيع الكروت من أرصدتهم الخاصة.',
     links: [
-      { label: 'Profil Hotspot', href: '/admin/hotspot/profile' },
-      { label: 'Voucher', href: '/admin/hotspot/voucher' },
-      { label: 'Agen', href: '/admin/hotspot/agent' },
+      { label: 'باقات Hotspot', href: '/admin/hotspot/profile' },
+      { label: 'الكروت', href: '/admin/hotspot/voucher' },
+      { label: 'الموزعون', href: '/admin/hotspot/agent' },
     ],
   },
   {
-    title: 'Tambahkan tim',
+    title: 'إضافة فريق العمل',
     detail:
-      'Staf kantor di Admin & Role, teknisi di Kelola Teknisi, kolektor di Kelola Kolektor. Setiap halaman itu menampilkan alamat login portalnya untuk dibagikan.',
+      'أضف موظفي المكتب في إدارة المستخدمين والأدوار، والفنيين في إدارة الفنيين، والمحصلين في إدارة المحصلين. تعرض كل صفحة عنوان دخول البوابة المخصصة للمشاركة.',
     links: [
-      { label: 'Admin & Role', href: '/admin/management' },
-      { label: 'Kelola Teknisi', href: '/admin/technicians' },
-      { label: 'Kelola Kolektor', href: '/admin/collectors' },
+      { label: 'إدارة المستخدمين والأدوار', href: '/admin/management' },
+      { label: 'إدارة الفنيين', href: '/admin/technicians' },
+      { label: 'إدارة المحصلين', href: '/admin/collectors' },
     ],
   },
   {
-    title: 'Amankan data',
+    title: 'حماية البيانات',
     detail:
-      'Aktifkan backup otomatis ke Telegram, buat satu backup database dan backup config FreeRADIUS, lalu aktifkan 2FA untuk akun admin.',
+      'فعّل النسخ الاحتياطي التلقائي عبر Telegram، وأنشئ نسخة احتياطية لقاعدة البيانات وتهيئة FreeRADIUS، ثم فعّل المصادقة الثنائية (2FA) لحساب الإدارة.',
     links: [
-      { label: 'Telegram Backup', href: '/admin/settings/telegram' },
-      { label: 'Database', href: '/admin/settings/database' },
-      { label: 'Backup FreeRADIUS', href: '/admin/freeradius/backup' },
-      { label: 'Keamanan (2FA)', href: '/admin/settings/security' },
+      { label: 'نسخ احتياطي عبر Telegram', href: '/admin/settings/telegram' },
+      { label: 'قاعدة البيانات', href: '/admin/settings/database' },
+      { label: 'نسخ FreeRADIUS احتياطيًا', href: '/admin/freeradius/backup' },
+      { label: 'الأمان (2FA)', href: '/admin/settings/security' },
     ],
   },
   {
-    title: 'Periksa jadwal otomatis',
+    title: 'التحقق من الجدولة التلقائية',
     detail:
-      'Tagihan bulanan, pengingat, isolir, dan backup berjalan dari Cron Jobs. Pastikan job yang dipakai dalam keadaan aktif dan riwayatnya tidak berisi error.',
-    links: [{ label: 'Cron Jobs', href: '/admin/settings/cron' }],
+      'تعمل الفواتير الشهرية والتذكيرات والعزل والنسخ الاحتياطي من خلال المهام المجدولة. تأكد من تفعيل المهام المستخدمة وعدم وجود أخطاء في سجلاتها.',
+    links: [{ label: 'المهام المجدولة', href: '/admin/settings/cron' }],
   },
 ];
 

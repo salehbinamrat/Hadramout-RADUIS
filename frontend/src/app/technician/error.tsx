@@ -23,13 +23,13 @@ export default function TechnicianError({
       <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center mb-4">
         <AlertTriangle className="w-8 h-8 text-red-500" />
       </div>
-      <h2 className="text-xl font-semibold mb-2">Terjadi Kesalahan</h2>
+      <h2 className="text-xl font-semibold mb-2">حدث خطأ</h2>
       <p className="text-sm text-muted-foreground mb-1 max-w-md">
-        Portal teknisi mengalami error.
+        حدث خطأ في بوابة الفنيين.
       </p>
       {error.digest && (
         <p className="text-xs text-muted-foreground/60 mb-4">
-          Error ID: {error.digest}
+          معرف الخطأ: {error.digest}
         </p>
       )}
       <div className="flex gap-3 mt-2">
@@ -38,14 +38,14 @@ export default function TechnicianError({
           className="inline-flex items-center gap-2 px-4 py-2 rounded-xl ao-gradient-primary text-white text-sm font-medium hover:brightness-110 transition-colors"
         >
           <RefreshCw className="w-4 h-4" />
-          Coba Lagi
+          إعادة المحاولة
         </button>
         <Link
           href="/technician/login"
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-border text-sm font-medium hover:bg-muted transition-colors"
         >
           <LogOut className="w-4 h-4" />
-          Login Ulang
+          إعادة تسجيل الدخول
         </Link>
       </div>
     </div>

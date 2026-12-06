@@ -61,18 +61,15 @@ export default function GuideHubPage() {
     <div className="mx-auto max-w-4xl space-y-8">
       <div>
         <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">
-          Pusat Panduan
+          مركز الأدلة
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Urutan menyiapkan Salfanet Radius dari awal, jalan keluar untuk
-          masalah umum, arti istilah, dan cara memakai setiap halaman. Panduan
-          halaman yang sedang dibuka juga bisa dibuka dari tombol Panduan di
-          bilah atas.
+          خطوات إعداد حضرموت راديوس من البداية، وحلول المشكلات الشائعة، ومعاني المصطلحات، وطريقة استخدام كل صفحة. يمكنك فتح دليل الصفحة الحالية من زر الدليل في الشريط العلوي أيضًا.
         </p>
       </div>
 
       <label className="relative block w-full sm:max-w-md">
-        <span className="sr-only">Cari di semua panduan</span>
+        <span className="sr-only">البحث في جميع الأدلة</span>
         <Search
           aria-hidden
           className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
@@ -81,7 +78,7 @@ export default function GuideHubPage() {
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Cari di semua panduan, mis. isolir, voucher, router"
+          placeholder="البحث في الأدلة، مثل العزل والكروت والراوتر"
           className="h-10 w-full rounded-lg border border-border bg-background pl-9 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary"
         />
       </label>
@@ -95,12 +92,10 @@ export default function GuideHubPage() {
             id="setup-heading"
             className="text-base font-semibold text-foreground"
           >
-            Mulai di sini: urutan setup
+            ابدأ هنا: ترتيب خطوات الإعداد
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Kerjakan berurutan. Langkah berikutnya bergantung pada langkah
-            sebelumnya, misalnya pelanggan baru bisa login setelah router dan
-            FreeRADIUS tersambung.
+            نفّذ الخطوات بالترتيب. تعتمد كل خطوة على سابقتها؛ فمثلًا لا يستطيع المشترك تسجيل الدخول إلا بعد توصيل الراوتر وFreeRADIUS.
           </p>
           <ol className="mt-4 space-y-4">
             {SETUP_STEPS.map((step, i) => (
@@ -143,11 +138,10 @@ export default function GuideHubPage() {
               id="trouble-heading"
               className="text-base font-semibold text-foreground"
             >
-              Masalah umum
+              المشكلات الشائعة
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Periksa berurutan dari atas. Klik masalahnya untuk melihat
-              langkahnya.
+              تحقق بالترتيب من الأعلى. اضغط على المشكلة لعرض خطوات معالجتها.
             </p>
           </div>
           <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
@@ -190,7 +184,7 @@ export default function GuideHubPage() {
               id="apps-heading"
               className="text-base font-semibold text-foreground"
             >
-              Aplikasi Android
+              تطبيقات Android
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">{APPS_NOTE}</p>
           </div>
@@ -204,7 +198,7 @@ export default function GuideHubPage() {
                   {a.name}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  Untuk: {a.forWho}
+                  مخصص لـ: {a.forWho}
                 </p>
                 <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
                   {a.detail}
@@ -216,7 +210,7 @@ export default function GuideHubPage() {
             href="/admin/download-apk"
             className="inline-flex min-h-[36px] items-center rounded-md border border-border px-3 text-xs font-medium text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            Buka Aplikasi Android
+            فتح صفحة تطبيقات Android
           </Link>
         </section>
       )}
@@ -228,10 +222,10 @@ export default function GuideHubPage() {
               id="glossary-heading"
               className="text-base font-semibold text-foreground"
             >
-              Arti istilah
+              معاني المصطلحات
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Istilah teknis yang sering muncul di panel.
+              المصطلحات الفنية المتكررة في لوحة الإدارة.
             </p>
           </div>
           <dl className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card">
@@ -259,17 +253,17 @@ export default function GuideHubPage() {
               id="pages-heading"
               className="text-base font-semibold text-foreground"
             >
-              Panduan per halaman
+              دليل كل صفحة
             </h2>
             <p className="mt-0.5 text-sm text-muted-foreground">
-              Klik judul untuk membuka langkah-langkahnya.
+              اضغط على العنوان لعرض الخطوات.
             </p>
           </div>
         )}
 
         {noResult && (
           <p className="rounded-lg border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-            Tidak ada panduan yang cocok dengan &quot;{query}&quot;.
+            لا توجد أدلة مطابقة لـ &quot;{query}&quot;.
           </p>
         )}
 
@@ -307,7 +301,7 @@ export default function GuideHubPage() {
                       href={g.path}
                       className="inline-flex min-h-[40px] items-center rounded-xl ao-gradient-primary px-4 text-sm font-medium text-white hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
-                      Buka {g.title}
+                      فتح {g.title}
                     </Link>
                   </div>
                 </details>

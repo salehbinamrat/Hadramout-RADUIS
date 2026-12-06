@@ -14,7 +14,7 @@ export function GuideBody({ guide, onNavigate }: { guide: Guide; onNavigate?: ()
       <p className="text-sm leading-relaxed text-foreground">{guide.summary}</p>
 
       <section>
-        <h3 className="text-xs font-semibold text-muted-foreground mb-2">Cara pakai</h3>
+        <h3 className="text-xs font-semibold text-muted-foreground mb-2">طريقة الاستخدام</h3>
         <ol className="space-y-2.5">
           {guide.steps.map((step, i) => (
             <li key={i} className="flex gap-3 text-sm leading-relaxed text-foreground">
@@ -32,7 +32,7 @@ export function GuideBody({ guide, onNavigate }: { guide: Guide; onNavigate?: ()
 
       {guide.notes && guide.notes.length > 0 && (
         <section className="rounded-lg border border-amber-500/30 bg-amber-500/[0.07] p-3">
-          <h3 className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1.5">Perhatikan</h3>
+          <h3 className="text-xs font-semibold text-amber-700 dark:text-amber-300 mb-1.5">ملاحظات مهمة</h3>
           <ul className="space-y-1.5 list-disc pl-4 marker:text-amber-500">
             {guide.notes.map((n, i) => (
               <li key={i} className="text-sm leading-relaxed text-foreground">
@@ -45,7 +45,7 @@ export function GuideBody({ guide, onNavigate }: { guide: Guide; onNavigate?: ()
 
       {guide.related && guide.related.length > 0 && (
         <section>
-          <h3 className="text-xs font-semibold text-muted-foreground mb-2">Halaman terkait</h3>
+          <h3 className="text-xs font-semibold text-muted-foreground mb-2">صفحات ذات صلة</h3>
           <div className="flex flex-wrap gap-2">
             {guide.related.map((r) => (
               <Link
@@ -82,11 +82,11 @@ export function PageGuideButton() {
       <DialogPrimitive.Trigger asChild>
         <button
           type="button"
-          aria-label="Panduan halaman ini"
+          aria-label="دليل هذه الصفحة"
           className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-transparent px-2 sm:px-2.5 text-muted-foreground transition-colors hover:border-primary/30 hover:bg-primary/20 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           <BookOpen className="h-4 w-4" />
-          <span className="hidden sm:inline text-xs font-medium">Panduan</span>
+          <span className="hidden sm:inline text-xs font-medium">الدليل</span>
         </button>
       </DialogPrimitive.Trigger>
       <DialogPrimitive.Portal>
@@ -97,13 +97,13 @@ export function PageGuideButton() {
         >
           <div className="flex items-start justify-between gap-3 border-b border-border px-4 py-3 sm:px-5">
             <div className="min-w-0">
-              <p className="text-[11px] font-medium text-primary">Panduan</p>
+              <p className="text-[11px] font-medium text-primary">الدليل</p>
               <DialogPrimitive.Title className="text-base font-semibold text-foreground">
-                {guide ? guide.title : 'Halaman ini'}
+                {guide ? guide.title : 'هذه الصفحة'}
               </DialogPrimitive.Title>
             </div>
             <DialogPrimitive.Close
-              aria-label="Tutup panduan"
+              aria-label="إغلاق الدليل"
               className="inline-flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               <X className="h-4 w-4" />
@@ -115,7 +115,7 @@ export function PageGuideButton() {
               <GuideBody guide={guide} onNavigate={close} />
             ) : (
               <p className="text-sm leading-relaxed text-muted-foreground">
-                Belum ada panduan khusus untuk halaman ini. Urutan setup dan panduan halaman lain ada di Pusat Panduan.
+                لا يوجد دليل خاص بهذه الصفحة حتى الآن. تجد ترتيب خطوات الإعداد وأدلة الصفحات الأخرى في مركز الأدلة.
               </p>
             )}
           </div>
@@ -126,7 +126,7 @@ export function PageGuideButton() {
               onClick={close}
               className="inline-flex min-h-[40px] w-full items-center justify-center rounded-xl ao-gradient-primary px-4 text-sm font-medium text-white hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
-              Urutan setup &amp; semua panduan
+              خطوات الإعداد وجميع الأدلة
             </Link>
           </div>
         </DialogPrimitive.Content>

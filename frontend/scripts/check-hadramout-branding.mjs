@@ -443,3 +443,127 @@ test('Arabic shared dialogs, pagination and error states retain display copy', (
   assert.ok(updater.includes("const STEPS = ['Git pull', 'Prisma db push', 'Backend build', 'Frontend build', 'PM2 restart'] as const;"));
   assert.ok(!updater.includes('Data tidak berubah bila gagal sebelum langkah restart.'));
 });
+
+
+test('Arabic recovery pages and first-time setup guide retain translated copy', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/app/admin/error.tsx",
+    "expected": [
+      "حدث خطأ غير متوقع في صفحة الإدارة.",
+      "معرف الخطأ: {error.digest}",
+      "حدث خطأ"
+    ]
+  },
+  {
+    "path": "frontend/src/app/agent/error.tsx",
+    "expected": [
+      "حدث خطأ غير متوقع في صفحة الموزع.",
+      "معرف الخطأ: {error.digest}",
+      "حدث خطأ"
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/error.tsx",
+    "expected": [
+      "حدث خطأ في بوابة المشتركين.",
+      "معرف الخطأ: {error.digest}",
+      "حدث خطأ"
+    ]
+  },
+  {
+    "path": "frontend/src/app/technician/error.tsx",
+    "expected": [
+      "حدث خطأ في بوابة الفنيين.",
+      "معرف الخطأ: {error.digest}",
+      "حدث خطأ"
+    ]
+  },
+  {
+    "path": "frontend/src/app/error.tsx",
+    "expected": [
+      "حدث خطأ غير متوقع في التطبيق.",
+      "معرف الخطأ: {error.digest}",
+      "\n          الرئيسية\n"
+    ]
+  },
+  {
+    "path": "frontend/src/app/global-error.tsx",
+    "expected": [
+      "حدث خطأ غير متوقع في الصفحة.",
+      "حدث خطأ",
+      "إعادة المحاولة"
+    ]
+  },
+  {
+    "path": "frontend/src/app/not-found.tsx",
+    "expected": [
+      "الصفحة التي تبحث عنها غير موجودة أو نُقلت إلى مكان آخر.",
+      "الصفحة غير موجودة",
+      "العودة إلى الرئيسية"
+    ]
+  },
+  {
+    "path": "frontend/src/app/admin/loading.tsx",
+    "expected": [
+      "جارٍ التحميل..."
+    ]
+  },
+  {
+    "path": "frontend/src/app/agent/loading.tsx",
+    "expected": [
+      "جارٍ التحميل..."
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/loading.tsx",
+    "expected": [
+      "جارٍ التحميل..."
+    ]
+  },
+  {
+    "path": "frontend/src/app/loading.tsx",
+    "expected": [
+      "جارٍ التحميل..."
+    ]
+  },
+  {
+    "path": "frontend/src/app/technician/loading.tsx",
+    "expected": [
+      "جارٍ التحميل..."
+    ]
+  },
+  {
+    "path": "frontend/src/components/admin/PageGuide.tsx",
+    "expected": [
+      "لا يوجد دليل خاص بهذه الصفحة حتى الآن. تجد ترتيب خطوات الإعداد وأدلة الصفحات الأخرى في مركز الأدلة.",
+      "aria-label=\"دليل هذه الصفحة\"",
+      "خطوات الإعداد وجميع الأدلة"
+    ]
+  },
+  {
+    "path": "frontend/src/app/admin/panduan/page.tsx",
+    "expected": [
+      "خطوات إعداد حضرموت راديوس من البداية، وحلول المشكلات الشائعة، ومعاني المصطلحات، وطريقة استخدام كل صفحة. يمكنك فتح دليل الصفحة الحالية من زر الدليل في الشريط العلوي أيضًا.",
+      "نفّذ الخطوات بالترتيب. تعتمد كل خطوة على سابقتها؛ فمثلًا لا يستطيع المشترك تسجيل الدخول إلا بعد توصيل الراوتر وFreeRADIUS.",
+      "تحقق بالترتيب من الأعلى. اضغط على المشكلة لعرض خطوات معالجتها."
+    ]
+  },
+  {
+    "path": "frontend/src/lib/guides/admin-guides.ts",
+    "expected": [
+      "تسجيل الدخول الأول وتغيير كلمة المرور",
+      "التحقق من الجدولة التلقائية",
+      "يجب أن تكون الخدمة قيد التشغيل. بعد إضافة مشترك، اختبر تسجيل الدخول باسم مستخدم واحد في RadTest. إذا رُفض الراوتر، راجع السجلات المباشرة؛ تشير رسالة \"unknown client\" إلى عدم مطابقة عنوان IP للراوتر المسجل."
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
+  }
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  const setup = source.slice(source.indexOf('export const SETUP_STEPS:'), source.indexOf('\nconst S = {'));
+  assert.equal((setup.match(/title:/g) || []).length, 14);
+  assert.equal((setup.match(/detail:/g) || []).length, 14);
+  assert.deepEqual(Array.from(setup.matchAll(/href: '([^']+)'/g), m => m[1]), ["/admin/management","/admin/system","/admin/settings/cron","/admin/settings/company","/admin/network/vpn-server","/admin/network/vpn-client","/admin/network/routers","/admin/freeradius/status","/admin/freeradius/radtest","/admin/pppoe/areas","/admin/pppoe/profiles","/admin/pppoe/users","/admin/settings/isolation","/admin/settings/isolation/mikrotik","/admin/payment-gateway","/admin/payment/bank-accounts","/admin/settings/whatsapp","/admin/settings/email","/admin/hotspot/profile","/admin/hotspot/voucher","/admin/hotspot/agent","/admin/management","/admin/technicians","/admin/collectors","/admin/settings/telegram","/admin/settings/database","/admin/freeradius/backup","/admin/settings/security","/admin/settings/cron"]);
+});
