@@ -119,7 +119,7 @@ function CopyButton({ text }: { text: string }) {
         try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2000); }
         catch { showError('تعذر النسخ التلقائي؛ انسخ النص يدويًا.'); }
       }}
-      className="p-1 rounded text-muted-foreground hover:text-white transition-colors"
+      className="p-1 rounded text-muted-foreground hover:text-foreground transition-colors"
     >
       {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
     </button>
@@ -159,7 +159,7 @@ echo 'Selesai!'`;
   return (
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 overflow-hidden">
       <div className="flex items-start gap-3 px-4 py-3">
-        <AlertTriangle className="w-4 h-4 text-amber-400 flex-shrink-0 mt-0.5" />
+        <AlertTriangle className="w-4 h-4 text-amber-700 dark:text-amber-400 flex-shrink-0 mt-0.5" />
         <div className="flex-1">
           <p className="text-sm font-semibold text-amber-800 dark:text-amber-300">بيئة البناء غير جاهزة</p>
           <div className="flex gap-4 mt-1 text-xs text-amber-800 dark:text-amber-200/70">
@@ -169,11 +169,11 @@ echo 'Selesai!'`;
         </div>
         <button
           onClick={() => setShowSetup(!showSetup)}
-          className="text-xs text-amber-400 hover:text-amber-800 dark:text-amber-300 flex items-center gap-1 whitespace-nowrap"
+          className="text-xs text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:text-amber-300 flex items-center gap-1 whitespace-nowrap"
         >
           طريقة التثبيت <ChevronDown className={`w-3 h-3 transition-transform ${showSetup ? 'rotate-180' : ''}`} />
         </button>
-        <button onClick={onRecheck} className="text-amber-400 hover:text-amber-800 dark:text-amber-300 ml-1" aria-label="إعادة الفحص">
+        <button onClick={onRecheck} className="text-amber-700 dark:text-amber-400 hover:text-amber-800 dark:text-amber-300 ml-1" aria-label="إعادة الفحص">
           <RefreshCw className="w-3.5 h-3.5" />
         </button>
       </div>
@@ -232,9 +232,9 @@ function RoleCard({
         {/* Status badge */}
         {status && status.status !== 'idle' && (
           <div className={`mb-3 rounded-lg px-3 py-2 text-xs border ${
-            isBuilding ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
+            isBuilding ? 'bg-blue-500/10 border-blue-500/30 text-blue-800 dark:text-blue-300'
               : isDone  ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300'
-              : isFailed? 'bg-red-500/10 border-red-500/30 text-red-300'
+              : isFailed? 'bg-red-500/10 border-red-500/30 text-red-700 dark:text-red-300'
               : 'bg-slate-800 border-border text-muted-foreground'
           }`}>
             {isBuilding && (
@@ -400,10 +400,9 @@ function ReleasePanel() {
       <div className="rounded-lg border border-border bg-muted p-3 mb-3">
         <p className="text-xs font-semibold text-foreground mb-1">مصدر تحديث التطبيقات</p>
         <p className="text-[11px] text-muted-foreground mb-2">
-          Dengan GitHub, aplikasi admin, pelanggan, kolektor, dan agen yang terpasang langsung ditawari build terbaru dari rilis
-          <span className="font-mono"> apk-latest</span> (sesuai arsitektur HP), tanpa perlu mengunggah APK di sini. Pakai
-          رفع نسخة خاصة bila APK Anda memakai logo, alamat server, atau kunci tanda tangan sendiri; build GitHub bisa
-          ditolak Android bila kunci tanda tangannya berbeda. Bila GitHub tidak terjangkau, APK unggahan yang ditawarkan.
+          يعرض خيار GitHub الإصدار المتاح من <span dir="ltr" className="font-mono">apk-latest</span> بحسب بنية الهاتف للتطبيقات المدعومة.
+          استخدم الرفع الخاص إذا اختلف توقيع تطبيقك أو شعاره أو عنوان خادمه. قد يرفض Android التحديث عند اختلاف التوقيع.
+          عند تعذر الوصول إلى GitHub يُستخدم الإصدار المرفوع إن كان متاحًا.
         </p>
         <div className="flex rounded-lg border border-border p-0.5 w-fit" role="group" aria-label="مصدر التحديث">
           {([['upload', 'رفع نسخة خاصة'], ['github', 'GitHub']] as const).map(([key, label]) => (
@@ -413,18 +412,18 @@ function ReleasePanel() {
               aria-pressed={source === key}
               disabled={savingSource || sourceQuery.isLoading}
               onClick={() => source !== key && changeSource(key)}
-              className={`px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-60 ${source === key ? 'bg-primary text-white' : 'text-muted-foreground hover:text-white'}`}
+              className={`px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-60 ${source === key ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}
             >
               {label}
             </button>
           ))}
         </div>
-        {sourceError && <p className="text-xs text-red-400 mt-2">{sourceError}</p>}
+        {sourceError && <p className="text-xs text-red-700 dark:text-red-400 mt-2">{sourceError}</p>}
       </div>
       {query.isLoading && (
         <div className="flex items-center gap-2 text-muted-foreground text-xs"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> جارٍ التحميل…</div>
       )}
-      {query.error && <p className="text-xs text-red-400">تعذر تحميل بيانات الإصدارات. يتطلب هذا القسم صلاحيات المدير العام.</p>}
+      {query.error && <p className="text-xs text-red-700 dark:text-red-400">تعذر تحميل بيانات الإصدارات. يتطلب هذا القسم صلاحيات المدير العام.</p>}
       <div className="space-y-2">
         {releases.map((r) => {
           const busy = progress[r.target] != null;
@@ -444,7 +443,7 @@ function ReleasePanel() {
                       <a href={r.url} className="text-primary hover:underline">تنزيل للفحص</a>
                     </p>
                   ) : (
-                    <p className="text-[11px] text-amber-400 mt-0.5">لا يوجد إصدار مرفوع؛ زر التنزيل في صفحة الدخول مخفي.</p>
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">لا يوجد إصدار مرفوع؛ زر التنزيل في صفحة الدخول مخفي.</p>
                   )}
                   {r.available && r.note && <p className="text-[11px] text-muted-foreground mt-0.5 break-words">الملاحظات: {r.note}</p>}
                   {r.available && r.minVersionCode !== undefined && (
@@ -498,7 +497,7 @@ function ReleasePanel() {
                   <div className="h-full bg-primary transition" style={{ width: `${progress[r.target]}%` }} />
                 </div>
               )}
-              {errors[r.target] && <p className="text-[11px] text-red-400 mt-2">{errors[r.target]}</p>}
+              {errors[r.target] && <p className="text-[11px] text-red-700 dark:text-red-400 mt-2">{errors[r.target]}</p>}
             </div>
           );
         })}
@@ -520,7 +519,7 @@ const FIREBASE_FILES: Array<{ kind: FirebaseKind; label: string; hint: string }>
   {
     kind: 'google-services',
     label: 'google-services.json',
-    hint: 'Firebase console → Project settings → Your apps → aplikasi Android → تنزيل google-services.json',
+    hint: 'Firebase console → Project settings → Your apps → تطبيق Android → تنزيل google-services.json',
   },
   {
     kind: 'service-account',
@@ -588,7 +587,7 @@ function FirebasePanel() {
       {query.isLoading && (
         <div className="flex items-center gap-2 text-muted-foreground text-xs"><RefreshCw className="w-3.5 h-3.5 animate-spin" /> جارٍ التحميل…</div>
       )}
-      {query.error && <p className="text-xs text-red-400">تعذر تحميل إعدادات Firebase. يتطلب القسم صلاحيات المدير العام.</p>}
+      {query.error && <p className="text-xs text-red-700 dark:text-red-400">تعذر تحميل إعدادات Firebase. يتطلب القسم صلاحيات المدير العام.</p>}
       {status && (
         <>
           <div className="flex flex-wrap gap-2 mb-3">
@@ -626,7 +625,7 @@ function FirebasePanel() {
                         onClick={() => remove(kind)}
                         disabled={busy !== null}
                         aria-label={`حذف ${label}`}
-                        className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg border border-border text-muted-foreground hover:text-red-300 hover:border-red-500/40 disabled:opacity-50"
+                        className="inline-flex items-center justify-center min-h-[40px] min-w-[40px] rounded-lg border border-border text-muted-foreground hover:text-red-700 dark:text-red-300 hover:border-red-500/40 disabled:opacity-50"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -661,7 +660,7 @@ function FirebasePanel() {
               mengaturnya dari sini.
             </p>
           )}
-          {error && <p className="text-[11px] text-red-400 mt-2">{error}</p>}
+          {error && <p className="text-[11px] text-red-700 dark:text-red-400 mt-2">{error}</p>}
         </>
       )}
     </div>
@@ -811,7 +810,7 @@ export default function DownloadApkPage() {
             value={customUrl}
             onChange={e => setCustomUrl(e.target.value)}
             placeholder="https://radius.example.com"
-            className="flex-1 bg-input border border-border text-foreground text-xs rounded-lg px-3 py-2 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
+            className="flex-1 bg-input border border-border text-foreground text-xs rounded-lg px-3 py-2 placeholder:text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
           />
         </div>
         <p className="text-[11px] text-muted-foreground mt-2">
@@ -861,7 +860,7 @@ export default function DownloadApkPage() {
             <p className="text-[11px] text-muted-foreground">
               PNG/JPG/SVG/WebP/AVIF/GIF, الحد 2 MB. يُستخدم الشعار أيقونةً عند بناء التطبيق.
             </p>
-            {logoError && <p className="text-[11px] text-red-400 mt-1">{logoError}</p>}
+            {logoError && <p className="text-[11px] text-red-700 dark:text-red-400 mt-1">{logoError}</p>}
             {currentLogo && !logoError && (
               <p className="text-[11px] text-emerald-400 mt-1">الشعار الحالي محفوظ في الخادم.</p>
             )}
@@ -930,7 +929,7 @@ export default function DownloadApkPage() {
             <a
               key={r.key}
               href={`/api/admin/download-apk?role=${r.key}`}
-              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium text-muted-foreground hover:text-white border border-border hover:border-border bg-muted hover:bg-slate-800 transition"
+              className="flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-medium text-muted-foreground hover:text-foreground border border-border hover:border-border bg-muted hover:bg-card transition"
             >
               <Download className="w-3 h-3" />{APK_ROLE_LABELS[r.key]}
             </a>
