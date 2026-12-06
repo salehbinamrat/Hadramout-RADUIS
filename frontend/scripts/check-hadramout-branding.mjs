@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
+import { createHotspotLoginHtml, HOTSPOT_LOGIN_MODES, HOTSPOT_CREDENTIAL_SCRIPT } from '../src/lib/hotspot-login-template.ts';
 import { finishPendingOntTask, pendingOntScope, parseOntTaskAction } from '../../backend/src/lib/ont-task-transition.ts';
 import { validGenieDeviceList, validGenieDeviceDetail, genieTaskMessage } from '../src/lib/genieacs-field-response.ts';
 import { validMonitorStats } from '../src/lib/monitor-summary.ts';
@@ -2092,4 +2094,31 @@ test('ONT task routes conditionally transition before sending notices and preser
   for (const term of ['where: pendingOntScope(t)', 'if (changed.count !== 1) continue', 'return cancelled', 'if (!updated) continue', 'notifyOntTaskAssignees(updated,']) assert.ok(service.includes(term), term);
   const ui = read('frontend/src/app/technician/(portal)/ont-tasks/page.tsx');
   for (const term of ['gate.current(request)', 'submitLock.current = true', 'encodeURIComponent(id)', 'result.success !== true', 'setInterval(() => fetchData(true), 30000)', 'إعادة المحاولة', 'لا تعتمد النتائج السابقة']) assert.ok(ui.includes(term), term);
+});
+
+
+test('hotspot three modes use existing same and different voucher credentials without bypass', () => {
+  const resolve = runInNewContext(HOTSPOT_CREDENTIAL_SCRIPT + ';resolveHotspotPassword');
+  assert.equal(resolve('username-only', '123456', 'ignored').password, '123456');
+  assert.equal(resolve('same', '123456', '123456').password, '123456');
+  assert.equal(resolve('different', '123456', '987654').password, '987654');
+  for (const args of [['same','123456','987654'],['different','123456','123456'],['different','123456',''],['username-only','',''],['invalid','123456','123456']]) assert.ok(resolve(...args).error);
+});
+test('RouterOS hotspot export includes selected mode, CHAP and safe transport, two themes and no external assets', () => {
+  for (const mode of HOTSPOT_LOGIN_MODES) {
+    const html = createHotspotLoginHtml(mode, false);
+    assert.equal((html.match(/<option /g) || []).length, 1);
+    assert.ok(html.includes('value="' + mode + '" selected'));
+    for (const term of ['$(link-login-only)', '$(link-orig)', '$(if chap-id)', '/md5.js', "hexMD5('$(chap-id)'+password+'$(chap-challenge)')", "window.location.protocol!=='https:'", "router.action.indexOf('https:')!==0", 'router.submit()', 'data-theme=dark', '#ffffff', '#780c2b', 'dir="rtl"', 'hadramout-hotspot-theme', 'id="login" type="submit" class="glass submit" disabled']) {
+      // Pure white is represented by #fff in the compact template.
+      assert.ok(term === '#ffffff' ? html.includes('#fff') : html.includes(term), term);
+    }
+    assert.ok(!/<script[^>]+src="https?:/.test(html));
+  }
+  assert.equal((createHotspotLoginHtml('same', true).match(/<option /g) || []).length, 3);
+  assert.throws(() => createHotspotLoginHtml('invalid'));
+  const page = read('frontend/src/app/admin/hotspot/template/page.tsx');
+  assert.ok(page.includes('<HotspotLoginExport />'));
+  const styles = read('frontend/src/app/globals.css');
+  for (const term of ['--color-brand-500: #941538;', '--background: #ffffff;', '--background: #180e13;', '#780c2b', ':root:not(.dark)', '.dark {', '--success: #059669;']) assert.ok(styles.includes(term), term);
 });
