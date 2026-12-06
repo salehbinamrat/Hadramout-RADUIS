@@ -135,11 +135,11 @@ export default function UpgradePackagePage() {
           router.push('/customer');
         }
       } else {
-        setError(data.error || 'Gagal membuat invoice upgrade');
+        setError(data.error || 'تعذر إنشاء فاتورة ترقية الباقة');
       }
     } catch (error) {
       if (error instanceof ApiError) setError(error.message);
-      else setError('Gagal menghubungi server');
+      else setError('تعذر الاتصال بالخادم');
     } finally {
       setUpgrading(false);
     }
@@ -168,11 +168,11 @@ export default function UpgradePackagePage() {
         );
         router.push('/customer/history');
       } else {
-        setError(data.error || 'Gagal membuat invoice');
+        setError(data.error || 'تعذر إنشاء الفاتورة');
       }
     } catch (error) {
       if (error instanceof ApiError) setError(error.message);
-      else setError('Gagal menghubungi server');
+      else setError('تعذر الاتصال بالخادم');
     } finally {
       setUpgrading(false);
     }
@@ -238,7 +238,7 @@ export default function UpgradePackagePage() {
                 <div className="flex items-center gap-2 p-2.5 bg-muted/20 rounded-lg border border-border/50">
                   <Calendar className="w-4 h-4 text-accent flex-shrink-0" />
                   <div>
-                    <p className="text-[11px] text-muted-foreground">Expired</p>
+                    <p className="text-[11px] text-muted-foreground">انتهاء الصلاحية</p>
                     <p className="text-xs font-semibold text-white">
                       {formatWIB(currentPackage.expiredAt, 'd MMMM yyyy')}
                     </p>
@@ -255,13 +255,13 @@ export default function UpgradePackagePage() {
                 <Wifi className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
               </div>
               <div className="space-y-1.5">
-                <p className="text-xs font-bold text-cyan-600 dark:text-cyan-400">Cara Kerja Ganti Paket</p>
+                <p className="text-xs font-bold text-cyan-600 dark:text-cyan-400">طريقة تغيير الباقة</p>
                 <ul className="space-y-1">
                   {[
-                    'Pilih paket baru dari daftar di sebelah kanan',
-                    'Pilih metode pembayaran yang tersedia',
-                    'Invoice akan dibuat dan dikirim ke akun Anda',
-                    'Paket aktif setelah pembayaran dikonfirmasi',
+                    'اختر باقة جديدة من القائمة على الجانب الأيمن',
+                    'اختر إحدى طرق الدفع المتاحة',
+                    'ستُنشأ الفاتورة وتُرسل إلى حسابك',
+                    'تُفعّل الباقة بعد تأكيد الدفع',
                   ].map((item, i) => (
                     <li key={i} className="flex items-start gap-1.5 text-[11px] text-muted-foreground dark:text-muted-foreground/60">
                       <span className="w-3.5 h-3.5 flex-shrink-0 rounded-full bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-[8px] font-bold text-cyan-600 dark:text-cyan-400 mt-0.5">{i + 1}</span>
@@ -313,7 +313,7 @@ export default function UpgradePackagePage() {
                     <div className="flex items-start justify-between mb-2 min-w-0 pr-6">
                       <h3 className="font-bold text-sm text-white leading-tight">{pkg.name}</h3>
                       {isCurrentPackage && (
-                        <span className="text-[11px] px-1.5 py-0.5 bg-slate-700/50 text-slate-400 rounded-full border border-slate-600/50 absolute top-2 right-2">Aktif</span>
+                        <span className="text-[11px] px-1.5 py-0.5 bg-slate-700/50 text-slate-400 rounded-full border border-slate-600/50 absolute top-2 right-2">نشطة</span>
                       )}
                     </div>
                     <p className="text-xs text-muted-foreground dark:text-muted-foreground/60 mb-3">
@@ -338,7 +338,7 @@ export default function UpgradePackagePage() {
             return (
               <div className="flex items-center gap-3 p-3 bg-brand-500/5 border border-brand-500/20 rounded-xl">
                 <div className="flex items-center gap-2 flex-1 min-w-0">
-                  <span className="text-[11px] text-muted-foreground dark:text-muted-foreground/50">Dipilih:</span>
+                  <span className="text-[11px] text-muted-foreground dark:text-muted-foreground/50">المختارة:</span>
                   <span className="text-xs font-bold text-white truncate">{pkg.name}</span>
                   <span className="text-[11px] text-muted-foreground dark:text-muted-foreground/50 hidden sm:inline">({formatSpeed(pkg.downloadSpeed)}/{formatSpeed(pkg.uploadSpeed)})</span>
                 </div>
