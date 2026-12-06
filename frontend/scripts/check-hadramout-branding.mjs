@@ -169,13 +169,21 @@ test('Arabic dictionary preserves all keys and placeholders in translated sectio
   const id = JSON.parse(read('frontend/src/locales/id.json'));
   const ar = JSON.parse(read('frontend/src/locales/ar.json'));
   const placeholders = (s) => [...s.matchAll(/\{[^{}]+\}/g)].map(m => m[0]).sort();
-  for (const section of ['common', 'auth', 'nav', 'dashboard', 'invoices', 'sessions', 'table', 'time', 'errors', 'customerNav']) {
-    assert.deepEqual(Object.keys(ar[section]).sort(), Object.keys(id[section]).sort());
-    for (const key of Object.keys(id[section])) {
-      assert.equal(typeof ar[section][key], 'string');
-      assert.ok(ar[section][key].trim());
-      assert.deepEqual(placeholders(ar[section][key]), placeholders(id[section][key]), section + '.' + key);
+  function checkSection(source, translated, prefix) {
+    assert.deepEqual(Object.keys(translated).sort(), Object.keys(source).sort(), prefix);
+    for (const key of Object.keys(source)) {
+      const path = prefix + '.' + key;
+      if (typeof source[key] === 'string') {
+        assert.equal(typeof translated[key], 'string', path);
+        assert.ok(translated[key].trim(), path);
+        assert.deepEqual(placeholders(translated[key]), placeholders(source[key]), path);
+      } else {
+        checkSection(source[key], translated[key], path);
+      }
     }
+  }
+  for (const section of ['common', 'auth', 'nav', 'dashboard', 'invoices', 'sessions', 'table', 'time', 'errors', 'customerNav', 'hotspot', 'evoucher', 'agent']) {
+    checkSection(id[section], ar[section], section);
   }
   assert.match(read('frontend/src/hooks/useTranslation.ts'), /getNestedValue\(arTranslations, key\)/);
 });
