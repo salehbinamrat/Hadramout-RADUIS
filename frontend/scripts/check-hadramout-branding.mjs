@@ -1491,3 +1491,59 @@ test('Arabic settings and notification guides preserve structure and technical i
   assert.equal((allGuides.match(/path: '[^']+',\s*title:/g) || []).length, 103);
   for (const match of allGuides.matchAll(/summary: '([^']*)'/g)) assert.ok(/[\u0600-\u06ff]/.test(match[1]), match[1]);
 });
+
+
+test('Arabic customer account, speed test, suspend and ticket pages retain user-facing copy', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/app/customer/speedtest/page.tsx",
+    "expected": [
+      "بدعم من OpenSpeedTest — قد تختلف النتائج حسب شبكتك المحلية.",
+      "تحقق من سرعة اتصالك بالإنترنت الآن",
+      "\n            اختبار السرعة\n"
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/profile/page.tsx",
+    "expected": [
+      "تواصل مع الإدارة لتعديل البيانات",
+      "{({ ACTIVE: 'نشط', SUSPENDED: 'معلق', EXPIRED: 'منتهي الصلاحية' } as Record<string, string>)[customer.status] ?? customer.status}\n",
+      "الاسم الكامل"
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/suspend/page.tsx",
+    "expected": [
+      "يوقف التعليق المؤقت خدمة الإنترنت لمدة محددة (90 يومًا كحد أقصى).",
+      "تم إرسال طلب تعليق الاشتراك بنجاح! بانتظار موافقة الإدارة.",
+      "• تُفعّل الخدمة تلقائيًا بعد انتهاء الفترة وفق حالة الاشتراك."
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/tickets/page.tsx",
+    "expected": [
+      "هل لديك عطل في الإنترنت أو استفسار عن الفاتورة؟ أرسل بلاغًا عبر التذاكر.",
+      "تحقق من اتصال الإنترنت ثم حاول مجددًا.",
+      "لا توجد تذاكر بهذه الحالة."
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/tickets/[id]/page.tsx",
+    "expected": [
+      "ينتظر الموظف المختص ردك. أرسل ردًا أدناه لمتابعة المعالجة.",
+      "حدد الموظف المختص المشكلة كمحلولة. أرسل ردًا إذا استمرت المشكلة.",
+      "أُغلقت هذه التذكرة. أنشئ تذكرة جديدة إذا ظهرت مشكلة أخرى."
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
+  }
+  const suspension = read('frontend/src/app/customer/suspend/page.tsx');
+  assert.ok(suspension.includes('if (diff > 90)'));
+  assert.ok(suspension.includes('تستمر الفوترة أثناء التعليق'));
+  const details = read('frontend/src/app/customer/tickets/[id]/page.tsx');
+  assert.ok(details.includes('includeInternal=false'));
+  assert.ok(details.includes("senderType: 'CUSTOMER'"));
+  assert.ok(details.includes('isInternal: false'));
+});

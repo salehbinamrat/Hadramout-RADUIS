@@ -139,7 +139,7 @@ export default function CustomerProfilePage() {
             <p className="text-accent text-sm font-mono">@{customer.username}</p>
           </div>
           <span className={`px-3 py-1 rounded-lg text-xs font-bold ${getStatusBadge(customer.status)}`}>
-            {customer.status}
+            {({ ACTIVE: 'نشط', SUSPENDED: 'معلق', EXPIRED: 'منتهي الصلاحية' } as Record<string, string>)[customer.status] ?? customer.status}
           </span>
         </div>
       </CyberCard>
@@ -151,14 +151,14 @@ export default function CustomerProfilePage() {
             <Mail size={16} className="drop-" />
             {t('profile.contactInfo')}
           </h2>
-          <p className="text-[11px] text-muted-foreground italic">Hubungi admin untuk mengubah data</p>
+          <p className="text-[11px] text-muted-foreground italic">تواصل مع الإدارة لتعديل البيانات</p>
         </div>
         <div className="space-y-3">
           {/* Name */}
           <div className="flex items-start gap-3">
             <User size={16} className="text-accent mt-0.5 flex-shrink-0" />
             <div className="flex-1">
-              <p className="text-xs text-accent font-bold mb-1">Nama Lengkap</p>
+              <p className="text-xs text-accent font-bold mb-1">الاسم الكامل</p>
               <p className="text-sm text-foreground">{customer.name || '-'}</p>
             </div>
           </div>
@@ -167,7 +167,7 @@ export default function CustomerProfilePage() {
             <Mail size={16} className="text-accent mt-0.5 flex-shrink-0" />
             <div className="flex-1">
               <p className="text-xs text-accent font-bold mb-1">{t('profile.email')}</p>
-              <p className="text-sm text-foreground">{customer.email || <span className="text-slate-500 italic text-xs">Belum diisi</span>}</p>
+              <p className="text-sm text-foreground">{customer.email || <span className="text-slate-500 italic text-xs">غير مدخل</span>}</p>
             </div>
           </div>
           {/* Phone */}
@@ -175,7 +175,7 @@ export default function CustomerProfilePage() {
             <Phone size={16} className="text-accent mt-0.5 flex-shrink-0" />
             <div className="flex-1">
               <p className="text-xs text-accent font-bold mb-1">{t('profile.phone')}</p>
-              <p className="text-sm text-foreground">{customer.phone || <span className="text-slate-500 italic text-xs">Belum diisi</span>}</p>
+              <p className="text-sm text-foreground">{customer.phone || <span className="text-slate-500 italic text-xs">غير مدخل</span>}</p>
             </div>
           </div>
         </div>
@@ -201,7 +201,7 @@ export default function CustomerProfilePage() {
             <div className="flex items-start gap-3">
               <CreditCard size={16} className="text-primary mt-0.5" />
               <div className="flex-1">
-                <p className="text-[13px] font-semibold text-foreground">Kecepatan</p>
+                <p className="text-[13px] font-semibold text-foreground">السرعة</p>
                 <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
                   <ArrowDown size={13} className="text-green-500" /> {customer.profile.downloadSpeed} Mbps
                   <span className="text-muted-foreground">/</span>
@@ -242,7 +242,7 @@ export default function CustomerProfilePage() {
             <div className="flex items-start gap-3">
               <Shield size={16} className="text-primary mt-0.5" />
               <div className="flex-1">
-                <p className="text-[13px] font-semibold text-foreground">ID Pelanggan</p>
+                <p className="text-[13px] font-semibold text-foreground">معرف المشترك</p>
                 <p className="text-sm font-mono font-bold text-foreground">{customer.customerId}</p>
               </div>
             </div>

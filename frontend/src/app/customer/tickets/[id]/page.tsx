@@ -45,11 +45,11 @@ interface TicketDetail {
 
 /** What the customer can expect next, said in their terms. */
 const STATUS_HINT: Record<TicketStatus, string> = {
-  OPEN: 'Laporan Anda sudah kami terima dan menunggu ditangani petugas.',
-  IN_PROGRESS: 'Petugas sedang menangani laporan Anda.',
-  WAITING_CUSTOMER: 'Petugas menunggu jawaban Anda. Balas di bawah agar penanganan bisa dilanjutkan.',
-  RESOLVED: 'Petugas menandai masalah ini selesai. Balas jika masalah masih terjadi.',
-  CLOSED: 'Tiket ini sudah ditutup. Buat tiket baru jika ada masalah lain.',
+  OPEN: 'استلمنا بلاغك وهو بانتظار المعالجة.',
+  IN_PROGRESS: 'يعمل الموظف المختص على معالجة بلاغك.',
+  WAITING_CUSTOMER: 'ينتظر الموظف المختص ردك. أرسل ردًا أدناه لمتابعة المعالجة.',
+  RESOLVED: 'حدد الموظف المختص المشكلة كمحلولة. أرسل ردًا إذا استمرت المشكلة.',
+  CLOSED: 'أُغلقت هذه التذكرة. أنشئ تذكرة جديدة إذا ظهرت مشكلة أخرى.',
 };
 
 export default function TicketDetailPage() {
@@ -65,7 +65,7 @@ export default function TicketDetailPage() {
   const [messagesLoading, setMessagesLoading] = useState(true);
 
   const fail = useCallback(
-    (msg: string) => addToast({ type: 'error', title: 'Gagal', description: msg, duration: 8000 }),
+    (msg: string) => addToast({ type: 'error', title: 'فشل', description: msg, duration: 8000 }),
     [addToast],
   );
 
@@ -131,7 +131,7 @@ export default function TicketDetailPage() {
   if (loading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center gap-2 text-sm text-muted-foreground">
-        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Memuat tiket
+        <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> جارٍ تحميل التذكرة
       </div>
     );
   }
@@ -140,7 +140,7 @@ export default function TicketDetailPage() {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         <h1 className="text-lg font-semibold text-foreground">{t('ticket.ticketNotFound')}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Tiket mungkin sudah dihapus atau tautannya salah.</p>
+        <p className="mt-1 text-sm text-muted-foreground">ربما حُذفت التذكرة أو كان الرابط غير صحيح.</p>
         <Link href="/customer/tickets" className="mt-4 inline-flex min-h-10 items-center gap-2 text-sm font-medium text-primary hover:underline">
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> {t('ticket.backToTickets')}
         </Link>
@@ -154,14 +154,14 @@ export default function TicketDetailPage() {
   return (
     <div className="mx-auto w-full max-w-5xl space-y-4 p-3 lg:p-5">
       <Link href="/customer/tickets" className="inline-flex min-h-10 items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Tiket saya
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" /> تذاكري
       </Link>
 
       <header className="space-y-2">
         <p className="text-sm text-muted-foreground">
           <span className="font-mono font-medium text-foreground">#{ticket.ticketNumber}</span>
           <span className="mx-2" aria-hidden="true">·</span>
-          Dibuat {formatWIB(ticket.createdAt, 'd MMM yyyy, HH:mm')}
+          تاريخ الإنشاء {formatWIB(ticket.createdAt, 'd MMM yyyy, HH:mm')}
         </p>
         <h1 className="text-xl font-semibold leading-snug text-foreground sm:text-2xl">{ticket.subject}</h1>
         <div className="flex flex-wrap items-center gap-2">
@@ -172,14 +172,14 @@ export default function TicketDetailPage() {
         <p className="text-sm text-muted-foreground">{STATUS_HINT[ticket.status]}</p>
         {ticket.estimatedRepair && !isClosed && ticket.status !== 'RESOLVED' && (
           <p className="text-sm text-foreground">
-            Perkiraan perbaikan: <span className="font-medium">{ticket.estimatedRepair}</span>
+            الوقت التقديري للإصلاح: <span className="font-medium">{ticket.estimatedRepair}</span>
           </p>
         )}
       </header>
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-start">
         <div className="min-w-0 space-y-4">
-          <Panel title="Percakapan">
+          <Panel title="المحادثة">
             <TicketThread
               viewer="CUSTOMER"
               messages={messages}
@@ -194,13 +194,13 @@ export default function TicketDetailPage() {
           )}
         </div>
 
-        <Panel title="Ringkasan">
+        <Panel title="الملخص">
           <dl className="grid grid-cols-2 gap-3 lg:grid-cols-1">
-            <Fact label="Ditangani">{ticket.assignedToId ? ticket.assignedToName || 'Petugas' : 'Belum ada petugas'}</Fact>
-            <Fact label="Perkiraan perbaikan">{ticket.estimatedRepair}</Fact>
-            <Fact label="Kategori">{ticket.category?.name}</Fact>
-            <Fact label="Selesai">{ticket.resolvedAt ? formatWIB(ticket.resolvedAt, 'd MMM yyyy, HH:mm') : null}</Fact>
-            <Fact label="Lokasi">{ticket.locationTag}</Fact>
+            <Fact label="المسؤول عن المعالجة">{ticket.assignedToId ? ticket.assignedToName || 'الموظف المختص' : 'لم يُعيّن موظف بعد'}</Fact>
+            <Fact label="الوقت التقديري للإصلاح">{ticket.estimatedRepair}</Fact>
+            <Fact label="الفئة">{ticket.category?.name}</Fact>
+            <Fact label="تاريخ الحل">{ticket.resolvedAt ? formatWIB(ticket.resolvedAt, 'd MMM yyyy, HH:mm') : null}</Fact>
+            <Fact label="الموقع">{ticket.locationTag}</Fact>
           </dl>
           {hasCoords && (
             <a
@@ -209,7 +209,7 @@ export default function TicketDetailPage() {
               rel="noopener noreferrer"
               className="mt-3 inline-flex min-h-10 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium text-foreground hover:bg-muted"
             >
-              <MapPin className="h-4 w-4" aria-hidden="true" /> Buka di Google Maps
+              <MapPin className="h-4 w-4" aria-hidden="true" /> فتح في خرائط Google
             </a>
           )}
         </Panel>

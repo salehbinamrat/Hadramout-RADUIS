@@ -23,7 +23,7 @@ interface TicketItem {
 }
 
 const FILTERS: { value: string; label: string }[] = [
-  { value: 'all', label: 'Semua' },
+  { value: 'all', label: 'الكل' },
   { value: 'OPEN', label: 'ticket.status_OPEN' },
   { value: 'IN_PROGRESS', label: 'ticket.status_IN_PROGRESS' },
   { value: 'WAITING_CUSTOMER', label: 'ticket.status_WAITING_CUSTOMER' },
@@ -87,11 +87,11 @@ export default function CustomerTicketsPage() {
           href="/customer/tickets/create"
           className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl ao-gradient-primary px-3 text-sm font-semibold text-white hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
         >
-          <Plus className="h-4 w-4" aria-hidden="true" /> Buat tiket
+          <Plus className="h-4 w-4" aria-hidden="true" /> إنشاء تذكرة
         </Link>
       </header>
 
-      <div role="tablist" aria-label="Saring status" className="flex flex-wrap gap-1.5">
+      <div role="tablist" aria-label="تصفية حسب الحالة" className="flex flex-wrap gap-1.5">
         {FILTERS.map((f) => (
           <button
             key={f.value}
@@ -113,19 +113,19 @@ export default function CustomerTicketsPage() {
         </div>
       ) : failed ? (
         <div className="rounded-xl border border-border bg-card px-4 py-10 text-center">
-          <p className="text-sm font-medium text-foreground">Daftar tiket gagal dimuat.</p>
-          <p className="mt-1 text-sm text-muted-foreground">Periksa koneksi internet, lalu coba lagi.</p>
-          <button onClick={() => setAttempt((n) => n + 1)} className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted">Coba lagi</button>
+          <p className="text-sm font-medium text-foreground">تعذر تحميل قائمة التذاكر.</p>
+          <p className="mt-1 text-sm text-muted-foreground">تحقق من اتصال الإنترنت ثم حاول مجددًا.</p>
+          <button onClick={() => setAttempt((n) => n + 1)} className="mt-4 inline-flex min-h-10 items-center rounded-lg border border-border px-4 text-sm font-medium text-foreground hover:bg-muted">إعادة المحاولة</button>
         </div>
       ) : tickets.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border px-4 py-12 text-center">
           <Ticket className="mx-auto mb-2 h-8 w-8 text-muted-foreground" aria-hidden="true" />
           <p className="text-sm font-medium text-foreground">
-            {statusFilter === 'all' ? t('ticket.noTickets') : 'Tidak ada tiket dengan status ini.'}
+            {statusFilter === 'all' ? t('ticket.noTickets') : 'لا توجد تذاكر بهذه الحالة.'}
           </p>
           {statusFilter === 'all' && (
             <>
-              <p className="mt-1 text-sm text-muted-foreground">Ada gangguan internet atau pertanyaan tagihan? Laporkan lewat tiket.</p>
+              <p className="mt-1 text-sm text-muted-foreground">هل لديك عطل في الإنترنت أو استفسار عن الفاتورة؟ أرسل بلاغًا عبر التذاكر.</p>
               <Link href="/customer/tickets/create" className="mt-4 inline-flex min-h-10 items-center gap-2 rounded-xl ao-gradient-primary px-4 text-sm font-semibold text-white hover:brightness-110">
                 <Plus className="h-4 w-4" aria-hidden="true" /> {t('ticket.createFirstTicket')}
               </Link>
@@ -156,9 +156,9 @@ export default function CustomerTicketsPage() {
                   <PriorityBadge priority={ticket.priority} withPrefix />
                   {ticket.category && <CategoryBadge name={ticket.category.name} color={ticket.category.color} />}
                   <span className="inline-flex items-center gap-1">
-                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" /> {ticket._count.messages} balasan
+                    <MessageSquare className="h-3.5 w-3.5" aria-hidden="true" /> {ticket._count.messages} رد
                   </span>
-                  {ticket.updatedAt && <span>Diperbarui {formatWIB(ticket.updatedAt, 'd MMM, HH:mm')}</span>}
+                  {ticket.updatedAt && <span>آخر تحديث {formatWIB(ticket.updatedAt, 'd MMM, HH:mm')}</span>}
                 </div>
               </Link>
             </li>
