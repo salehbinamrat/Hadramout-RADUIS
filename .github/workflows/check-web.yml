@@ -44,20 +44,21 @@ jobs:
   debian-runtime-lab:
     runs-on: ubuntu-latest
     container: debian:bookworm
-    timeout-minutes: 40
+    timeout-minutes: 55
     steps:
       - name: Install disposable Debian service dependencies
         run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client nginx curl openssl freeradius freeradius-utils
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
       - uses: pnpm/action-setup@v4
       - name: Install pinned PM2 for isolated runtime
         run: npm install --global pm2@6.0.8 --no-audit --no-fund
-      - name: Build candidate and exercise actual services with synthetic database
+      - name: Build candidate, exercise services and rehearse legacy release switching
         run: bash frontend/vps-install/safe-update/debian-runtime-test.sh
   systemd-request-lab:
     runs-on: ubuntu-latest

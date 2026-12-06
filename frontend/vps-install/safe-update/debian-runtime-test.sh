@@ -118,3 +118,5 @@ done
 result=$(timeout 5 radtest -t pap hadramout_ci incorrect-fixture-password 127.0.0.1 0 testing123 2>&1 || true)
 grep -q 'Access-Reject' <<<"$result"
 echo 'PASS: actual candidate standalone builds, PM2 front/back, Nginx, MariaDB outage/recovery, API auth, and isolated FreeRADIUS accept/reject. Not a full Debian VM upgrade.'
+# Run in this same disposable container, keeping MariaDB, Nginx and RADIUS alive.
+source "$tool/legacy-switch-test.sh"
