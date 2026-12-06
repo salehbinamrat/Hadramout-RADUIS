@@ -39,28 +39,28 @@ const _toast = (type: ToastType, message: string, title: string, duration?: numb
 
 // ─── Public API ────────────────────────────────────────────────────────────────
 
-export const showSuccess = (message: string, title = 'Berhasil!') =>
+export const showSuccess = (message: string, title = 'نجاح!') =>
   _toast('success', message, title, 4000);
 
-export const showError = (message: string, title = 'Error!') =>
+export const showError = (message: string, title = 'خطأ!') =>
   _toast('error', message, title);
 
-export const showWarning = (message: string, title = 'Perhatian!') =>
+export const showWarning = (message: string, title = 'تنبيه!') =>
   _toast('warning', message, title);
 
-export const showInfo = (message: string, title = 'Info') =>
+export const showInfo = (message: string, title = 'معلومات') =>
   _toast('info', message, title);
 
 export const showToast = (
   message: string,
   icon: 'success' | 'error' | 'warning' | 'info' = 'success'
-) => _toast(icon, message, icon === 'success' ? 'Berhasil!' : icon === 'error' ? 'Error!' : 'Info');
+) => _toast(icon, message, icon === 'success' ? 'نجاح!' : icon === 'error' ? 'خطأ!' : 'معلومات');
 
 export const showConfirm = async (
   message: string,
-  title = 'Konfirmasi',
-  confirmText = 'Ya',
-  cancelText = 'Batal'
+  title = 'تأكيد',
+  confirmText = 'نعم',
+  cancelText = 'إلغاء'
 ): Promise<boolean> => {
   if (_confirm) {
     return _confirm({ title, message, confirmText, cancelText, variant: 'warning' });

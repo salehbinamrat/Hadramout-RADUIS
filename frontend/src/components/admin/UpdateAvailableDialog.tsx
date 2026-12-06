@@ -46,11 +46,11 @@ const CHECK_EVERY_MS = 30 * 60 * 1000;          // cek ke GitHub paling sering t
 
 const STEPS = ['Git pull', 'Prisma db push', 'Backend build', 'Frontend build', 'PM2 restart'] as const;
 const STEP_LABEL: Record<(typeof STEPS)[number], string> = {
-  'Git pull': 'Ambil kode terbaru',
-  'Prisma db push': 'Perbarui struktur database',
-  'Backend build': 'Build backend',
-  'Frontend build': 'Build frontend',
-  'PM2 restart': 'Restart layanan',
+  'Git pull': 'جلب أحدث الكود',
+  'Prisma db push': 'تحديث بنية قاعدة البيانات',
+  'Backend build': 'بناء الخادم الخلفي',
+  'Frontend build': 'بناء واجهة الويب',
+  'PM2 restart': 'إعادة تشغيل الخدمات',
 };
 
 function safeGet(storage: 'local' | 'session', key: string): string | null {
@@ -179,7 +179,7 @@ export function UpdateAvailableDialog({ enabled }: { enabled: boolean }) {
         setTimeout(poll, 500);
       } else {
         setStatus(null);
-        setStartError(res.error || 'Update tidak bisa dimulai.');
+        setStartError(res.error || 'تعذر بدء التحديث.');
       }
     } catch (err) {
       setStatus(null);
@@ -220,12 +220,12 @@ export function UpdateAvailableDialog({ enabled }: { enabled: boolean }) {
             </span>
             <div className="min-w-0">
               <DialogTitle className="text-base sm:text-lg">
-                {status?.phase === 'done' ? 'Update selesai' : status?.phase === 'error' ? 'Update gagal' : running ? 'Update sedang berjalan' : 'Update tersedia'}
+                {status?.phase === 'done' ? 'اكتمل التحديث' : status?.phase === 'error' ? 'فشل التحديث' : running ? 'التحديث قيد التنفيذ' : 'يتوفر تحديث'}
               </DialogTitle>
               <DialogDescription className="mt-0.5">
                 {status?.phase === 'done'
-                  ? <>Sistem sekarang di commit <span className="font-mono">{shortSha(status.newCommit)}</span>. Muat ulang halaman untuk memakai versi baru.</>
-                  : <>Versi terpasang v{info.version} (<span className="font-mono">{info.commit}</span>). Ada {info.behindCount || 'beberapa'} perubahan baru di GitHub (<span className="font-mono">{shortSha(info.remoteCommit)}</span>).</>}
+                  ? <>معرف التعديل الحالي للنظام: <span className="font-mono">{shortSha(status.newCommit)}</span>. أعد تحميل الصفحة لاستخدام الإصدار الجديد.</>
+                  : <>الإصدار المثبت v{info.version} (<span className="font-mono">{info.commit}</span>). تتوفر تغييرات جديدة في GitHub، عددها: {info.behindCount || 'غير محدد'} (<span className="font-mono">{shortSha(info.remoteCommit)}</span>).</>}
               </DialogDescription>
             </div>
           </div>
@@ -260,15 +260,15 @@ export function UpdateAvailableDialog({ enabled }: { enabled: boolean }) {
           {running && (
             <p className="rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
               {unreachable
-                ? 'Layanan sedang restart, menunggu aktif kembali…'
-                : 'Biasanya 5–15 menit. Pop-up boleh ditutup, update tetap berjalan; statusnya juga ada di halaman Sistem.'}
+                ? 'تجري إعادة تشغيل الخدمات، بانتظار عودتها للعمل…'
+                : 'يستغرق التحديث عادةً 5–15 دقيقة. يمكنك إغلاق النافذة وسيستمر التحديث، ويمكن متابعة حالته في صفحة النظام.'}
             </p>
           )}
 
           {status?.phase === 'error' && (
             <div className="space-y-2">
               <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:text-red-300">
-                {status.error || 'Update gagal.'} Data tidak berubah bila gagal sebelum langkah restart. Cek log lengkap di halaman Sistem.
+                {status.error || 'فشل التحديث.'} قد تكون بعض التغييرات قد طُبقت قبل الفشل، بما فيها تغييرات قاعدة البيانات. تحقق من حالة النظام والسجل الكامل في صفحة النظام.
               </p>
               {status.logTail && (
                 <pre className="max-h-40 overflow-auto rounded-xl bg-[#0d1b2a] p-3 font-mono text-[11px] leading-relaxed text-emerald-300">{status.logTail}</pre>
@@ -279,11 +279,11 @@ export function UpdateAvailableDialog({ enabled }: { enabled: boolean }) {
           {/* Daftar perubahan */}
           {!status && (
             <div>
-              <p className="mb-2 text-xs font-semibold text-muted-foreground">Perubahan baru</p>
+              <p className="mb-2 text-xs font-semibold text-muted-foreground">التغييرات الجديدة</p>
               {commitsError ? (
-                <p className="text-xs text-muted-foreground">Daftar perubahan tidak bisa dimuat. Update tetap bisa dijalankan.</p>
+                <p className="text-xs text-muted-foreground">تعذر تحميل قائمة التغييرات. لا يزال بإمكانك تشغيل التحديث.</p>
               ) : !commits ? (
-                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Memuat daftar perubahan…</div>
+                <div className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> جارٍ تحميل قائمة التغييرات…</div>
               ) : (
                 <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-1">
                   {shownCommits.map((c) => (
@@ -295,7 +295,7 @@ export function UpdateAvailableDialog({ enabled }: { enabled: boolean }) {
                       </div>
                     </li>
                   ))}
-                  {moreCommits > 0 && <li className="px-2 text-xs text-muted-foreground">+{moreCommits} perubahan lain</li>}
+                  {moreCommits > 0 && <li className="px-2 text-xs text-muted-foreground">+{moreCommits} تغييرات أخرى</li>}
                 </ul>
               )}
             </div>
@@ -309,8 +309,8 @@ export function UpdateAvailableDialog({ enabled }: { enabled: boolean }) {
             <div className="flex gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-xs text-amber-800 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <p>
-                Update akan mengambil kode terbaru, build ulang, lalu restart semua layanan. Web tidak bisa diakses sebentar saat restart.
-                Pastikan database sudah di-backup dan tidak ada transaksi yang sedang diproses.
+                سيجلب التحديث أحدث الكود ويعيد البناء ثم يعيد تشغيل جميع الخدمات. سيتعذر الوصول إلى الويب مؤقتًا أثناء إعادة التشغيل.
+                تأكد من وجود نسخة احتياطية لقاعدة البيانات وعدم وجود معاملات قيد المعالجة.
               </p>
             </div>
           )}
@@ -319,30 +319,30 @@ export function UpdateAvailableDialog({ enabled }: { enabled: boolean }) {
         <DialogFooter className="bg-card">
           {status?.phase === 'done' ? (
             <button type="button" onClick={() => window.location.reload()} className="ao-gradient-primary ao-focus inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white">
-              <RefreshCw className="h-4 w-4" /> Muat ulang halaman
+              <RefreshCw className="h-4 w-4" /> إعادة تحميل الصفحة
             </button>
           ) : status?.phase === 'error' ? (
             <>
-              <button type="button" onClick={() => setOpen(false)} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted">Tutup</button>
-              <Link href="/admin/system" onClick={() => setOpen(false)} className="ao-gradient-primary ao-focus inline-flex min-h-10 items-center justify-center rounded-xl px-4 text-sm font-semibold text-white">Buka halaman Sistem</Link>
+              <button type="button" onClick={() => setOpen(false)} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted">إغلاق</button>
+              <Link href="/admin/system" onClick={() => setOpen(false)} className="ao-gradient-primary ao-focus inline-flex min-h-10 items-center justify-center rounded-xl px-4 text-sm font-semibold text-white">فتح صفحة النظام</Link>
             </>
           ) : running ? (
-            <button type="button" onClick={() => setOpen(false)} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted">Sembunyikan</button>
+            <button type="button" onClick={() => setOpen(false)} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted">إخفاء</button>
           ) : confirming ? (
             <>
-              <button type="button" onClick={() => setConfirming(false)} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted">Batal</button>
+              <button type="button" onClick={() => setConfirming(false)} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted">إلغاء</button>
               <button type="button" onClick={startUpdate} className="ao-gradient-primary ao-focus inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white">
-                <Download className="h-4 w-4" /> Ya, update sekarang
+                <Download className="h-4 w-4" /> نعم، حدّث الآن
               </button>
             </>
           ) : (
             <>
               <button type="button" onClick={ignoreVersion} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground sm:mr-auto">
-                Abaikan versi ini
+                تجاهل هذا الإصدار
               </button>
-              <button type="button" onClick={snooze} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted">Nanti</button>
+              <button type="button" onClick={snooze} className="ao-focus inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 text-sm font-semibold text-foreground hover:bg-muted">لاحقًا</button>
               <button type="button" onClick={() => setConfirming(true)} className="ao-gradient-primary ao-focus inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-white">
-                <Download className="h-4 w-4" /> Update sekarang
+                <Download className="h-4 w-4" /> تحديث الآن
               </button>
             </>
           )}

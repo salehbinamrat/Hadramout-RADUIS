@@ -125,7 +125,7 @@ export function EmptyState({ title, hint, action }: { title: string; hint?: stri
 
 export function LoadingBlock() {
   return (
-    <div className="flex items-center justify-center py-16" role="status" aria-label="Memuat">
+    <div className="flex items-center justify-center py-16" role="status" aria-label="جارٍ التحميل">
       <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
     </div>
   );
@@ -170,7 +170,7 @@ export function Sheet({
               <Dialog.Title className="text-base font-semibold text-foreground">{title}</Dialog.Title>
               {subtitle && <p className="mt-0.5 text-sm text-muted-foreground">{subtitle}</p>}
             </div>
-            <Dialog.Close className={btnIcon} aria-label="Tutup">
+            <Dialog.Close className={btnIcon} aria-label="إغلاق">
               <X className="h-5 w-5" />
             </Dialog.Close>
           </div>

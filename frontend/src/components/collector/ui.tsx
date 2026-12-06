@@ -89,13 +89,13 @@ export function StatusPill({ tone, children }: { tone: Tone; children: ReactNode
 
 /** Customer status as the panel shows it everywhere in the portal. */
 export function customerStatus(status: string): { tone: Tone; label: string } {
-  if (status === 'active') return { tone: 'green', label: 'Aktif' };
-  if (status === 'isolated' || status === 'suspended') return { tone: 'red', label: 'Isolir' };
-  if (status === 'stop' || status === 'stopped') return { tone: 'slate', label: 'Berhenti' };
+  if (status === 'active') return { tone: 'green', label: 'نشط' };
+  if (status === 'isolated' || status === 'suspended') return { tone: 'red', label: 'معزول' };
+  if (status === 'stop' || status === 'stopped') return { tone: 'slate', label: 'متوقف' };
   return { tone: 'slate', label: status };
 }
 
-export function LoadingState({ label = 'Memuat data...' }: { label?: string }) {
+export function LoadingState({ label = 'جارٍ تحميل البيانات...' }: { label?: string }) {
   return (
     <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground" role="status">
       <Loader2 className="h-4 w-4 animate-spin" /> {label}
@@ -108,12 +108,12 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
     <div className={cn(ui.card, 'flex flex-col items-center gap-3 p-6 text-center')} role="alert">
       <IconBox tone="red"><AlertTriangle className="h-5 w-5" /></IconBox>
       <div>
-        <p className="text-sm font-semibold text-foreground">Data gagal dimuat</p>
+        <p className="text-sm font-semibold text-foreground">تعذر تحميل البيانات</p>
         <p className="mt-1 text-sm text-muted-foreground">{message}</p>
       </div>
       {onRetry && (
         <button type="button" onClick={onRetry} className={ui.btnSecondary}>
-          <RefreshCw className="h-4 w-4" /> Coba lagi
+          <RefreshCw className="h-4 w-4" /> إعادة المحاولة
         </button>
       )}
     </div>

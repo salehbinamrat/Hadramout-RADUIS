@@ -364,3 +364,82 @@ test('Arabic notification controls, push explanations and install copy', () => {
     for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
   }
 });
+
+
+test('Arabic shared dialogs, pagination and error states retain display copy', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/components/admin/UpdateAvailableDialog.tsx",
+    "expected": [
+      "سيجلب التحديث أحدث الكود ويعيد البناء ثم يعيد تشغيل جميع الخدمات. سيتعذر الوصول إلى الويب مؤقتًا أثناء إعادة التشغيل.",
+      "يستغرق التحديث عادةً 5–15 دقيقة. يمكنك إغلاق النافذة وسيستمر التحديث، ويمكن متابعة حالته في صفحة النظام.",
+      "قد تكون بعض التغييرات قد طُبقت قبل الفشل، بما فيها تغييرات قاعدة البيانات. تحقق من حالة النظام والسجل الكامل في صفحة النظام."
+    ]
+  },
+  {
+    "path": "frontend/src/components/cyberpunk/SimpleModal.tsx",
+    "expected": [
+      "aria-label=\"إغلاق\""
+    ]
+  },
+  {
+    "path": "frontend/src/components/ui/dialog.tsx",
+    "expected": [
+      ">إغلاق</span>"
+    ]
+  },
+  {
+    "path": "frontend/src/components/cyberpunk/CyberToast.tsx",
+    "expected": [
+      "confirmText = 'تأكيد'",
+      "cancelText = 'إلغاء'",
+      "aria-label=\"إغلاق\""
+    ]
+  },
+  {
+    "path": "frontend/src/lib/sweetalert.ts",
+    "expected": [
+      "title = 'تأكيد'",
+      "cancelText = 'إلغاء'",
+      "confirmText = 'نعم'"
+    ]
+  },
+  {
+    "path": "frontend/src/components/Pagination.tsx",
+    "expected": [
+      "title=\"الأولى\"",
+      "title=\"السابقة\"",
+      "title=\"التالية\""
+    ]
+  },
+  {
+    "path": "frontend/src/components/kepegawaian/LoadError.tsx",
+    "expected": [
+      "'تعذر تحميل البيانات.'",
+      ">إعادة المحاولة</button>"
+    ]
+  },
+  {
+    "path": "frontend/src/components/kepegawaian/ui.tsx",
+    "expected": [
+      "aria-label=\"جارٍ التحميل\"",
+      "aria-label=\"إغلاق\""
+    ]
+  },
+  {
+    "path": "frontend/src/components/collector/ui.tsx",
+    "expected": [
+      "label = 'جارٍ تحميل البيانات...'",
+      "تعذر تحميل البيانات</p>",
+      "label: 'متوقف'"
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
+  }
+  const updater = read('frontend/src/components/admin/UpdateAvailableDialog.tsx');
+  assert.ok(updater.includes('قد تكون بعض التغييرات قد طُبقت قبل الفشل، بما فيها تغييرات قاعدة البيانات.'));
+  assert.ok(updater.includes("const STEPS = ['Git pull', 'Prisma db push', 'Backend build', 'Frontend build', 'PM2 restart'] as const;"));
+  assert.ok(!updater.includes('Data tidak berubah bila gagal sebelum langkah restart.'));
+});

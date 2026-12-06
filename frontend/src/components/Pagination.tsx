@@ -58,16 +58,16 @@ export function Pagination({
             className="h-7 text-xs border border-border rounded-lg bg-card px-1 text-muted-foreground focus:outline-none focus:ring-1 focus:ring-primary"
           >
             {pageSizeOptions.map((s) => (
-              <option key={s} value={s}>{s} / hal</option>
+              <option key={s} value={s}>{s} / صفحة</option>
             ))}
           </select>
         )}
       </div>
       <div className="flex items-center gap-1">
-        <button onClick={() => onPageChange(1)} disabled={disabled || page === 1} className={btnBase} title="First">
+        <button onClick={() => onPageChange(1)} disabled={disabled || page === 1} className={btnBase} title="الأولى">
           <ChevronsLeft className="w-3.5 h-3.5" />
         </button>
-        <button onClick={() => onPageChange(page - 1)} disabled={disabled || page === 1} className={btnBase} title="Prev">
+        <button onClick={() => onPageChange(page - 1)} disabled={disabled || page === 1} className={btnBase} title="السابقة">
           <ChevronLeft className="w-3.5 h-3.5" />
         </button>
         {pageNumbers.map((p) => (
@@ -84,10 +84,10 @@ export function Pagination({
             {p}
           </button>
         ))}
-        <button onClick={() => onPageChange(page + 1)} disabled={disabled || page === totalPages} className={btnBase} title="Next">
+        <button onClick={() => onPageChange(page + 1)} disabled={disabled || page === totalPages} className={btnBase} title="التالية">
           <ChevronRight className="w-3.5 h-3.5" />
         </button>
-        <button onClick={() => onPageChange(totalPages)} disabled={disabled || page === totalPages} className={btnBase} title="Last">
+        <button onClick={() => onPageChange(totalPages)} disabled={disabled || page === totalPages} className={btnBase} title="الأخيرة">
           <ChevronsRight className="w-3.5 h-3.5" />
         </button>
       </div>
