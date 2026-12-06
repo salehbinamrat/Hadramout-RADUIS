@@ -155,13 +155,13 @@ export const SETUP_STEPS: SetupStep[] = [
 ];
 
 const S = {
-  dashboard: 'Dashboard',
-  customers: 'Pelanggan & Agen',
-  billing: 'Tagihan & Transaksi',
-  network: 'Jaringan',
-  infra: 'Infrastruktur',
-  management: 'Manajemen',
-  notify: 'Notifikasi',
+  dashboard: 'لوحة التحكم',
+  customers: 'المشتركون والموزعون',
+  billing: 'الفواتير والمعاملات',
+  network: 'الشبكات',
+  infra: 'البنية التحتية',
+  management: 'الإدارة',
+  notify: 'الإشعارات',
 };
 
 export const GUIDES: PageGuide[] = [
@@ -1489,23 +1489,23 @@ export interface GlossaryTerm {
 
 /** Istilah yang sering muncul di panel, dalam bahasa sehari-hari. */
 export const GLOSSARY: GlossaryTerm[] = [
-  { term: 'RADIUS / FreeRADIUS', meaning: 'Server yang memeriksa username dan password pelanggan saat mereka menyambung ke internet. Bila berhenti, pelanggan tidak bisa login.' },
-  { term: 'NAS / Router', meaning: 'Router MikroTik yang menerima koneksi pelanggan dan bertanya ke RADIUS apakah pelanggan boleh masuk. Setiap router harus didaftarkan di Router / NAS.' },
-  { term: 'PPPoE', meaning: 'Cara pelanggan internet rumah login: satu username dan password per pelanggan, dipasang di ONT atau router mereka.' },
-  { term: 'Hotspot / Voucher', meaning: 'Internet berbasis kode yang dijual per paket waktu atau kuota, dipakai di WiFi publik. Pelanggan login dengan kode voucher.' },
-  { term: 'Prabayar / Pascabayar', meaning: 'Prabayar: masa aktif bertambah sejak pelanggan membayar. Pascabayar: tagihan jatuh tempo di tanggal tetap tiap bulan.' },
-  { term: 'Isolir', meaning: 'Pelanggan yang menunggak tetap tersambung tetapi diarahkan ke halaman pembayaran, bukan diputus. Setelah membayar, aksesnya kembali otomatis.' },
-  { term: 'Prorata', meaning: 'Tagihan pertama yang dihitung sesuai sisa hari sampai tanggal tagihan, supaya pelanggan baru tidak membayar sebulan penuh.' },
-  { term: 'Tagihan awal', meaning: 'Tagihan pertama pelanggan baru. Pascabayar: hanya biaya pemasangan (tanpa biaya, tidak ada). Hanya terlihat di admin dan tidak dikirim ke pelanggan.' },
-  { term: 'Base URL', meaning: 'Alamat panel yang dibuka pelanggan, misalnya https://billing.domainanda.id. Dipakai di link pembayaran yang dikirim lewat WhatsApp.' },
-  { term: 'OLT / ONU / ONT', meaning: 'OLT adalah perangkat pusat jaringan fiber. ONU atau ONT adalah modem fiber di rumah pelanggan. Panel memantau sinyal dan statusnya.' },
-  { term: 'SN / MAC', meaning: 'Nomor identitas ONU. Beberapa merek (misalnya Hioso) memakai MAC sebagai identitas, jadi SN dan MAC bernilai sama.' },
-  { term: 'Rx / Tx power', meaning: 'Kekuatan sinyal optik yang diterima dan dikirim ONU, dalam dBm. Makin mendekati 0 makin kuat; nilai yang sangat negatif berarti sinyal lemah.' },
-  { term: 'ODC / ODP', meaning: 'Kotak distribusi kabel fiber di lapangan. ODC adalah titik pembagi besar, ODP titik pembagi terdekat ke pelanggan.' },
-  { term: 'GenieACS / TR-069', meaning: 'Sistem untuk mengatur ONT dari jauh, misalnya mengganti nama dan password WiFi pelanggan tanpa datang ke rumahnya.' },
-  { term: 'Grup Telegram Salfanet', meaning: 'Tautan di bagian bawah sidebar admin menuju grup Telegram komunitas Salfanet, tempat bertanya dan berbagi pengalaman dengan pengguna lain.' },
-  { term: 'Cron Job', meaning: 'Tugas otomatis terjadwal, misalnya membuat tagihan, mengirim pengingat, mengisolir, dan backup.' },
-  { term: 'Payment Gateway', meaning: 'Layanan pembayaran online (misalnya QRIS atau virtual account). Pembayaran lewat gateway melunasi tagihan otomatis.' },
+  { term: 'RADIUS / FreeRADIUS', meaning: 'خادم يتحقق من اسم المستخدم وكلمة المرور للمشترك عند الاتصال بالإنترنت. إذا توقفت الخدمة فلن يتمكن المشتركون من تسجيل الدخول.' },
+  { term: 'NAS / Router', meaning: 'راوتر MikroTik يستقبل اتصالات المشتركين ويستعلم من RADIUS عمّا إذا كان مسموحًا لهم بالدخول. يجب تسجيل كل راوتر في قسم الراوتر / NAS.' },
+  { term: 'PPPoE', meaning: 'طريقة تسجيل دخول مشتركي الإنترنت المنزلي، باستخدام اسم مستخدم وكلمة مرور لكل مشترك، يتم ضبطهما في جهاز ONT أو الراوتر الخاص به.' },
+  { term: 'Hotspot / الكروت (Voucher)', meaning: 'خدمة إنترنت تعتمد على أكواد تباع ضمن باقات زمنية أو باقات بيانات، وتستخدم في شبكات WiFi العامة. يسجل المشترك الدخول باستخدام كود الكرت.' },
+  { term: 'الدفع المسبق / الدفع الآجل', meaning: 'الدفع المسبق: تُمدد مدة الصلاحية اعتبارًا من تاريخ الدفع. الدفع الآجل: تستحق الفاتورة في تاريخ ثابت كل شهر.' },
+  { term: 'العزل (Isolir)', meaning: 'يبقى المشترك المتأخر عن السداد متصلًا، لكن يُوجه إلى صفحة الدفع بدلًا من قطع الاتصال. بعد السداد تُستعاد إمكانية الوصول تلقائيًا.' },
+  { term: 'الفوترة النسبية (Prorata)', meaning: 'تُحسب الفاتورة الأولى حسب الأيام المتبقية حتى تاريخ الفوترة، حتى لا يدفع المشترك الجديد قيمة شهر كامل.' },
+  { term: 'الفاتورة الأولية', meaning: 'أول فاتورة للمشترك الجديد. في الدفع الآجل تشمل رسوم التركيب فقط (إن لم توجد رسوم فلا توجد فاتورة أولية). تظهر للإدارة فقط ولا تُرسل إلى المشترك.' },
+  { term: 'Base URL', meaning: 'عنوان اللوحة الذي يفتحه المشتركون، مثل https://billing.domainanda.id. يُستخدم في روابط الدفع المرسلة عبر واتساب.' },
+  { term: 'OLT / ONU / ONT', meaning: 'جهاز OLT هو الجهاز المركزي لشبكة الألياف الضوئية، أما ONU أو ONT فهو مودم الألياف في منزل المشترك. تراقب اللوحة الإشارة وحالة الجهاز.' },
+  { term: 'SN / MAC', meaning: 'معرفات جهاز ONU. تستخدم بعض الشركات المصنعة (مثل Hioso) عنوان MAC بوصفه المعرف، ولذلك تكون قيمتا SN وMAC متطابقتين.' },
+  { term: 'قدرة الاستقبال والإرسال (Rx / Tx power)', meaning: 'قدرة الإشارة الضوئية التي يستقبلها ويرسلها جهاز ONU، بوحدة dBm. كلما اقتربت القيمة من الصفر ازدادت قوة الإشارة، والقيم السالبة جدًا تدل على ضعفها.' },
+  { term: 'ODC / ODP', meaning: 'صناديق توزيع كابلات الألياف في الميدان. يمثل ODC نقطة توزيع رئيسية، وODP نقطة التوزيع الأقرب إلى المشترك.' },
+  { term: 'GenieACS / TR-069', meaning: 'نظام لإدارة أجهزة ONT عن بُعد، مثل تغيير اسم شبكة WiFi وكلمة مرورها دون زيارة منزل المشترك.' },
+  { term: 'مجموعة Telegram الخاصة بـ Salfanet', meaning: 'رابط في أسفل القائمة الجانبية للإدارة يؤدي إلى مجموعة مجتمع Salfanet على Telegram للاستفسارات وتبادل الخبرات مع المستخدمين الآخرين.' },
+  { term: 'المهام المجدولة (Cron Job)', meaning: 'مهام تلقائية مجدولة، مثل إنشاء الفواتير وإرسال التذكيرات والعزل والنسخ الاحتياطي.' },
+  { term: 'بوابة الدفع (Payment Gateway)', meaning: 'خدمة للدفع الإلكتروني، مثل QRIS أو الحساب الافتراضي. يؤدي الدفع عبر البوابة إلى تسوية الفاتورة تلقائيًا.' },
 ];
 
 export interface AppGuide {
@@ -1516,14 +1516,14 @@ export interface AppGuide {
 
 /** Aplikasi Android yang ikut dalam proyek. Dibuat per instalasi. */
 export const APPS: AppGuide[] = [
-  { name: 'Aplikasi Pelanggan', forWho: 'Pelanggan', detail: 'Cek tagihan dan bayar, kontrol WiFi, tiket dengan foto, dan notifikasi.' },
-  { name: 'Aplikasi Admin', forWho: 'Staf kantor', detail: 'Pantau pelanggan dan tagihan dari HP, termasuk cetak voucher lewat printer thermal Bluetooth.' },
-  { name: 'Aplikasi Kolektor', forWho: 'Penagih lapangan', detail: 'Catat pembayaran pelanggan dan cetak kuitansi lewat printer thermal Bluetooth.' },
-  { name: 'Aplikasi Agen', forWho: 'Agen voucher', detail: 'Isi saldo, buat dan cetak voucher, kirim voucher lewat WhatsApp, dan lihat tiket.' },
+  { name: 'تطبيق المشتركين', forWho: 'المشتركون', detail: 'عرض الفواتير ودفعها والتحكم في WiFi وتذاكر الدعم المصحوبة بالصور والإشعارات.' },
+  { name: 'تطبيق الإدارة', forWho: 'موظفو المكتب', detail: 'متابعة المشتركين والفواتير من الهاتف، بما في ذلك طباعة الكروت عبر طابعة حرارية تعمل بتقنية Bluetooth.' },
+  { name: 'تطبيق المحصلين', forWho: 'المحصلون الميدانيون', detail: 'تسجيل مدفوعات المشتركين وطباعة إيصالات السداد عبر طابعة حرارية تعمل بتقنية Bluetooth.' },
+  { name: 'تطبيق الموزعين', forWho: 'موزعو الكروت', detail: 'شحن الرصيد وإنشاء الكروت وطباعتها وإرسالها عبر واتساب وعرض التذاكر.' },
 ];
 
 export const APPS_NOTE =
-  'Aplikasi native dibuat untuk instalasi Anda sendiri, bukan diunduh dari toko aplikasi. Langkah build, sumber pembaruan di aplikasi, dan Firebase untuk notifikasi ada di halaman Aplikasi Android.';
+  'تُبنى التطبيقات الأصلية للتثبيت الخاص بك، ولا تُنزّل من متجر التطبيقات. توجد خطوات البناء ومصدر تحديث التطبيق وإعداد Firebase للإشعارات في صفحة تطبيقات Android.';
 
 export interface Troubleshoot {
   problem: string;
@@ -1534,47 +1534,51 @@ export interface Troubleshoot {
 /** Masalah yang paling sering ditanyakan, dengan urutan memeriksanya. */
 export const TROUBLESHOOTING: Troubleshoot[] = [
   {
-    problem: 'Pelanggan tidak bisa login PPPoE atau hotspot',
+    problem: 'لا يستطيع المشترك تسجيل الدخول عبر PPPoE أو Hotspot',
     check: [
-      'Buka Status FreeRADIUS: harus Berjalan.',
-      'Uji username itu di RadTest. Bila RadTest berhasil tetapi router menolak, buka Log Langsung.',
-      'Pesan "unknown client" berarti IP router belum cocok dengan yang terdaftar di Router / NAS.',
-      'Pastikan RADIUS Script sudah ditempel di terminal MikroTik.',
+      'افتح حالة FreeRADIUS؛ يجب أن تكون الخدمة قيد التشغيل.',
+      'اختبر اسم المستخدم في RadTest. إذا نجح الاختبار لكن الراوتر رفض الاتصال، فافتح السجلات المباشرة.',
+      'تشير رسالة "unknown client" إلى أن عنوان IP الخاص بالراوتر لا يطابق العنوان المسجل في الراوتر / NAS.',
+      'تأكد من لصق برنامج إعداد RADIUS النصي في طرفية MikroTik.',
     ],
-    link: { label: 'Status FreeRADIUS', href: '/admin/freeradius/status' },
+    link: { label: 'حالة FreeRADIUS', href: '/admin/freeradius/status' },
   },
   {
-    problem: 'Link pembayaran di WhatsApp tidak bisa dibuka pelanggan',
-    check: ['Periksa Base URL di Profil Perusahaan. Alamat yang salah atau masih IP lama membuat link tidak terbuka.'],
-    link: { label: 'Profil Perusahaan', href: '/admin/settings/company' },
-  },
-  {
-    problem: 'Tagihan atau pengingat tidak terkirim',
+    problem: 'لا يستطيع المشترك فتح رابط الدفع المرسل عبر واتساب',
     check: [
-      'Buka Cron Jobs dan pastikan job terkait aktif dan riwayatnya tidak berisi error.',
-      'Tagihan pascabayar otomatis dibuat tanggal 1; prabayar dibuat sesuai rentang hari di Profil Perusahaan.',
-      'Untuk pesan WhatsApp, pastikan provider tersambung dan reminder diaktifkan di Pengaturan Reminder.',
+      'تحقق من Base URL في بيانات الشركة. يؤدي استخدام عنوان خاطئ أو عنوان IP قديم إلى تعذر فتح الرابط.',
     ],
-    link: { label: 'Cron Jobs', href: '/admin/settings/cron' },
+    link: { label: 'بيانات الشركة', href: '/admin/settings/company' },
   },
   {
-    problem: 'Semua jadwal otomatis berhenti',
-    check: ['Periksa proses salfanet-cron di server (PM2). Bila tidak berjalan, jalankan ulang lalu cek Cron Jobs.'],
-    link: { label: 'Cron Jobs', href: '/admin/settings/cron' },
-  },
-  {
-    problem: 'Pelanggan yang menunggak tidak diarahkan ke halaman bayar',
+    problem: 'لا تُرسل الفواتير أو التذكيرات',
     check: [
-      'Pastikan auto isolir aktif di Pengaturan Isolasi.',
-      'Pastikan script di Setup MikroTik Isolir sudah ditempel ke router.',
+      'افتح المهام المجدولة وتأكد من تفعيل المهمة ذات الصلة وخلو سجلها من الأخطاء.',
+      'تُنشأ فواتير الدفع الآجل تلقائيًا في اليوم 1 من الشهر؛ وتُنشأ فواتير الدفع المسبق وفق نطاق الأيام المحدد في بيانات الشركة.',
+      'بالنسبة إلى رسائل واتساب، تأكد من اتصال المزود وتفعيل التذكيرات في إعدادات التذكير.',
     ],
-    link: { label: 'Pengaturan Isolasi', href: '/admin/settings/isolation' },
+    link: { label: 'المهام المجدولة', href: '/admin/settings/cron' },
   },
   {
-    problem: 'Detail ONU sedikit isinya di OLT Hioso',
+    problem: 'توقفت جميع المهام المجدولة',
     check: [
-      'Rincian langsung dari OLT (layanan, VLAN, profil, CLI) baru tersedia untuk ZTE. Untuk Hioso yang tampil adalah data polling terakhir, dan jendela rincian menjelaskannya.',
+      'تحقق من عملية salfanet-cron على الخادم (PM2). إذا لم تكن قيد التشغيل، فأعد تشغيلها ثم تحقق من المهام المجدولة.',
     ],
-    link: { label: 'Monitoring OLT', href: '/admin/olt/monitoring' },
+    link: { label: 'المهام المجدولة', href: '/admin/settings/cron' },
+  },
+  {
+    problem: 'لا يُوجَّه المشتركون المتأخرون عن السداد إلى صفحة الدفع',
+    check: [
+      'تأكد من تفعيل العزل التلقائي في إعدادات العزل.',
+      'تأكد من لصق البرنامج النصي الموجود في إعداد عزل MikroTik داخل الراوتر.',
+    ],
+    link: { label: 'إعدادات العزل', href: '/admin/settings/isolation' },
+  },
+  {
+    problem: 'تفاصيل ONU محدودة في أجهزة OLT من Hioso',
+    check: [
+      'التفاصيل المباشرة من OLT (الخدمات وVLAN والملفات وCLI) متوفرة حاليًا لأجهزة ZTE فقط. بالنسبة إلى Hioso، تعرض اللوحة بيانات آخر استعلام، وتوضح نافذة التفاصيل ذلك.',
+    ],
+    link: { label: 'مراقبة OLT', href: '/admin/olt/monitoring' },
   },
 ];

@@ -567,3 +567,18 @@ test('Arabic recovery pages and first-time setup guide retain translated copy', 
   assert.equal((setup.match(/detail:/g) || []).length, 14);
   assert.deepEqual(Array.from(setup.matchAll(/href: '([^']+)'/g), m => m[1]), ["/admin/management","/admin/system","/admin/settings/cron","/admin/settings/company","/admin/network/vpn-server","/admin/network/vpn-client","/admin/network/routers","/admin/freeradius/status","/admin/freeradius/radtest","/admin/pppoe/areas","/admin/pppoe/profiles","/admin/pppoe/users","/admin/settings/isolation","/admin/settings/isolation/mikrotik","/admin/payment-gateway","/admin/payment/bank-accounts","/admin/settings/whatsapp","/admin/settings/email","/admin/hotspot/profile","/admin/hotspot/voucher","/admin/hotspot/agent","/admin/management","/admin/technicians","/admin/collectors","/admin/settings/telegram","/admin/settings/database","/admin/freeradius/backup","/admin/settings/security","/admin/settings/cron"]);
 });
+
+
+test('Guide reference sections use Arabic and retain troubleshooting routes', () => {
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  const glossary = source.slice(source.indexOf('export const GLOSSARY:'), source.indexOf('export interface AppGuide'));
+  const apps = source.slice(source.indexOf('export const APPS:'), source.indexOf('export const APPS_NOTE'));
+  const troubleshooting = source.slice(source.indexOf('export const TROUBLESHOOTING:'));
+  assert.equal((glossary.match(/term:/g) || []).length, 17);
+  assert.equal((apps.match(/forWho:/g) || []).length, 4);
+  assert.equal((troubleshooting.match(/problem:/g) || []).length, 6);
+  assert.deepEqual(Array.from(troubleshooting.matchAll(/href: '([^']+)'/g), m => m[1]), ["/admin/freeradius/status","/admin/settings/company","/admin/settings/cron","/admin/settings/cron","/admin/settings/isolation","/admin/olt/monitoring"]);
+  for (const block of [glossary, apps, troubleshooting]) assert.ok(/[\u0600-\u06ff]/.test(block));
+  assert.ok(troubleshooting.includes('unknown client'));
+  assert.ok(troubleshooting.includes('salfanet-cron'));
+});
