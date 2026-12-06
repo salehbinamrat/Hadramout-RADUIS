@@ -4,6 +4,7 @@ import "./globals.css";
 import { ClientProviders } from "@/components/client-providers";
 import { QueryProvider } from "@/components/providers/QueryProvider";
 import { getCompanyInfo } from "@/lib/api/server";
+import { displayCompanyName } from "@/lib/hadramout-display-brand";
 
 export const dynamic = 'force-dynamic';
 
@@ -35,10 +36,10 @@ const outfit = Outfit({
 
 export async function generateMetadata(): Promise<Metadata> {
   const company = await getCompanyInfo();
-  const name = company?.name || 'حضرموت رايدوس';
+  const name = displayCompanyName(company?.name);
   return {
     title: name,
-    description: "Billing & RADIUS management system for ISP/RTRW.NET",
+    description: "نظام إدارة الشبكات والفوترة والمشتركين عبر RADIUS",
     manifest: "/manifest.json",
     appleWebApp: {
       capable: true,
@@ -50,7 +51,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#465fff",
+  themeColor: "#941538",
   width: "device-width",
   initialScale: 1,
   viewportFit: 'cover',
@@ -106,7 +107,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" data-scroll-behavior="smooth" suppressHydrationWarning>
+    <html lang="ar" data-scroll-behavior="smooth" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: swScript }} />

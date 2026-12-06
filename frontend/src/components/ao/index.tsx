@@ -338,9 +338,9 @@ export function SkeletonRows({ rows = 4 }: { rows?: number }) {
 
 // ── ThemeSwitcher (Terang / Gelap / Sistem) ──────────────────────────────────
 const MODES: { mode: ThemeMode; label: string; icon: IconEl }[] = [
-  { mode: 'light', label: 'Terang', icon: <Sun /> },
-  { mode: 'dark', label: 'Gelap', icon: <Moon /> },
-  { mode: 'system', label: 'Sistem', icon: <Monitor /> },
+  { mode: 'light', label: 'الوضع النهاري', icon: <Sun /> },
+  { mode: 'dark', label: 'الوضع الليلي', icon: <Moon /> },
+  { mode: 'system', label: 'حسب النظام', icon: <Monitor /> },
 ];
 
 export function ThemeSwitcher({ compact }: { compact?: boolean }) {
@@ -365,8 +365,8 @@ export function ThemeSwitcher({ compact }: { compact?: boolean }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Pilih tema tampilan"
-        title="Tema tampilan"
+        aria-label="اختيار وضع العرض"
+        title="وضع العرض"
         className={cn('ao-focus flex h-10 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-muted hover:text-foreground', compact ? 'w-10' : 'w-10')}
       >
         {React.cloneElement(current, { className: 'h-[18px] w-[18px]' })}
@@ -381,7 +381,7 @@ export function ThemeSwitcher({ compact }: { compact?: boolean }) {
               onClick={() => { setMode(m.mode); setOpen(false); }}
               className={cn(
                 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors',
-                mode === m.mode ? 'bg-primary/10 font-semibold text-primary dark:text-[#a5b4fc]' : 'text-foreground hover:bg-muted',
+                mode === m.mode ? 'bg-primary/10 font-semibold text-primary dark:text-brand-300' : 'text-foreground hover:bg-muted',
               )}
             >
               {React.cloneElement(m.icon, { className: 'h-4 w-4' })}

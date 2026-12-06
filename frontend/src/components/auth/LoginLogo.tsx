@@ -23,7 +23,7 @@ export function LoginLogo({ src, alt, fallbackIcon: Icon }: LoginLogoProps) {
           <Image unoptimized src={src} alt={alt} width={220} height={110} className="max-h-full max-w-full w-auto h-auto object-contain" />
         </div>
       ) : (
-        <div className="w-24 h-24 rounded-xl bg-primary text-primary-foreground flex items-center justify-center" aria-hidden="true">
+        <div className="w-24 h-24 rounded-xl ao-gradient-primary text-white flex items-center justify-center" aria-hidden="true">
           <Icon className="w-10 h-10" />
         </div>
       )}
