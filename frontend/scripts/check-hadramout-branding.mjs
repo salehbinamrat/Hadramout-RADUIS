@@ -1350,3 +1350,144 @@ test('Arabic management and employee guides preserve structure and privacy warni
   assert.ok(block.includes('لا توجد عقوبات تلقائية'));
   assert.ok(block.includes('لا يُنفذ أي تحويل مالي من هنا'));
 });
+
+
+test('Arabic settings and notification guides preserve structure and technical identifiers', () => {
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  for (const guide of [
+  {
+    "path": "/admin/settings/company",
+    "title": "بيانات الشركة",
+    "steps": 5,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/footer",
+    "title": "تذييل تسجيل الدخول",
+    "steps": 1,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/promo-banner",
+    "title": "اللافتات الترويجية",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/database",
+    "title": "قاعدة البيانات",
+    "steps": 3,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/settings/security",
+    "title": "الأمان (2FA)",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/cron",
+    "title": "المهام المجدولة",
+    "steps": 3,
+    "notes": 2,
+    "labels": 0
+  },
+  {
+    "path": "/admin/system",
+    "title": "النظام والتحديثات",
+    "steps": 5,
+    "notes": 4,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/cloudflare-tunnel",
+    "title": "نفق Cloudflare",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/download-apk",
+    "title": "تطبيقات Android",
+    "steps": 4,
+    "notes": 4,
+    "labels": 0
+  },
+  {
+    "path": "/admin/notifications/push",
+    "title": "الإشعارات الفورية",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/notifications",
+    "title": "الإشعارات",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/whatsapp",
+    "title": "واتساب",
+    "steps": 4,
+    "notes": 2,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/email",
+    "title": "البريد الإلكتروني",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/telegram",
+    "title": "النسخ الاحتياطي عبر Telegram",
+    "steps": 4,
+    "notes": 4,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/telegram-bot",
+    "title": "بوت Telegram",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/isolation/templates",
+    "title": "قوالب العزل",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  }
+]) {
+    const start = source.indexOf("    path: '" + guide.path + "',", source.indexOf('export const GUIDES:'));
+    assert.ok(start >= 0, guide.path);
+    const block = source.slice(start, source.indexOf('\n  },', start));
+    assert.ok(block.includes("title: '" + guide.title + "'"), guide.path);
+    for (const key of ['steps', 'notes']) {
+      const match = block.match(new RegExp(key + ':\\s*\\[([\\s\\S]*?)\\]'));
+      const values = match ? Array.from(match[1].matchAll(/'([^']*)'/g), m => m[1]) : [];
+      assert.equal(values.length, guide[key], guide.path + ' ' + key);
+      for (const value of values) assert.ok(/[\u0600-\u06ff]/.test(value), guide.path + ' ' + key);
+    }
+    assert.equal((block.match(/label: /g) || []).length, guide.labels, guide.path);
+  }
+  const start = source.indexOf("    path: '/admin/settings/company',");
+  const end = source.indexOf('\n];', start);
+  const block = source.slice(start, end);
+  for (const term of ['3 GB', 'Prisma db push', 'apk-latest', 'google-services.json', 'salfanet-cron', 'H-7', 'H+1', 'SMTP', '50 MB', '/redaman', '/cekpelanggan', '/start', '@BotFather']) assert.ok(block.includes(term), term);
+  assert.ok(block.includes('لا يمكن التراجع عن الاستعادة'));
+  assert.ok(block.includes('قد تُطبق تغييرات جزئية قبل الفشل'));
+  const guidesStart = source.indexOf('export const GUIDES:');
+  const allGuides = source.slice(guidesStart, source.indexOf('\n];', guidesStart));
+  assert.equal((allGuides.match(/path: '[^']+',\s*title:/g) || []).length, 103);
+  for (const match of allGuides.matchAll(/summary: '([^']*)'/g)) assert.ok(/[\u0600-\u06ff]/.test(match[1]), match[1]);
+});
