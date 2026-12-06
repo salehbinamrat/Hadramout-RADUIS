@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { planTechnicianClaim, executeTechnicianClaim } from '../../backend/src/lib/technician-ticket-claim.ts';
 import { sendWithRateLimit } from '../../backend/src/lib/utils/rateLimiter.ts';
 import { parseVoucherWhatsAppInput, normalizeVoucherRecipient, parseManualWhatsAppInput, normalizeStoredBroadcastRecipient } from '../../backend/src/lib/voucher-whatsapp-input.ts';
 import { printVouchersThermal } from '../src/lib/voucher-print.ts';
@@ -1884,4 +1885,45 @@ test('technician ticket UI keeps latest list and isolates active ticket thread a
   assert.ok(!page.includes('function waLink('));
   const dash = read('frontend/src/app/technician/(portal)/dashboard/page.tsx');
   for (const term of ['++requestRef.current', 'request !== requestRef.current', 'Array.isArray(data.tickets)', 'getPriorityLabel(ticket.priority)', 'تعذر تحميل المهام', "handleAction(ticket.id, 'claim')", 'JSON.stringify({ ticketId, action, status })']) assert.ok(dash.includes(term), term);
+});
+
+
+test('technician claim denies terminal, foreign assignment and invalid dispatch and is idempotent for owner', () => {
+  const initial = { id: 'T1', status: 'OPEN', assignedToId: null, assignedToType: null, targetTechnicianIds: null };
+  assert.deepEqual(planTechnicianClaim(initial, 'A'), { kind: 'claim', where: initial });
+  for (const status of ['CLOSED', 'RESOLVED', 'UNKNOWN']) assert.equal(planTechnicianClaim({ ...initial, status }, 'A').status, 409);
+  assert.equal(planTechnicianClaim({ ...initial, assignedToId: 'B', assignedToType: 'TECHNICIAN' }, 'A').status, 409);
+  assert.equal(planTechnicianClaim({ ...initial, assignedToId: 'A', assignedToType: 'ADMIN' }, 'A').status, 409);
+  assert.equal(planTechnicianClaim({ ...initial, assignedToId: 'A', assignedToType: 'TECHNICIAN', status: 'WAITING_CUSTOMER' }, 'A').kind, 'already');
+  for (const targets of ['[]', '["B"]', '{', 'null', '["A",1]']) assert.equal(planTechnicianClaim({ ...initial, targetTechnicianIds: targets }, 'A').status, 403);
+  assert.equal(planTechnicianClaim({ ...initial, targetTechnicianIds: '["A"]' }, 'A').kind, 'claim');
+});
+test('conditional claim permits a single winner and a single history message even with concurrent snapshots', async () => {
+  const initial = { id: 'T1', status: 'OPEN', assignedToId: null, assignedToType: null, targetTechnicianIds: null };
+  let row = { ...initial };
+  const history = [];
+  const run = async (id) => {
+    const decision = planTechnicianClaim(initial, id);
+    assert.equal(decision.kind, 'claim');
+    return executeTechnicianClaim(decision.where, async where => {
+      if (!Object.keys(where).every(k => row[k] === where[k])) return { count: 0 };
+      row = { ...row, assignedToId: id, assignedToType: 'TECHNICIAN', status: 'IN_PROGRESS' };
+      return { count: 1 };
+    }, async () => { history.push(id); }, async () => ({ ...row }));
+  };
+  const results = await Promise.all([run('A'), run('B')]);
+  assert.equal(results.filter(Boolean).length, 1);
+  assert.equal(history.length, 1);
+  assert.equal(row.assignedToId, history[0]);
+  assert.equal(planTechnicianClaim(row, history[0]).kind, 'already');
+  row = { ...initial, targetTechnicianIds: '["B"]' };
+  assert.equal(await run('A'), null);
+  row = { ...initial, status: 'CLOSED' };
+  assert.equal(await run('B'), null);
+  assert.equal(history.length, 1);
+});
+test('technician API keeps transaction boundaries and authorization for claims and replies', () => {
+  const route = read('backend/src/app/api/technician/tickets/route.ts');
+  for (const term of ['verifyTechnician(req)', 'planTechnicianClaim(ticket, tech.id)', "decision.kind === 'already'", 'prisma.$transaction(tx => executeTechnicianClaim(', 'where => tx.ticket.updateMany(', 'await tx.ticketMessage.create(', 'tx.ticket.findUniqueOrThrow(', 'if (!updated)', 'status: 409', "assignedToType: 'TECHNICIAN'", "status: { not: 'CLOSED' }", 'if (changed.count !== 1) return null', 'parseAttachmentInput(attachments)', 'customerId && !internal', "action === 'update_status'", 'status: 403', 'typeof message !== \'string\'']) assert.ok(route.includes(term), term);
+  assert.ok(route.indexOf('if (!updated)') < route.indexOf('type: \'ticket_claimed\''));
 });

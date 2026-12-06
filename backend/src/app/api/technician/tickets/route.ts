@@ -5,6 +5,7 @@ import { TECH_JWT_SECRET } from '@/server/auth/technician-secret';
 import { createAdminNotification } from '@/server/services/notifications/admin-notification.service';
 import { ticketTargetsTechnician } from '@/server/services/technician-area.service';
 import { encodeAttachments, messageText, parseAttachmentInput } from '@/lib/ticket-attachments';
+import { planTechnicianClaim, executeTechnicianClaim } from '@/lib/technician-ticket-claim';
 
 async function verifyTechnician(req: NextRequest) {
   const token = req.cookies.get('technician-token')?.value;
@@ -46,7 +47,7 @@ export async function GET(req: NextRequest) {
       select: { assignedToId: true, assignedToType: true, targetTechnicianIds: true },
     });
     const visible = ticket && ((ticket.assignedToId === null && ticketTargetsTechnician(ticket.targetTechnicianIds, tech.id)) || (ticket.assignedToId === tech.id && ticket.assignedToType === 'TECHNICIAN'));
-    if (!visible) return NextResponse.json({ error: 'Tiket tidak ditemukan' }, { status: 404 });
+    if (!visible) return NextResponse.json({ error: 'التذكرة غير موجودة' }, { status: 404 });
     // Internal notes are part of the thread for a technician: they are how admin and technicians
     // talk about a ticket without the customer reading it. The customer routes still leave them out.
     const messages = await prisma.ticketMessage.findMany({
@@ -106,56 +107,64 @@ export async function PATCH(req: NextRequest) {
   const tech = await verifyTechnician(req);
   if (!tech) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  const body = await req.json();
-  const { ticketId, action, status, message, attachments, isInternal } = body as {
-    ticketId: string;
-    action: 'claim' | 'update_status' | 'reply';
-    status?: string;
-    message?: string;
-    attachments?: string[];
-    isInternal?: boolean;
-  };
+  const body: unknown = await req.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ error: 'بيانات الطلب غير صالحة.' }, { status: 400 });
+  }
+  const { ticketId, action, message, attachments, isInternal } = body as Record<string, unknown>;
 
-  if (!ticketId || !action) {
-    return NextResponse.json({ error: 'ticketId dan action wajib diisi' }, { status: 400 });
+  if (typeof ticketId !== 'string' || !ticketId.trim() || typeof action !== 'string' ||
+      !['claim', 'update_status', 'reply'].includes(action)) {
+    return NextResponse.json({ error: 'معرف التذكرة والإجراء الصحيح مطلوبان.' }, { status: 400 });
   }
 
   const ticket = await prisma.ticket.findUnique({ where: { id: ticketId } });
-  if (!ticket) return NextResponse.json({ error: 'Tiket tidak ditemukan' }, { status: 404 });
+  if (!ticket) return NextResponse.json({ error: 'التذكرة غير موجودة' }, { status: 404 });
 
   if (action === 'claim') {
-    if (!ticket.assignedToId && !ticketTargetsTechnician(ticket.targetTechnicianIds, tech.id)) {
-      return NextResponse.json({ error: 'Tiket ini tidak dikirim ke Anda' }, { status: 403 });
+    const decision = planTechnicianClaim(ticket, tech.id);
+    if (decision.kind === 'deny') {
+      return NextResponse.json({ error: decision.error }, { status: decision.status });
     }
-    if (ticket.assignedToId && ticket.assignedToId !== tech.id) {
-      return NextResponse.json({ error: 'Tiket sudah diklaim teknisi lain' }, { status: 409 });
+    if (decision.kind === 'already') return NextResponse.json({ ticket });
+
+    // The conditional write, history message and read are atomic. A competing claim,
+    // reassignment, closure or dispatch change invalidates the snapshot.
+    const updated = await prisma.$transaction(tx => executeTechnicianClaim(
+      decision.where,
+      where => tx.ticket.updateMany({
+        where,
+        data: {
+          assignedToId: tech.id,
+          assignedToType: 'TECHNICIAN',
+          status: 'IN_PROGRESS',
+        },
+      }),
+      async () => {
+        await tx.ticketMessage.create({
+          data: {
+            id: crypto.randomUUID(),
+            ticketId,
+            senderType: 'TECHNICIAN',
+            senderId: tech.id,
+            senderName: tech.name,
+            message: `استلم الفني ${tech.name} التذكرة وبدأ معالجتها.`,
+            isInternal: false,
+          },
+        });
+      },
+      () => tx.ticket.findUniqueOrThrow({ where: { id: ticketId } }),
+    ));
+    if (!updated) {
+      return NextResponse.json({ error: 'تغيرت حالة التذكرة أو إسنادها. حدّث القائمة وحاول مجددًا.' }, { status: 409 });
     }
-    const updated = await prisma.ticket.update({
-      where: { id: ticketId },
-      data: {
-        assignedToId: tech.id,
-        assignedToType: 'TECHNICIAN',
-        status: 'IN_PROGRESS',
-      },
-    });
-    await prisma.ticketMessage.create({
-      data: {
-        id: crypto.randomUUID(),
-        ticketId,
-        senderType: 'TECHNICIAN',
-        senderId: tech.id,
-        senderName: tech.name,
-        message: `Tiket diklaim dan ditangani oleh teknisi ${tech.name}.`,
-        isInternal: false,
-      },
-    });
     // Notify admin: technician claimed the ticket
     try {
       await createAdminNotification({
         data: {
           type: 'ticket_claimed',
-          title: 'Tiket Diklaim Teknisi',
-          message: `${tech.name} mengambil tiket #${ticket.ticketNumber}: "${ticket.subject}"`,
+          title: 'استلم الفني تذكرة',
+          message: `${tech.name} استلم التذكرة رقم ${ticket.ticketNumber}: "${ticket.subject}"`,
           link: `/admin/tickets/${ticketId}`,
         },
       });
@@ -165,44 +174,61 @@ export async function PATCH(req: NextRequest) {
 
   if (action === 'update_status') {
     // Status tiket hanya boleh diubah admin.
-    return NextResponse.json({ error: 'Status tiket hanya dapat diubah oleh admin' }, { status: 403 });
+    return NextResponse.json({ error: 'يمكن للإدارة فقط تغيير حالة التذكرة.' }, { status: 403 });
   }
 
   if (action === 'reply') {
-    if (ticket.assignedToId !== tech.id) {
-      return NextResponse.json({ error: 'Anda tidak ditugaskan pada tiket ini' }, { status: 403 });
+    if (ticket.assignedToId !== tech.id || ticket.assignedToType !== 'TECHNICIAN') {
+      return NextResponse.json({ error: 'التذكرة غير مسندة إليك.' }, { status: 403 });
+    }
+    if (ticket.status === 'CLOSED') {
+      return NextResponse.json({ error: 'التذكرة مغلقة.' }, { status: 409 });
+    }
+    if (message !== undefined && message !== null && typeof message !== 'string') {
+      return NextResponse.json({ error: 'نص الرسالة غير صالح.' }, { status: 400 });
+    }
+    if (isInternal !== undefined && typeof isInternal !== 'boolean') {
+      return NextResponse.json({ error: 'نوع الرد غير صالح.' }, { status: 400 });
     }
     const files = parseAttachmentInput(attachments);
     if (files === null) {
-      return NextResponse.json({ error: 'Lampiran tidak valid' }, { status: 400 });
+      return NextResponse.json({ error: 'المرفقات غير صالحة' }, { status: 400 });
     }
-    const text = messageText(message?.trim(), files.length);
+    const text = messageText(typeof message === 'string' ? message.trim() : undefined, files.length);
     if (!text) {
-      return NextResponse.json({ error: 'Pesan atau lampiran tidak boleh kosong' }, { status: 400 });
+      return NextResponse.json({ error: 'أدخل رسالة أو أرفق ملفًا' }, { status: 400 });
     }
     // An internal note stays between admin and technicians. The customer is not told about it.
     const internal = isInternal === true;
-    const msg = await prisma.ticketMessage.create({
-      data: {
-        id: crypto.randomUUID(),
-        ticketId,
-        senderType: 'TECHNICIAN',
-        senderId: tech.id,
-        senderName: tech.name,
-        message: text,
-        isInternal: internal,
-        attachments: encodeAttachments(files),
-      },
+    const reply = await prisma.$transaction(async tx => {
+      // Lock and recheck assignment/status before storing a reply.
+      const changed = await tx.ticket.updateMany({
+        where: { id: ticketId, assignedToId: tech.id, assignedToType: 'TECHNICIAN', status: { not: 'CLOSED' } },
+        data: { lastResponseAt: new Date() },
+      });
+      if (changed.count !== 1) return null;
+      const msg = await tx.ticketMessage.create({
+        data: {
+          id: crypto.randomUUID(),
+          ticketId,
+          senderType: 'TECHNICIAN',
+          senderId: tech.id,
+          senderName: tech.name,
+          message: text,
+          isInternal: internal,
+          attachments: encodeAttachments(files),
+        },
+      });
+      const current = await tx.ticket.findUniqueOrThrow({ where: { id: ticketId }, select: { customerId: true } });
+      return { msg, customerId: current.customerId };
     });
-    await prisma.ticket.update({
-      where: { id: ticketId },
-      data: { lastResponseAt: new Date() },
-    });
-    if (ticket.customerId && !internal) {
+    if (!reply) return NextResponse.json({ error: 'تغير إسناد التذكرة أو أُغلقت.' }, { status: 409 });
+    const { msg, customerId } = reply;
+    if (customerId && !internal) {
       try {
         const { sendWebPushToUser } = await import('@/server/services/push-notification.service');
-        await sendWebPushToUser(ticket.customerId, {
-          title: '💬 Balasan Baru di Tiket Anda',
+        await sendWebPushToUser(customerId, {
+          title: '💬 رد جديد على تذكرتك',
           body: `${tech.name}: ${text.substring(0, 100)}`,
           url: '/customer/tickets',
           tag: 'ticket-reply',
@@ -212,5 +238,5 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ message: msg });
   }
 
-  return NextResponse.json({ error: 'Action tidak dikenal' }, { status: 400 });
+  return NextResponse.json({ error: 'الإجراء غير معروف' }, { status: 400 });
 }
