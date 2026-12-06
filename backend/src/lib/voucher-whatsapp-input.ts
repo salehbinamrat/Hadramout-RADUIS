@@ -1,0 +1,30 @@
+export function normalizeVoucherRecipient(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const raw = value.trim();
+  if (!/^(?:\+|00)?[0-9 ()-]+$/.test(raw)) return null;
+  const digits = raw.replace(/^(?:\+|00)/, '').replace(/[ ()-]/g, '');
+  return /^[1-9][0-9]{7,14}$/.test(digits) ? digits : null;
+}
+
+export interface VoucherMessageItem {
+  code: string;
+  profileName: string;
+  price: number;
+  validity: string;
+}
+
+export function parseVoucherWhatsAppInput(body: unknown): { phone: string; vouchers: VoucherMessageItem[] } | null {
+  if (!body || typeof body !== 'object') return null;
+  const input = body as Record<string, unknown>;
+  const phone = normalizeVoucherRecipient(input.phone);
+  if (!phone || !Array.isArray(input.vouchers) || input.vouchers.length === 0 || input.vouchers.length > 1000) return null;
+  const vouchers: VoucherMessageItem[] = [];
+  for (const item of input.vouchers) {
+    if (!item || typeof item !== 'object') return null;
+    const { code, profileName, price, validity } = item as Record<string, unknown>;
+    if (typeof code !== 'string' || !code.trim() || typeof profileName !== 'string' ||
+        typeof price !== 'number' || !Number.isFinite(price) || price < 0 || typeof validity !== 'string') return null;
+    vouchers.push({ code, profileName, price, validity });
+  }
+  return { phone, vouchers };
+}

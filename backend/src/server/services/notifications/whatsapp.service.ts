@@ -15,6 +15,7 @@ interface WhatsAppProvider {
 interface SendMessageParams {
   phone: string;
   message: string;
+  international?: boolean;
 }
 
 export interface SendAttempt {
@@ -52,23 +53,18 @@ export class WhatsAppService {
   /**
    * Send message with automatic failover
    */
-  static async sendMessage({ phone, message }: SendMessageParams) {
+  static async sendMessage({ phone, message, international = false }: SendMessageParams) {
     const providers = await this.getActiveProviders();
 
     if (providers.length === 0) {
       throw new Error('No active WhatsApp providers configured');
     }
 
-    // Clean phone number - ensure it starts with country code (62 for Indonesia)
-    let cleanPhone = phone.replace(/[^0-9]/g, '');
-    
-    if (cleanPhone.startsWith('0')) {
-      cleanPhone = '62' + cleanPhone.substring(1);
-    }
-    
-    // Ensure starts with 62
-    if (!cleanPhone.startsWith('62')) {
-      cleanPhone = '62' + cleanPhone;
+    // Explicit international callers supply canonical digits; never infer a country.
+    // Keep legacy notification callers unchanged pending their own migration.
+    const cleanPhone = international ? phone : this.cleanPhone(phone);
+    if (international && !/^[1-9][0-9]{7,14}$/.test(cleanPhone)) {
+      throw new Error('Invalid international recipient');
     }
     
     let lastError: Error | null = null;
@@ -79,7 +75,7 @@ export class WhatsAppService {
       try {
         console.log(`[WhatsApp] Trying provider: ${provider.name} (${provider.type})`);
         
-        const result = await this.sendViaProvider(provider, cleanPhone, message);
+        const result = await this.sendViaProvider(provider, cleanPhone, message, international);
         
         // Log success
         await this.logMessage({
@@ -290,11 +286,12 @@ export class WhatsAppService {
   private static async sendViaProvider(
     provider: WhatsAppProvider,
     phone: string,
-    message: string
+    message: string,
+    international = false
   ) {
     switch (provider.type) {
       case 'fonnte':
-        return await this.sendViaFonnte(provider, phone, message);
+        return await this.sendViaFonnte(provider, phone, message, international);
       case 'waha':
         return await this.sendViaWAHA(provider, phone, message);
       case 'mpwa':
@@ -308,7 +305,7 @@ export class WhatsAppService {
       case 'kirimi':
         return await this.sendViaKirimi(provider, phone, message);
       case 'baileys':
-        return await this.sendViaBaileys(provider, phone, message);
+        return await this.sendViaBaileys(provider, phone, message, international);
       default:
         throw new Error(`Unsupported provider type: ${provider.type}`);
     }
@@ -320,13 +317,14 @@ export class WhatsAppService {
   private static async sendViaBaileys(
     provider: WhatsAppProvider,
     phone: string,
-    message: string
+    message: string,
+    international = false
   ) {
     const port = process.env.WA_SERVICE_PORT || 4000;
     const response = await fetch(`http://127.0.0.1:${port}/send`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ phone, message }),
+      body: JSON.stringify({ phone, message, international }),
       signal: AbortSignal.timeout(30000),
     });
 
@@ -350,7 +348,8 @@ export class WhatsAppService {
   private static async sendViaFonnte(
     provider: WhatsAppProvider,
     phone: string,
-    message: string
+    message: string,
+    international = false
   ) {
     const response = await fetch(provider.apiUrl, {
       method: 'POST',
@@ -361,7 +360,7 @@ export class WhatsAppService {
       body: JSON.stringify({
         target: phone,
         message: message,
-        countryCode: '62',
+        countryCode: international ? '0' : '62',
       }),
     });
 

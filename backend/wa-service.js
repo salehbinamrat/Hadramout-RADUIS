@@ -282,7 +282,7 @@ app.get('/qr', (_req, res) => {
 
 // Send message
 app.post('/send', async (req, res) => {
-  const { phone, message } = req.body;
+  const { phone, message, international } = req.body;
 
   if (!phone || !message) {
     return res.status(400).json({ status: false, message: 'Phone and message are required' });
@@ -297,9 +297,17 @@ app.post('/send', async (req, res) => {
 
   try {
     // Normalise to JID
-    let jid = phone.replace(/[^0-9]/g, '');
-    if (jid.startsWith('0')) jid = '62' + jid.substring(1);
-    if (!jid.startsWith('62')) jid = '62' + jid;
+    let jid;
+    if (international === true) {
+      if (typeof phone !== 'string' || !/^[1-9][0-9]{7,14}$/.test(phone)) {
+        return res.status(400).json({ status: false, message: 'Invalid international recipient' });
+      }
+      jid = phone;
+    } else {
+      jid = phone.replace(/[^0-9]/g, '');
+      if (jid.startsWith('0')) jid = '62' + jid.substring(1);
+      if (!jid.startsWith('62')) jid = '62' + jid;
+    }
     jid = jid + '@s.whatsapp.net';
 
     // Verify the number is on WhatsApp
