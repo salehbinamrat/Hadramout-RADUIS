@@ -1,5 +1,6 @@
 import 'server-only'
 import { prisma } from '@/server/db/client'
+import { hotspotRateReply, hotspotVoucherGroup } from '@/lib/hotspot-speed'
 
 /**
  * Sync hotspot profile to RADIUS radgroupreply table
@@ -16,31 +17,25 @@ export async function syncProfileToRadius(profileId: string) {
 
     const groupName = profile.groupProfile || `hs-${profile.name.toLowerCase().replace(/[^a-z0-9]/g, '-')}`
 
-    await prisma.radgroupreply.deleteMany({
-      where: { groupname: groupName }
+    // An inherited group name can be shared by multiple Hotspot/PPPoE plans.
+    // Do not erase or overwrite shared reply rules when editing one plan.
+    const [otherHotspot, otherPppoe] = await Promise.all([
+      prisma.hotspotProfile.count({ where: { id: { not: profile.id }, groupProfile: groupName } }),
+      prisma.pppoeProfile.count({ where: { groupName } }),
+    ])
+    if (otherHotspot || otherPppoe) return { success: true, groupName, sharedGroup: true }
+    await prisma.$transaction(async tx => {
+      await tx.radgroupreply.deleteMany({
+        where: { groupname: groupName, attribute: { in: ['Mikrotik-Rate-Limit', 'Simultaneous-Use'] } }
+      })
+      await tx.radgroupreply.createMany({
+        data: [
+          ...hotspotRateReply(groupName, profile.speed),
+          { groupname: groupName, attribute: 'Simultaneous-Use', op: ':=', value: profile.sharedUsers.toString() }
+        ]
+      })
     })
-
-    // Add rate-limit attribute
-    await prisma.radgroupreply.create({
-      data: {
-        groupname: groupName,
-        attribute: 'Mikrotik-Rate-Limit',
-        op: ':=',
-        value: profile.speed
-      }
-    })
-
-    // Add shared-users attribute
-    await prisma.radgroupreply.create({
-      data: {
-        groupname: groupName,
-        attribute: 'Simultaneous-Use',
-        op: ':=',
-        value: profile.sharedUsers.toString()
-      }
-    })
-
-    return { success: true, groupName }
+    return { success: true, groupName, sharedGroup: false }
   } catch (error) {
     console.error('Sync profile to RADIUS error:', error)
     throw error
@@ -177,15 +172,9 @@ export async function syncVoucherToRadius(
       }
     })
 
-    // Add Mikrotik-Rate-Limit
-    await prisma.radgroupreply.create({
-      data: {
-        groupname: uniqueGroupName,
-        attribute: 'Mikrotik-Rate-Limit',
-        op: ':=',
-        value: voucher.profile.speed
-      }
-    })
+    // Open speed has no rate attribute; group replacement above removes old limits.
+    const rateRows = hotspotRateReply(uniqueGroupName, voucher.profile.speed)
+    if (rateRows.length) await prisma.radgroupreply.createMany({ data: rateRows })
 
     // Add Session-Timeout
     await prisma.radgroupreply.create({
@@ -402,3 +391,50 @@ export async function syncBatchToRadius(batchCode: string) {
   }
 }
 
+
+/** Update rate only on existing voucher-specific RADIUS groups; retain expiry and credentials. */
+export async function syncExistingHotspotVoucherRates(profileId: string, previousName?: string) {
+  const profile = await prisma.hotspotProfile.findUniqueOrThrow({ where: { id: profileId }, select: { name: true, speed: true } })
+  let cursor: string | undefined
+  let updated = 0
+  while (true) {
+    const vouchers = await prisma.hotspotVoucher.findMany({
+      where: { profileId, ...(cursor ? { id: { gt: cursor } } : {}) },
+      select: { id: true, code: true }, orderBy: { id: 'asc' }, take: 250,
+    })
+    if (!vouchers.length) break
+    cursor = vouchers[vouchers.length - 1].id
+    const expected = new Map<string, string>()
+    for (const voucher of vouchers) {
+      for (const name of new Set([profile.name, previousName ?? profile.name])) {
+        expected.set(hotspotVoucherGroup(name, voucher.code), voucher.code)
+      }
+    }
+    await prisma.$transaction(async tx => {
+      const current = await tx.hotspotProfile.findUniqueOrThrow({ where: { id: profileId }, select: { name: true, speed: true } })
+      if (current.name !== profile.name || current.speed !== profile.speed) throw new Error('Profile changed during rate sync')
+      const memberships = await tx.radusergroup.findMany({
+        where: { groupname: { in: [...expected.keys()] } },
+        select: { groupname: true, username: true },
+      })
+      const owned = new Set<string>()
+      const foreign = new Set<string>()
+      for (const member of memberships) {
+        if (expected.get(member.groupname) === member.username) owned.add(member.groupname)
+        else foreign.add(member.groupname)
+      }
+      const groups = [...owned].filter(group => !foreign.has(group))
+      if (!groups.length) return
+      const replies = await tx.radgroupreply.findMany({
+        where: { groupname: { in: groups } }, select: { groupname: true }, distinct: ['groupname'],
+      })
+      const existing = replies.map(r => r.groupname).filter(group => owned.has(group) && !foreign.has(group))
+      if (!existing.length) return
+      await tx.radgroupreply.deleteMany({ where: { groupname: { in: existing }, attribute: 'Mikrotik-Rate-Limit' } })
+      const rows = existing.flatMap(group => hotspotRateReply(group, current.speed))
+      if (rows.length) await tx.radgroupreply.createMany({ data: rows })
+      updated += existing.length
+    })
+  }
+  return updated
+}
