@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { APK_ROLES, APK_ROLE_LABELS, isApkBuildStatus, apkBuildActionAllowed } from '../src/lib/apk-build-status.ts';
 import { displayCompanyName, displayCompanyFooter, arabicDashboardDate } from '../src/lib/hadramout-display-brand.ts';
 import { runInNewContext } from 'node:vm';
 import { createHotspotLoginHtml, HOTSPOT_LOGIN_MODES, HOTSPOT_CREDENTIAL_SCRIPT } from '../src/lib/hotspot-login-template.ts';
@@ -2147,4 +2148,23 @@ test('admin screen regression: Arabic branding and theme while preserving authen
   const root = read('frontend/src/app/layout.tsx');
   assert.ok(root.includes('lang="ar"'));
   assert.ok(root.includes('themeColor: "#941538"'));
+});
+
+
+test('APK center has five unique roles and blocks unsafe build attempts', () => {
+  assert.equal(APK_ROLES.length, 5);
+  assert.equal(new Set(APK_ROLES).size, 5);
+  assert.equal(Object.keys(APK_ROLE_LABELS).length, 5);
+  for (const status of ['idle','done','failed','stale']) assert.equal(apkBuildActionAllowed(true, status, false, false), true);
+  for (const status of ['building', undefined, 'unknown']) assert.equal(apkBuildActionAllowed(true, status, false, false), false);
+  assert.equal(apkBuildActionAllowed(false, 'idle', false, false), false);
+  assert.equal(apkBuildActionAllowed(true, 'idle', true, false), false);
+  assert.equal(apkBuildActionAllowed(true, 'idle', false, true), false);
+  assert.equal(isApkBuildStatus({ status: 'building' }), true);
+  for (const bad of [null, {}, { status: 'unknown' }]) assert.equal(isApkBuildStatus(bad), false);
+});
+test('APK center resumes server builds, distinguishes errors and retains all original endpoints', () => {
+  const page = read('frontend/src/app/admin/download-apk/page.tsx');
+  assert.equal((page.match(/key: 'collector'/g) || []).length, 1);
+  for (const term of ['APK_ROLES.forEach', 'checking.current.has(role)', 'triggering.current.has(role)', "if (data.status === 'building') next.add(role)", 'isApkBuildStatus(data)', 'apkBuildActionAllowed(', 'envQuery.isError ? null', 'تعذر فحص بيئة البناء', 'تعذر التحقق من الحالة الحالية', 'await fetchStatus(role)', 'id="apk-build"', 'id="apk-release"', 'id="apk-push"', '/api/admin/apk/trigger', '/api/admin/apk/status', '/api/admin/apk/file', '/api/admin/apk/release', '/api/admin/apk/source', '/api/admin/push-config', '/api/admin/download-apk']) assert.ok(page.includes(term), term);
 });
