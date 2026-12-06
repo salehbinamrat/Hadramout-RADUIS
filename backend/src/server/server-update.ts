@@ -13,7 +13,7 @@ export function readServerUpdateStatus() {
 export async function readApprovedUpdate() {
   const cwd = getAppDir();
   const git = (args:string[]) => execFileSync('git',args,{cwd,timeout:12000,stdio:'pipe',env:{...process.env,GIT_TERMINAL_PROMPT:'0'}}).toString().trim();
-  const ready = existsSync(REQUEST_COMMAND);
+  const ready = existsSync(REQUEST_COMMAND) && existsSync('/usr/local/lib/hadramout-update/worker.sh') && existsSync('/etc/systemd/system/hadramout-update.service');
   let localCommit='unknown',mainCommit='unknown';
   const unavailable = (reason:string) => ({localCommit,mainCommit,remoteCommit:'unknown',hasUpdate:false,behindCount:0,approval:null,ready,reason,commits:[] as {hash:string;date:string;author:string;subject:string}[]});
   try {
@@ -23,7 +23,11 @@ export async function readApprovedUpdate() {
     mainCommit=git(['rev-parse','refs/remotes/origin/main']);
     const approval=await fetchServerApproval();
     if (!approval) return unavailable('لا يوجد إصدار خادم معتمد يمكن التحقق منه؛ نجاح البناء وحده لا يكفي.');
-    if (localCommit===approval.commit) return {...unavailable('الإصدار المعتمد مثبت.'),remoteCommit:approval.commit};
+    if (localCommit===approval.commit) {
+      git(['merge-base','--is-ancestor',approval.commit,mainCommit]);
+      if(git(['rev-parse',approval.commit+'^{tree}'])!==approval.tree)return unavailable('تعذر إثبات الإصدار المثبت.');
+      return {...unavailable('الإصدار المعتمد مثبت.'),remoteCommit:approval.commit};
+    }
     if (!verifyApprovedHistory(git,localCommit,mainCommit,approval)) return unavailable('مسار الترقية غير متوافق مع main.');
     const behindCount=Number(git(['rev-list','--count',localCommit+'..'+approval.commit]));
     if (!Number.isSafeInteger(behindCount)||behindCount<1) return unavailable('تعذر التحقق من التغييرات.');

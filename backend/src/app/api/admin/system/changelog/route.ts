@@ -24,6 +24,7 @@ export async function GET(req:NextRequest) {
 export async function POST(req:NextRequest) {
   try {
     const denied=await authorize();if(denied)return denied;
+    if(req.headers.get('sec-fetch-site')==='cross-site')return json({error:'الطلب من مصدر خارجي مرفوض.'},403);
     if(!req.headers.get('content-type')?.toLowerCase().startsWith('application/json'))return json({error:'نوع الطلب غير صالح.'},415);
     const body=await req.json().catch(()=>null);
     if(!body||body.action!=='update'||typeof body.targetCommit!=='string'||!FULL_SHA.test(body.targetCommit)||

@@ -8,6 +8,7 @@ out=$2
 scratch=$3
 [[ "$db" =~ ^[A-Za-z0-9_]+$ ]] || exit 2
 [ -d "$out" ] && [ ! -e "$out/database.sql" ] && [ ! -e "$scratch" ] || exit 2
+[ "$(stat -c %u "$out")" = 0 ] || exit 2
 main=(mariadb --no-defaults --protocol=socket --socket=/run/mysqld/mysqld.sock -uroot --batch --skip-column-names)
 # All application base tables must support a transaction-consistent dump.
 count=$("${main[@]}" --execute="SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$db' AND table_type='BASE TABLE'")
@@ -40,7 +41,7 @@ for i in $(seq 1 60); do
   sleep 1
 done
 [ "$ready" = true ]
-"${restore[@]}" --execute="CREATE DATABASE `$db`"
+"${restore[@]}" --execute="CREATE DATABASE \`$db\`"
 "${restore[@]}" "$db" <"$out/database.sql"
 restored=$("${restore[@]}" --execute="SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$db' AND table_type='BASE TABLE'")
 [ "$restored" = "$count" ]

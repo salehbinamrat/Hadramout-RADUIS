@@ -21,6 +21,7 @@ tmp=$(mktemp "$STATE/.status.XXXXXX")
 printf '{"phase":"running","step":"preflight","targetCommit":"%s","startedAt":%s}\n' "$1" "$(date +%s)" >"$tmp"
 chmod 644 "$tmp"
 mv -T "$tmp" "$STATE/status.json"
+sync -f "$STATE"
 if ! systemctl start --no-block hadramout-update.service; then
   tmp=$(mktemp "$STATE/.status.XXXXXX")
   printf '{"phase":"error","step":"preflight","targetCommit":"%s","errorCode":"preflight"}\n' "$1" >"$tmp"

@@ -1,0 +1,39 @@
+#!/bin/bash
+set -euo pipefail
+[ -f /etc/debian_version ] && [ "$(id -u)" = 0 ]
+[ ! -d /var/www/salfanet-radius ] || exit 1
+DIR=$(mktemp -d)
+trap 'rm -rf "$DIR"' EXIT
+tool=frontend/vps-install/safe-update
+for f in "$tool"/*.sh frontend/vps-install/updater.sh; do bash -n "$f";done
+mkdir "$DIR/app" "$DIR/stage"
+printf old >"$DIR/app/version"
+printf new >"$DIR/stage/version"
+printf fixture-upload >"$DIR/app/upload"
+cp "$DIR/app/upload" "$DIR/stage/upload"
+bash "$tool/swap-dirs.sh" apply "$DIR/app" "$DIR/stage" "$DIR/previous"
+[ "$(cat "$DIR/app/version")" = new ] && [ "$(cat "$DIR/previous/version")" = old ]
+bash "$tool/swap-dirs.sh" restore "$DIR/app" "$DIR/stage" "$DIR/previous"
+[ "$(cat "$DIR/app/version")" = old ] && [ "$(cat "$DIR/app/upload")" = fixture-upload ]
+[ "$(cat "$DIR/stage/version")" = new ]
+mv "$DIR/app" "$DIR/previous"
+bash "$tool/swap-dirs.sh" restore "$DIR/app" "$DIR/stage" "$DIR/previous"
+[ "$(cat "$DIR/app/version")" = old ]
+service mariadb start
+mariadb -uroot -e "CREATE DATABASE hadramout_fixture; USE hadramout_fixture; CREATE TABLE subscribers(id INT PRIMARY KEY, name VARCHAR(80)) ENGINE=InnoDB; INSERT INTO subscribers VALUES(1,'test-only');"
+mkdir "$DIR/backup"
+mkdir -p /var/lib/hadramout-update
+chmod 755 /var/lib/hadramout-update
+bash "$tool/db-backup-verify.sh" hadramout_fixture "$DIR/backup" /var/lib/hadramout-update/lab-restore
+[ "$(cat "$DIR/backup/database-restored-tables")" = 1 ]
+(cd "$DIR/backup" && sha256sum -c database.sha256)
+mariadb -uroot -e 'CREATE DATABASE hadramout_fixture_copy;'
+mariadb -uroot hadramout_fixture_copy <"$DIR/backup/database.sql"
+[ "$(mariadb -uroot -N -B hadramout_fixture_copy -e 'SELECT name FROM subscribers WHERE id=1')" = test-only ]
+mkdir "$DIR/failed"
+if bash "$tool/db-backup-verify.sh" missing_fixture "$DIR/failed" /var/lib/hadramout-update/lab-missing;then exit 1;fi
+[ "$(mariadb -uroot -N -B hadramout_fixture -e 'SELECT name FROM subscribers WHERE id=1')" = test-only ]
+mkdir "$DIR/nontransactional"
+mariadb -uroot hadramout_fixture -e 'CREATE TABLE nontransactional(id INT) ENGINE=MyISAM;'
+if bash "$tool/db-backup-verify.sh" hadramout_fixture "$DIR/nontransactional" /var/lib/hadramout-update/lab-nontransactional;then exit 1;fi
+echo 'PASS: Debian fixture SQL restore, failed backup, directory rollback/interruption. Full PM2/systemd/FreeRADIUS upgrade not exercised.'

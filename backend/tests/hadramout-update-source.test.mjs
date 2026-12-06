@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { parseServerApproval,verifyApprovalAsset,matchesApproval,verifyApprovedHistory,publicUpdateStatus,SERVER_REPOSITORY } from '../src/server/server-update-policy.ts';
 import { HADRAMOUT_REPO, isHadramoutOrigin, apkGithubBase, gitUpdateStatus, selectApkAsset } from '../src/server/update-source.ts';
 
 test('origin allowlist matches independent HTTPS and SSH forms only', () => {
@@ -65,4 +67,55 @@ test('production call sites use shared policies', () => {
   assert.match(apk, /apkGithubBase\(process\.env\.APK_GITHUB_REPO\)/);
   assert.match(apk, /selectApkAsset\(manifest, target, abi\)/);
   assert.doesNotMatch(apk, /s4lfanet\/salfanet-radius/);
+});
+
+const approved = {repository:SERVER_REPOSITORY,branch:'main',commit:'b'.repeat(40),tree:'c'.repeat(40),archiveSha256:'d'.repeat(64),schemaPolicy:'unchanged',labAccepted:true};
+test('server release requires approved main and exact digest',()=>{
+  assert.deepEqual(parseServerApproval(approved),approved);
+  for(const bad of [{...approved,repository:'s4lfanet/salfanet-radius'},{...approved,branch:'master'},{...approved,labAccepted:false},{...approved,commit:'b123'},{...approved,schemaPolicy:'unsafe'}])assert.equal(parseServerApproval(bad),null);
+  const bytes=Buffer.from(JSON.stringify(approved));
+  const metadata={name:'hadramout-server-update.json',browser_download_url:'https://github.com/'+SERVER_REPOSITORY+'/releases/download/server-approved/hadramout-server-update.json',size:bytes.length,digest:'sha256:'+createHash('sha256').update(bytes).digest('hex')};
+  assert.deepEqual(verifyApprovalAsset(metadata,bytes),approved);
+  assert.equal(verifyApprovalAsset({...metadata,digest:'sha256:'+'0'.repeat(64)},bytes),null);
+  assert.equal(verifyApprovalAsset({...metadata,browser_download_url:'https://other.example/manifest'},bytes),null);
+  assert.equal(verifyApprovalAsset(metadata,Buffer.from('tampered')),null);
+  assert.equal(matchesApproval(approved,approved.commit,approved.archiveSha256),true);
+  assert.equal(matchesApproval(approved,'a'.repeat(40),approved.archiveSha256),false);
+  assert.equal(matchesApproval(approved,approved.commit,'f'.repeat(64)),false);
+});
+test('approved history rejects divergence and wrong tree',()=>{
+  const calls=[];
+  const git=args=>{calls.push(args);return args[0]==='rev-parse'?approved.tree:'';};
+  assert.equal(verifyApprovedHistory(git,local,'e'.repeat(40),approved),true);
+  assert.deepEqual(calls[0],['merge-base','--is-ancestor',approved.commit,'e'.repeat(40)]);
+  assert.deepEqual(calls[1],['merge-base','--is-ancestor',local,approved.commit]);
+  assert.equal(verifyApprovedHistory(()=>{throw Error('diverged')},local,remote,approved),false);
+  assert.equal(verifyApprovedHistory(()=> 'f'.repeat(40),local,remote,approved),false);
+});
+test('status never exposes raw log or claims success before verified target',()=>{
+  const result=publicUpdateStatus({phase:'error',step:'backup',targetCommit:approved.commit,errorCode:'backup',logTail:'SECRET=hidden',error:'password'});
+  assert.equal(result.phase,'error');
+  assert.ok(!JSON.stringify(result).includes('SECRET=hidden'));
+  assert.ok(!JSON.stringify(result).includes('password'));
+  assert.equal(publicUpdateStatus({phase:'done',step:'health',targetCommit:approved.commit,newCommit:approved.commit}).phase,'error');
+  assert.equal(publicUpdateStatus({phase:'done',step:'complete',targetCommit:approved.commit,newCommit:approved.commit}).phase,'done');
+});
+test('admin and terminal use one supervisor; no unsafe reset or raw logs',()=>{
+  const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+  const route=read('../src/app/api/admin/system/changelog/route.ts');
+  const worker=read('../../frontend/vps-install/safe-update/worker.sh');
+  const terminal=read('../../frontend/vps-install/updater.sh');
+  const panel=read('../../frontend/src/components/admin/ServerUpdatePanel.tsx');
+  const page=read('../../frontend/src/app/admin/system/page.tsx');
+  for(const x of ['isSuperAdmin(auth.userId)','matchesApproval(update.approval,body.targetCommit,body.archiveSha256)','execFileSync','readServerUpdateStatus()'])assert.ok(route.includes(x),x);
+  for(const x of ['git reset --hard','origin/master','--accept-data-loss','logTail'])assert.ok(!route.includes(x)&&!worker.includes(x)&&!terminal.includes(x),x);
+  assert.ok(worker.indexOf('step backup')<worker.indexOf('step switch'));
+  assert.ok(worker.indexOf('health "$TARGET"')<worker.indexOf('status done complete'));
+  assert.ok(worker.includes('diff --quiet "$LOCAL" "$TARGET" -- backend/prisma'));
+  assert.ok(worker.includes('db-backup-verify.sh'));
+  assert.ok(worker.includes('swap.journal'));
+  assert.ok(worker.includes('flock -n 8'));
+  assert.ok(panel.includes('targetCommit:confirmed.commit,archiveSha256:confirmed.archiveSha256'));
+  assert.ok(terminal.includes('/usr/local/sbin/hadramout-update-request'));
+  assert.ok(!page.includes('plink -ssh'));
 });

@@ -3,7 +3,8 @@
 set -euo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin
 umask 077
-[ "$(id -u)" = 0 ] && [ "$#" = 1 ] || { echo 'الاستخدام: sudo bash bootstrap.sh APP_USER' >&2;exit 2; }
+[ "$(id -u)" = 0 ] && [ "$#" = 3 ] || { echo 'الاستخدام: sudo bash bootstrap.sh APP_USER COMMIT SHA256' >&2;exit 2; }
+[[ "$2" =~ ^[a-f0-9]{40}$ && "$3" =~ ^[a-f0-9]{64}$ ]] || exit 2
 user=$1
 [[ "$user" =~ ^[a-z_][a-z0-9_-]*$ ]] && [ "$user" != root ] && id "$user" >/dev/null || exit 2
 APP=/var/www/salfanet-radius
@@ -17,17 +18,20 @@ LIB=/usr/local/lib/hadramout-update
 STATE=/var/lib/hadramout-update
 # Verify the bootstrap checkout itself before copying any privileged executable.
 commit=$(git -C "$ROOT" rev-parse HEAD)
-[[ "$commit" =~ ^[a-f0-9]{40}$ ]] || exit 1
+[ "$commit" = "$2" ] || exit 1
 git -C "$ROOT" diff --quiet HEAD --
+git -C "$ROOT" diff --cached --quiet
 origin=$(git -C "$ROOT" remote get-url --all origin)
 [ "$origin" = https://github.com/salehbinamrat/Hadramout-RADUIS.git ] || exit 1
 git -C "$ROOT" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
 git -C "$ROOT" merge-base --is-ancestor "$commit" refs/remotes/origin/main
 digest=$(git -C "$ROOT" archive --format=tar "$commit" | sha256sum | cut -d' ' -f1)
+[ "$digest" = "$3" ] || exit 1
 tree=$(node --experimental-strip-types --no-warnings "$ROOT/frontend/vps-install/safe-update/verify-bootstrap.mjs" "$commit" "$digest")
 [ "$tree" = "$(git -C "$ROOT" rev-parse HEAD^{tree})" ]
 [ ! -e "$STATE/private/swap.journal" ] || exit 1
-if systemctl is-active --quiet hadramout-update.service; then exit 1;fi
+if [ -f /tmp/salfanet-update/status.json ] && grep -Eq '"phase"[[:space:]]*:[[:space:]]*"running"' /tmp/salfanet-update/status.json; then echo 'تحقق من توقف التحديث القديم أولًا.' >&2;exit 1;fi
+case "$(systemctl show -p ActiveState --value hadramout-update.service 2>/dev/null || true)" in active|activating|deactivating) exit 1;; esac
 install -d -m 755 "$LIB" "$STATE" /etc/hadramout-update
 install -d -m 700 "$STATE/private"
 printf '%s\n' "$user" >/etc/hadramout-update/app-user

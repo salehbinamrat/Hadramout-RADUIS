@@ -19,20 +19,20 @@ export function ServerUpdatePanel() {
     pollLock.current=true;
     try {
       const res=await apiAdmin<{status:Status}>('/api/admin/system/changelog?action=status',{cache:'no-store'});
-      setStatus(res.status);setError('');
+      setStatus(res.status);
     }catch{setError('تعذر قراءة الحالة الآن. قد يكون التحديث مستمرًا على الخادم.');}
     finally{pollLock.current=false;}
   },[]);
   const check=useCallback(async()=>{
     if(checkLock.current)return;
-    checkLock.current=true;setChecking(true);setConfirmed(null);setOffer(null);
+    checkLock.current=true;setChecking(true);setConfirmed(null);setOffer(null);setError('');
     try{setOffer(await apiAdmin<Changelog>('/api/admin/system/changelog',{cache:'no-store'}));}
     catch{setError('تعذر التحقق من الإصدار المعتمد.');}
     finally{checkLock.current=false;setChecking(false);}
   },[]);
   useEffect(()=>{void check();void poll();const id=setInterval(poll,3000);return()=>clearInterval(id);},[check,poll]);
   const start=async()=>{
-    if(!confirmed||actionLock.current||status?.phase==='running'||!offer?.ready||!offer.hasUpdate||offer.approval?.commit!==confirmed.commit||offer.approval.archiveSha256!==confirmed.archiveSha256)return;
+    if(!confirmed||actionLock.current||status?.phase==='running'||!offer?.ready||!offer.hasUpdate||!offer.approval||offer.approval.commit!==confirmed.commit||offer.approval.archiveSha256!==confirmed.archiveSha256)return;
     actionLock.current=true;setPending(true);setError('');
     try{
       const res=await apiAdmin<{status:Status}>('/api/admin/system/changelog',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'update',targetCommit:confirmed.commit,archiveSha256:confirmed.archiveSha256})});

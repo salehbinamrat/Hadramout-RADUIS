@@ -30,7 +30,10 @@ all_online() {
   pm jlist | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const p=JSON.parse(s);if(!process.argv.slice(1).every(n=>p.some(x=>x.name===n&&x.pm2_env?.status==="online")))process.exit(1)}catch{process.exit(1)}})' "$@"
 }
 # Avoid sourcing any environment file. Only the root-owned request is parsed.
-mapfile -t req <"$PRIVATE/request" 2>/dev/null || exit 0
+if ! mapfile -t req <"$PRIVATE/request" 2>/dev/null; then
+  [ ! -e "$PRIVATE/swap.journal" ] || exit 1
+  exit 0
+fi
 TARGET=${req[0]:-}
 DIGEST=${req[1]:-}
 [[ "$TARGET" =~ ^[a-f0-9]{40}$ && "$DIGEST" =~ ^[a-f0-9]{64}$ ]] || exit 1
@@ -46,6 +49,7 @@ status() {
     "$phase" "$step" "$TARGET" "$LOCAL" "$error" "$new" "$STARTED" "$(date +%s)" >"$tmp"
   chmod 644 "$tmp"
   mv -T "$tmp" "$STATE/status.json"
+  sync -f "$STATE"
 }
 step() { STEP=$1;status running "$STEP" "" ""; }
 health() {
@@ -81,8 +85,15 @@ recover() {
   [[ "$LOCAL" =~ ^[a-f0-9]{40}$ ]] &&
     [[ "$stage" =~ ^/var/www/\.hadramout-stage-[a-f0-9]{40}-[0-9]+$ ]] &&
     [[ "$previous" =~ ^/var/www/\.hadramout-previous-[a-f0-9]{40}-[0-9]+$ ]] || { status error rollback rollback "";return 1; }
+  if [ -f "$STATE/status.json" ] && grep -q '"phase":"done"' "$STATE/status.json" &&
+     grep -q "\"newCommit\":\"$TARGET\"" "$STATE/status.json" &&
+     [ "$(as_app git -C "$APP" rev-parse HEAD)" = "$TARGET" ]; then
+    rm -f "$PRIVATE/swap.journal";sync -f "$PRIVATE";return 0
+  fi
   status running rollback "" ""
-  if [ "$boot" != boot ]; then stop_services "${SERVICES[@]}" || true; fi
+  if [ "$boot" != boot ]; then
+    if ! stop_services "${SERVICES[@]}"; then status error rollback rollback "";return 1;fi
+  fi
   if ! bash "$LIB/swap-dirs.sh" restore "$APP" "$stage" "$previous"; then status error rollback rollback "";return 1;fi
   sync -f "$PARENT"
   if [ "$boot" != boot ]; then
@@ -99,20 +110,22 @@ fi
 fail() {
   local rc=$?
   trap - ERR
+  if [ "$BASHPID" != "$$" ]; then exit "$rc";fi
   if [ -f "$PRIVATE/swap.journal" ]; then recover runtime || true
   else status error "$STEP" "$STEP" "";fi
   exit "$rc"
 }
 trap fail ERR
 step preflight
-[ -d "$APP/.git" ] && [ ! -L "$APP" ] && [ "$(stat -c %U "$APP")" = "$APP_USER" ] && [ -f "$APP/ecosystem.config.js" ] && [ -f "$APP/.env" ]
+[ -d "$APP/.git" ] && [ ! -L "$APP" ] && [ "$(stat -c %U "$APP")" = "$APP_USER" ] && [ -f "$APP/ecosystem.config.js" ] && [ -f "$APP/.env" ] || false
 [ "$(stat -c %u "$PARENT")" = 0 ]
+if as_app test -w "$PARENT"; then false;fi
 for cmd in git node pnpm pm2 mariadb mariadb-dump mariadb-install-db mariadbd mariadb-check curl rsync tar sha256sum freeradius; do command -v "$cmd" >/dev/null;done
 [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge 22 ]
 as_app git -C "$APP" diff --quiet HEAD --
 as_app git -C "$APP" diff --cached --quiet
 LOCAL=$(as_app git -C "$APP" rev-parse HEAD)
-[[ "$LOCAL" =~ ^[a-f0-9]{40}$ ]] && [ "$LOCAL" != "$TARGET" ]
+[[ "$LOCAL" =~ ^[a-f0-9]{40}$ ]] && [ "$LOCAL" != "$TARGET" ] || false
 origin=$(as_app git -C "$APP" remote get-url --all origin)
 case "$origin" in
   https://github.com/salehbinamrat/Hadramout-RADUIS|https://github.com/salehbinamrat/Hadramout-RADUIS.git|git@github.com:salehbinamrat/Hadramout-RADUIS|git@github.com:salehbinamrat/Hadramout-RADUIS.git|ssh://git@github.com/salehbinamrat/Hadramout-RADUIS|ssh://git@github.com/salehbinamrat/Hadramout-RADUIS.git) ;;
@@ -121,9 +134,18 @@ esac
 # Unsupported layouts fail closed. Preserve existing .env, ecosystem, and known persistent paths.
 DB=$(as_app node -e 'const fs=require("node:fs"),u=require("node:util");const e=u.parseEnv(fs.readFileSync(process.argv[1],"utf8"));const d=new URL(e.DATABASE_URL);if(d.protocol!=="mysql:"||!["localhost","127.0.0.1"].includes(d.hostname)||!["","3306"].includes(d.port)||d.searchParams.has("socket")||!/^\/[A-Za-z0-9_]+$/.test(d.pathname))process.exit(1);if(e.UPLOAD_DIR&&e.UPLOAD_DIR!=="/var/data/salfanet/uploads")process.exit(1);process.stdout.write(d.pathname.slice(1))' "$APP/.env")
 [[ "$DB" =~ ^[A-Za-z0-9_]+$ ]]
+for part in backend frontend; do
+  [ -f "$APP/$part/.env" ]
+  as_app cmp -s "$APP/.env" "$APP/$part/.env"
+done
+# Updates with mutable local upload stores require a migration plan; only shared external stores are supported.
+for path in frontend/public/uploads backend/public/uploads public/uploads data; do
+  if [ -d "$APP/$path" ] && [ "$(as_app find "$APP/$path" -mindepth 1 -print -quit)" != "" ]; then false;fi
+done
 # Require the standard deployment, including all four PM2 processes.
 all_online "${SERVICES[@]}"
 systemctl is-active --quiet freeradius
+health ""
 db_kb=$(mariadb --no-defaults --protocol=socket --socket=/run/mysqld/mysqld.sock -uroot -N -B --execute="SELECT COALESCE(CEIL(SUM(data_length+index_length)/1024),0) FROM information_schema.tables WHERE table_schema='$DB'")
 [[ "$db_kb" =~ ^[0-9]+$ ]]
 app_kb=$(du -sk "$APP" | cut -f1)
@@ -132,7 +154,7 @@ if [ -d /var/data/salfanet ]; then data_kb=$(du -sk /var/data/salfanet | cut -f1
 need=$((app_kb * 2 + data_kb * 3 + db_kb * 5 + 4194304))
 free=$(df -Pk "$PARENT" | awk 'NR==2{print $4}')
 backup_free=$(df -Pk "$STATE" | awk 'NR==2{print $4}')
-[ "$free" -ge "$need" ] && [ "$backup_free" -ge "$need" ]
+[ "$free" -ge "$need" ] && [ "$backup_free" -ge "$need" ] || false
 # Refuse untracked local custom source/config that is not explicitly preserved.
 as_app git -C "$APP" ls-files --others --exclude-standard -z |
   node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(s.split("\0").filter(Boolean).some(p=>!(/^(ecosystem\.config\.js|VERSION|\.env(?:\..*)?)$/.test(p)||/^(backend|frontend|public)\/public\/uploads\//.test(p)||/^(public\/uploads|data|logs|backup|backups)\//.test(p))))process.exit(1)})'
@@ -143,7 +165,7 @@ stamp=$(date +%s)
 STAGE="$PARENT/.hadramout-stage-$TARGET-$stamp"
 PREVIOUS="$PARENT/.hadramout-previous-$LOCAL-$stamp"
 BACKUP="$PRIVATE/backup-$LOCAL-$stamp"
-[ ! -e "$STAGE" ] && [ ! -e "$PREVIOUS" ] && [ ! -e "$BACKUP" ]
+[ ! -e "$STAGE" ] && [ ! -e "$PREVIOUS" ] && [ ! -e "$BACKUP" ] || false
 mkdir "$STAGE"
 chown "$APP_USER" "$STAGE"
 as_app git -c http.followRedirects=false -c fetch.fsckObjects=true clone --no-checkout --single-branch --branch main https://github.com/salehbinamrat/Hadramout-RADUIS.git "$STAGE"
@@ -171,7 +193,7 @@ as_app env NEXT_PUBLIC_HADRAMOUT_BUILD_COMMIT="$TARGET" NEXT_TELEMETRY_DISABLED=
   bash -c 'cd "$1" && pnpm --filter @salfanet/backend build && pnpm --filter @salfanet/frontend build' bash "$STAGE"
 for part in backend frontend; do
   [ -f "$STAGE/$part/.next/standalone/$part/server.js" ]
-  as_app bash -c 'cd "$1"; out="$2/.next/standalone/$2"; if [ -d "$2/public" ]; then mkdir -p "$out/public";cp -a "$2/public/." "$out/public/";fi;mkdir -p "$out/.next";cp -a "$2/.next/static" "$out/.next/";cp -L "$2/.env" "$out/.env"' bash "$STAGE" "$part"
+  as_app bash -e -c 'cd "$1"; out="$2/.next/standalone/$2"; if [ -d "$2/public" ]; then mkdir -p "$out/public";cp -a "$2/public/." "$out/public/";fi;mkdir -p "$out/.next";cp -a "$2/.next/static" "$out/.next/";cp -L "$2/.env" "$out/.env"' bash "$STAGE" "$part"
 done
 step backup
 mkdir -m 700 "$BACKUP"
@@ -194,6 +216,7 @@ rm -rf -- "$BACKUP/verify-files"
 [ "$(node --experimental-strip-types --no-warnings "$LIB/verify-approval.mjs" "$TARGET" "$DIGEST")" = "$tree" ]
 [ "$(as_app git -C "$APP" rev-parse HEAD)" = "$LOCAL" ]
 as_app git -C "$APP" diff --quiet HEAD --
+as_app git -C "$APP" diff --cached --quiet
 step switch
 # Durable journal BEFORE stopping services. Recovery is independent of the application.
 tmp=$(mktemp "$PRIVATE/journal.XXXXXX")
@@ -218,6 +241,6 @@ health "$TARGET"
 pm save
 # No database DDL or automatic restore: preserve accounting writes during the update.
 # Keep previous directory and verified backups. Success is published only after health.
+status done complete "" "$TARGET"
 rm -f "$PRIVATE/swap.journal"
 sync -f "$PRIVATE"
-status done complete "" "$TARGET"
