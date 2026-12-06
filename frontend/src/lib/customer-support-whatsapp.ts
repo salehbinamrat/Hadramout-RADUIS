@@ -22,3 +22,9 @@ export function normalizeStoredCustomerWhatsApp(value: unknown): string | null {
   if (typeof value !== 'string' || !/^(?:\+|00)/.test(value.trim())) return null;
   return normalizeVoucherWhatsAppRecipient(value);
 }
+
+/** No country guessing or automatic sends for field customer contact links. */
+export function storedCustomerWhatsAppLink(phone: unknown, text?: string): string | null {
+  const recipient = normalizeStoredCustomerWhatsApp(phone);
+  return recipient ? `https://wa.me/${recipient}${text ? `?text=${encodeURIComponent(text)}` : ''}` : null;
+}

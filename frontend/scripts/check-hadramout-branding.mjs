@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { validCustomerCoordinates } from '../src/lib/customer-map-coordinates.ts';
+import { validCustomerCoordinates, parseCustomerCoordinates } from '../src/lib/customer-map-coordinates.ts';
 import { createMonitorRequestGate } from '../src/lib/monitor-request-gate.ts';
 import { canReadTechnicianTicket, readTechnicianThread } from '../../backend/src/lib/technician-ticket-read.ts';
 import { planTechnicianClaim, executeTechnicianClaim } from '../../backend/src/lib/technician-ticket-claim.ts';
 import { sendWithRateLimit } from '../../backend/src/lib/utils/rateLimiter.ts';
 import { parseVoucherWhatsAppInput, normalizeVoucherRecipient, parseManualWhatsAppInput, normalizeStoredBroadcastRecipient } from '../../backend/src/lib/voucher-whatsapp-input.ts';
 import { printVouchersThermal } from '../src/lib/voucher-print.ts';
-import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient, normalizeStoredCustomerWhatsApp } from '../src/lib/customer-support-whatsapp.ts';
+import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient, normalizeStoredCustomerWhatsApp, storedCustomerWhatsAppLink } from '../src/lib/customer-support-whatsapp.ts';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const brandingChecks = [
@@ -1999,4 +1999,21 @@ test('technician customer list and map use current requests, valid coordinates a
   for (const term of ['listGate.current(request)', 'mapGate.current(request)', 'listGate.finish(request)', 'mapGate.finish(request)', 'listGate.invalidate()', 'mapGate.invalidate()', 'validCustomerCoordinates(c.latitude, c.longitude)', 'mapTruncated', '5000 موقع', 'setListError(true)', 'تعذر تحميل قائمة المشتركين', 'setPage(1); setSearch(', 'setPage(1); setFilterStatus(', 'STATUS_CONFIG[c.status] ?? STATUS_CONFIG.stopped', "map: '1'", 'const LIMIT = 30']) assert.ok(page.includes(term), term);
   const route = read('backend/src/app/api/technician/customers/route.ts');
   for (const term of ['verifyTechnician(req)', "'blocked', 'expired'", 'Number.isSafeInteger(rawPage)', 'Number.isSafeInteger(rawLimit)', 'latitude: { gte: -90, lte: 90 }', 'longitude: { gte: -180, lte: 180 }', "orderBy: { id: 'asc' }", 'take: 5001', 'points.slice(0, 5000)', 'truncated: points.length > 5000', "'Cache-Control': 'private, no-store'", "paymentMap.get(u.id) ?? 'paid'"]) assert.ok(route.includes(term), term);
+});
+
+
+test('detail coordinates support legacy decimals without unsafe coercion', () => {
+  assert.deepEqual(parseCustomerCoordinates(' 16.1 ', '+49.2'), { lat: 16.1, lng: 49.2 });
+  assert.deepEqual(parseCustomerCoordinates(0, '0'), { lat: 0, lng: 0 });
+  for (const pair of [[' ',49],[true,0],['0x10',49],['1e2',49],[91,49],[16,181],[null,0],[NaN,0],[16,Infinity]]) assert.equal(parseCustomerCoordinates(...pair), null);
+});
+test('field customer chat link preserves international number and encodes draft', () => {
+  assert.equal(storedCustomerWhatsAppLink('+967 712345678', 'أهلًا &؟'), 'https://wa.me/967712345678?text=' + encodeURIComponent('أهلًا &؟'));
+  assert.equal(storedCustomerWhatsAppLink('00967712345678'), 'https://wa.me/967712345678');
+  for (const phone of ['712345678','967712345678','0712345678','+967712345678?text=x',null]) assert.equal(storedCustomerWhatsAppLink(phone), null);
+});
+test('customer detail isolates pending location and validates GPS and manual saves', () => {
+  const page = read('frontend/src/components/field/CustomerDetailSheet.tsx');
+  for (const term of ['key={props.customer.id}', '++gpsGeneration.current', 'request === gpsGeneration.current', 'if (!isCurrent()) return', 'parseCustomerCoordinates(customer.latitude, customer.longitude)', 'validCustomerCoordinates(pos.coords.latitude, pos.coords.longitude)', 'validCustomerCoordinates(pLat, pLng)', 'validCustomerCoordinates(pending.lat, pending.lng)', 'saveLock.current = true', 'await onSaveLocation(pending.lat, pending.lng)', 'if (mounted.current) setPending(null)', 'storedCustomerWhatsAppLink(customer.phone', 'href={whatsappHref}', 'referrerPolicy="no-referrer"', 'enableHighAccuracy: true, timeout: 15000, maximumAge: 0', 'disabled={saving}', 'حفظ الموقع']) assert.ok(page.includes(term), term);
+  assert.ok(!page.includes('waLink(customer.phone'));
 });
