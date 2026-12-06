@@ -7,6 +7,7 @@ import { LogIn, Phone, Loader2, Shield, Ticket, MessageCircle, Lock, ChevronLeft
 import { showError } from '@/lib/sweetalert';
 import { useTranslation } from '@/hooks/useTranslation';
 import { apiAgent, ApiError } from '@/lib/api';
+import { normalizeCompanyWhatsApp } from '@/lib/customer-support-whatsapp';
 
 export default function AgentLoginPage() {
   const router = useRouter();
@@ -25,21 +26,16 @@ export default function AgentLoginPage() {
   const [brandLoaded, setBrandLoaded] = useState(false);
 
   useEffect(() => {
-    fetch('/api/public/company')
-      .then(res => res.json())
+    fetch('/api/public/company', { cache: 'no-store' })
+      .then(res => res.ok ? res.json() : null)
       .then(data => {
-        if (data.success && data.company) {
+        if (data?.success && data.company) {
           if (data.company.logo) setCompanyLogo(data.company.logo);
           if (data.company.name) setCompanyName(data.company.name);
           if (data.company.footerAgent) {
             setPoweredBy(data.company.footerAgent);
           }
-          if (data.company.phone) {
-            let formattedPhone = data.company.phone.replace(/[^0-9]/g, '');
-            if (formattedPhone.startsWith('0')) formattedPhone = '62' + formattedPhone.slice(1);
-            if (!formattedPhone.startsWith('62')) formattedPhone = '62' + formattedPhone;
-            setCompanyPhone(formattedPhone);
-          }
+          setCompanyPhone(normalizeCompanyWhatsApp(data.company.phone) || '');
         }
       })
       .catch(() => {})

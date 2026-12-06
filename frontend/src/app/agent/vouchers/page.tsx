@@ -7,6 +7,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Search, Filter, MessageCircle, Printer } from 'lucide-react';
 import { printVouchersThermal } from '@/lib/voucher-print';
+import { normalizeVoucherWhatsAppRecipient } from '@/lib/customer-support-whatsapp';
 import { Pagination } from '@/components/Pagination';
 
 interface AgentData {
@@ -178,8 +179,9 @@ export default function AgentVouchersPage() {
   };
 
   const handleWhatsAppSubmit = async () => {
-    if (!whatsappPhone) {
-      await showError('Masukkan nomor WhatsApp');
+    const recipient = normalizeVoucherWhatsAppRecipient(whatsappPhone);
+    if (!recipient) {
+      await showError('أدخل رقم واتساب دوليًا صحيح الصيغة مع رمز الدولة.');
       return;
     }
 
@@ -198,9 +200,9 @@ export default function AgentVouchersPage() {
       message += `Terima kasih!`;
 
       const encodedMessage = encodeURIComponent(message);
-      const waUrl = `https://wa.me/${whatsappPhone}?text=${encodedMessage}`;
+      const waUrl = `https://wa.me/${recipient}?text=${encodedMessage}`;
       
-      window.open(waUrl, '_blank');
+      window.open(waUrl, '_blank', 'noopener,noreferrer');
       
       setShowWhatsAppDialog(false);
       setWhatsappPhone('');
@@ -495,21 +497,21 @@ export default function AgentVouchersPage() {
             <div className="px-5 py-4 border-b border-border">
               <h2 className="text-base font-bold text-foreground flex items-center gap-2">
                 <MessageCircle className="h-5 w-5 text-emerald-500" />
-                Kirim Voucher via WhatsApp
+                إرسال الكروت عبر واتساب
               </h2>
-              <p className="text-xs text-muted-foreground mt-0.5">Kirim {selectedVouchers.length} voucher ke customer</p>
+              <p className="text-xs text-muted-foreground mt-0.5">إرسال {selectedVouchers.length} كرت إلى المشترك</p>
             </div>
 
             <div className="p-5">
-              <label className="block text-xs font-medium text-muted-foreground mb-1.5">Nomor WhatsApp</label>
+              <label className="block text-xs font-medium text-muted-foreground mb-1.5">رقم واتساب</label>
               <input
                 type="tel"
-                placeholder="628123456789"
+                placeholder="+967XXXXXXXXX"
                 value={whatsappPhone}
                 onChange={(e) => setWhatsappPhone(e.target.value)}
                 className="w-full px-3 py-2.5 text-sm bg-card border border-border rounded-[10px] text-foreground focus:border-primary dark:focus:border-primary outline-none hover:border-primary/40"
               />
-              <p className="text-xs text-muted-foreground/70 mt-1">Masukkan nomor dengan kode negara</p>
+              <p className="text-xs text-muted-foreground/70 mt-1">أدخل الرقم الدولي مع رمز الدولة، دون صفر الاتصال المحلي.</p>
             </div>
 
             <div className="px-5 py-4 border-t border-border flex gap-2 justify-end">
@@ -517,7 +519,7 @@ export default function AgentVouchersPage() {
                 onClick={() => { setShowWhatsAppDialog(false); setWhatsappPhone(''); }}
                 className="px-4 py-2 text-sm text-muted-foreground hover:bg-accent rounded-xl transition border border-border"
               >
-                Batal
+                إلغاء
               </button>
               <button
                 onClick={handleWhatsAppSubmit}
@@ -525,9 +527,9 @@ export default function AgentVouchersPage() {
                 className="px-4 py-2 text-sm bg-success hover:bg-success/90 text-success-foreground rounded-xl transition disabled:opacity-50 flex items-center gap-1.5 font-bold"
               >
                 {sendingWhatsApp ? (
-                  <><div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>Mengirim...</>
+                  <><div className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>جارٍ فتح واتساب...</>
                 ) : (
-                  <><MessageCircle className="h-3.5 w-3.5" />Kirim WhatsApp</>
+                  <><MessageCircle className="h-3.5 w-3.5" />فتح واتساب</>
                 )}
               </button>
             </div>

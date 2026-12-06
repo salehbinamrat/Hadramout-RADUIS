@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { normalizeCompanyWhatsApp } from '../src/lib/customer-support-whatsapp.ts';
+import { normalizeCompanyWhatsApp, normalizeVoucherWhatsAppRecipient } from '../src/lib/customer-support-whatsapp.ts';
 
 const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'utf8');
 const brandingChecks = [
@@ -1728,4 +1728,20 @@ test('Arabic agent dashboard preserves voucher generation and deposit contracts'
   const login = read('frontend/src/app/agent/page.tsx');
   for (const term of ['رجوع', '/api/agent/login', '/api/agent/verify-otp', 'otpCode: otp', 'otp.length !== 6']) assert.ok(login.includes(term), term);
   assert.ok(read('frontend/src/app/agent/sessions/page.tsx').includes('البدء:'));
+});
+
+
+test('agent company contact never assumes country or accepts a placeholder', () => {
+  const login = read('frontend/src/app/agent/page.tsx');
+  for (const term of ["fetch('/api/public/company', { cache: 'no-store' })", "normalizeCompanyWhatsApp(data.company.phone)", "step === 'phone' && companyPhone &&", 'https://wa.me/${companyPhone}', 'rel="noopener noreferrer"', '/api/agent/login', 'body: JSON.stringify({ phone })', '/api/agent/verify-otp', 'otpCode: otp', 'otp.length !== 6']) assert.ok(login.includes(term), term);
+  assert.ok(!login.includes("formattedPhone"));
+  assert.ok(!login.includes("startsWith('62')"));
+});
+test('voucher WhatsApp recipient preserves international entry and blocks malformed URL components', () => {
+  for (const value of ['967712345678', '+967 712 345 678', '00967 (712) 345-678']) assert.equal(normalizeVoucherWhatsAppRecipient(value), '967712345678');
+  assert.equal(normalizeVoucherWhatsAppRecipient('628123456789'), '628123456789');
+  for (const bad of [null, undefined, 967712345678, '', '0712345678', '+0123456789', '000967712345678', '+123', '+1234567890123456', '967712345678?text=x', '967712345678/abc', '967712345678#x', '967712345678%2F', 'https://wa.me/967712345678', '967712345678 ext 2']) assert.equal(normalizeVoucherWhatsAppRecipient(bad), null, String(bad));
+  const page = read('frontend/src/app/agent/vouchers/page.tsx');
+  for (const term of ['normalizeVoucherWhatsAppRecipient(whatsappPhone)', 'if (!recipient)', 'https://wa.me/${recipient}?text=${encodedMessage}', "window.open(waUrl, '_blank', 'noopener,noreferrer')", 'encodeURIComponent(message)', 'selectedVouchers.includes(v.id)', 'printVouchersThermal(', 'code: v.code', "v.status === 'WAITING'"]) assert.ok(page.includes(term), term);
+  assert.ok(!page.includes('https://wa.me/${whatsappPhone}'));
 });
