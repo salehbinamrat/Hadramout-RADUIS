@@ -24,27 +24,27 @@ const ROLE_CONFIGS: Record<PushRole, PushRoleConfig> = {
     tokenKey: 'customer_token',
     subscribeUrl: '/api/push/subscribe',
     unsubscribeUrl: '/api/push/unsubscribe',
-    sessionLabel: 'Customer session',
+    sessionLabel: 'جلسة المشترك',
   },
   agent: {
     tokenKey: 'agentToken',
     subscribeUrl: '/api/push/agent-subscribe',
     unsubscribeUrl: '/api/push/agent-unsubscribe',
-    sessionLabel: 'Agent session',
+    sessionLabel: 'جلسة الموزع',
   },
   admin: {
     tokenKey: null,
     subscribeUrl: '/api/push/admin-subscribe',
     unsubscribeUrl: '/api/push/admin-unsubscribe',
     credentials: 'include',
-    sessionLabel: 'Admin session',
+    sessionLabel: 'جلسة الإدارة',
   },
   technician: {
     tokenKey: null,
     subscribeUrl: '/api/push/technician-subscribe',
     unsubscribeUrl: '/api/push/technician-unsubscribe',
     credentials: 'same-origin',
-    sessionLabel: 'Technician session',
+    sessionLabel: 'جلسة الفني',
   },
 };
 
@@ -132,7 +132,7 @@ export function usePushNotification(role: PushRole = 'customer', extraBody?: Rec
       }
     } catch (serviceWorkerError) {
       console.error('[Push Hook] Failed to refresh subscription:', serviceWorkerError);
-      setError('Unable to initialize push notification service worker.');
+      setError('تعذر تهيئة خدمة الإشعارات الفورية.');
     }
   }, [config, buildHeaders, getToken]);
 
@@ -152,12 +152,12 @@ export function usePushNotification(role: PushRole = 'customer', extraBody?: Rec
 
     try {
       if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-        throw new Error('Push notification is not supported on this browser.');
+        throw new Error('لا يدعم هذا المتصفح الإشعارات الفورية.');
       }
 
       const token = getToken();
       if (!token) {
-        throw new Error(`${config.sessionLabel} not found. Please log in again.`);
+        throw new Error(`لم يتم العثور على ${config.sessionLabel}. يرجى تسجيل الدخول مجددًا.`);
       }
 
       let currentPermission = Notification.permission;
@@ -167,14 +167,14 @@ export function usePushNotification(role: PushRole = 'customer', extraBody?: Rec
       setPermission(currentPermission);
 
       if (currentPermission !== 'granted') {
-        throw new Error('Notification permission was not granted.');
+        throw new Error('لم يُمنح إذن الإشعارات.');
       }
 
       const vapidResponse = await fetch('/api/push/vapid-public-key');
       const vapidData = await vapidResponse.json();
 
       if (!vapidResponse.ok || !vapidData.publicKey) {
-        throw new Error(vapidData.error || 'VAPID public key is not available.');
+        throw new Error(vapidData.error || 'مفتاح VAPID العام غير متاح.');
       }
 
       const registration = await registerServiceWorker();
@@ -197,13 +197,13 @@ export function usePushNotification(role: PushRole = 'customer', extraBody?: Rec
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.error || 'Failed to save push subscription.');
+        throw new Error(result.error || 'تعذر حفظ اشتراك الإشعارات.');
       }
 
       setIsSubscribed(true);
       return true;
     } catch (subscribeError: unknown) {
-      setError((subscribeError instanceof Error ? subscribeError.message : String(subscribeError)) || 'Failed to enable push notifications.');
+      setError((subscribeError instanceof Error ? subscribeError.message : String(subscribeError)) || 'تعذر تفعيل الإشعارات الفورية.');
       setIsSubscribed(false);
       return false;
     } finally {
@@ -220,7 +220,7 @@ export function usePushNotification(role: PushRole = 'customer', extraBody?: Rec
     try {
       const token = getToken();
       if (!token) {
-        throw new Error(`${config.sessionLabel} not found. Please log in again.`);
+        throw new Error(`لم يتم العثور على ${config.sessionLabel}. يرجى تسجيل الدخول مجددًا.`);
       }
 
       const registration = await registerServiceWorker();
@@ -241,13 +241,13 @@ export function usePushNotification(role: PushRole = 'customer', extraBody?: Rec
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(result.error || 'Failed to remove push subscription.');
+        throw new Error(result.error || 'تعذر إزالة اشتراك الإشعارات.');
       }
 
       setIsSubscribed(false);
       return true;
     } catch (unsubscribeError: unknown) {
-      setError((unsubscribeError instanceof Error ? unsubscribeError.message : String(unsubscribeError)) || 'Failed to disable push notifications.');
+      setError((unsubscribeError instanceof Error ? unsubscribeError.message : String(unsubscribeError)) || 'تعذر تعطيل الإشعارات الفورية.');
       return false;
     } finally {
       setIsLoading(false);

@@ -24,19 +24,19 @@ export interface PushToggleRowProps {
 
 /** Why push cannot work here, or null when it can. */
 export function pushUnsupportedReason(): string | null {
-  if (typeof window === 'undefined') return 'Notifikasi push tidak tersedia.';
+  if (typeof window === 'undefined') return 'الإشعارات الفورية غير متاحة.';
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
   const installed =
     window.matchMedia?.('(display-mode: standalone)').matches ||
     (navigator as Navigator & { standalone?: boolean }).standalone;
   if (!window.isSecureContext) {
-    return 'Notifikasi push hanya jalan lewat alamat HTTPS. Buka portal dari alamat https.';
+    return 'تعمل الإشعارات الفورية عبر HTTPS فقط. افتح البوابة باستخدام عنوان HTTPS.';
   }
   if (ios && !installed) {
-    return 'Di iPhone atau iPad, pasang portal ke Layar Utama dulu (Bagikan, lalu Tambah ke Layar Utama), lalu buka dari ikonnya.';
+    return 'على iPhone أو iPad، أضف البوابة إلى الشاشة الرئيسية أولاً (مشاركة، ثم إضافة إلى الشاشة الرئيسية)، ثم افتحها من أيقونتها.';
   }
   if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
-    return 'Browser ini tidak mendukung notifikasi push. Coba Chrome atau Edge terbaru.';
+    return 'لا يدعم هذا المتصفح الإشعارات الفورية. جرّب أحدث إصدار من Chrome أو Edge.';
   }
   return null;
 }
@@ -51,7 +51,7 @@ export function PushToggleRow({ on, denied, reason, loading, error, onToggle }: 
           <span className="h-8 w-8 rounded-lg flex-shrink-0 flex items-center justify-center ao-tone-slate ao-tone-icon">
             <BellOff className="w-4 h-4" />
           </span>
-          <span className="flex-1 text-left">Notif Push</span>
+          <span className="flex-1 text-left">الإشعارات الفورية</span>
         </p>
         <p className="mt-1 px-3 text-xs text-muted-foreground leading-relaxed">{reason}</p>
       </div>
@@ -67,10 +67,10 @@ export function PushToggleRow({ on, denied, reason, loading, error, onToggle }: 
         aria-pressed={on}
         title={
           denied
-            ? 'Notifikasi diblokir - ubah di pengaturan browser'
+            ? 'الإشعارات محظورة — غيّر الإذن من إعدادات المتصفح'
             : on
-            ? 'Klik untuk nonaktifkan notifikasi push'
-            : 'Klik untuk aktifkan notifikasi push'
+            ? 'اضغط لتعطيل الإشعارات الفورية'
+            : 'اضغط لتفعيل الإشعارات الفورية'
         }
         className={cn(
           'ao-focus w-full flex items-center gap-3 px-2 py-1.5 min-h-11 text-[13px] font-medium rounded-xl transition-colors duration-150 border',
@@ -96,7 +96,7 @@ export function PushToggleRow({ on, denied, reason, loading, error, onToggle }: 
           )}
         </span>
         <span className="flex-1 text-left">
-          {on ? 'Notif Push: Aktif' : denied ? 'Notif Push: Diblokir' : 'Notif Push: Nonaktif'}
+          {on ? 'الإشعارات: مفعلة' : denied ? 'الإشعارات: محظورة' : 'الإشعارات: معطلة'}
         </span>
         <span
           className={cn(
@@ -116,7 +116,7 @@ export function PushToggleRow({ on, denied, reason, loading, error, onToggle }: 
       </button>
       {denied && (
         <p className="mt-1 px-3 text-xs text-muted-foreground leading-relaxed">
-          Diblokir di pengaturan browser. Izinkan notifikasi untuk situs ini.
+          الإشعارات محظورة في إعدادات المتصفح. اسمح بالإشعارات لهذا الموقع.
         </p>
       )}
       {error && (
