@@ -44,32 +44,32 @@ interface Pagination {
 
 // --- Config ------------------------------------------------------------------
 const INVOICE_TYPE_LABEL: Record<string, string> = {
-  MONTHLY: 'Bulanan', RENEWAL: 'Perpanjangan', ADDON: 'Tambahan',
-  TOPUP: 'Top Up', INSTALLATION: 'Pemasangan',
+  MONTHLY: 'شهرية', RENEWAL: 'تجديد', ADDON: 'إضافية',
+  TOPUP: 'شحن الرصيد', INSTALLATION: 'تركيب',
 };
 
 type StatusFilter = 'all' | 'unpaid' | 'paid' | 'overdue';
 
 const STATUS_TABS: { key: StatusFilter; label: string; icon: React.ElementType }[] = [
-  { key: 'all',     label: 'Semua',        icon: Receipt },
-  { key: 'unpaid',  label: 'Belum Bayar',  icon: Clock },
-  { key: 'overdue', label: 'Jatuh Tempo',  icon: AlertCircle },
-  { key: 'paid',    label: 'Lunas',        icon: CheckCircle },
+  { key: 'all',     label: 'الكل',        icon: Receipt },
+  { key: 'unpaid',  label: 'غير مسددة',  icon: Clock },
+  { key: 'overdue', label: 'متأخرة عن الاستحقاق',  icon: AlertCircle },
+  { key: 'paid',    label: 'مسددة',        icon: CheckCircle },
 ];
 
 const getStatusBadge = (inv: Invoice) => {
-  if (inv.status === 'PAID')    return { label: 'Lunas',       Icon: CheckCircle,    cls: 'bg-green-500/20 text-green-600 dark:text-green-400 border-green-500/30' };
-  if (inv.status === 'OVERDUE') return { label: 'Jatuh Tempo', Icon: AlertCircle,    cls: 'bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30' };
-  if (inv.manualPaymentStatus === 'pending')  return { label: 'Menunggu Konfirmasi', Icon: Hourglass, cls: 'bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 border-yellow-500/30' };
-  if (inv.manualPaymentStatus === 'rejected') return { label: 'Ditolak',            Icon: XCircle,   cls: 'bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30' };
-  return { label: 'Belum Bayar', Icon: CircleDollarSign, cls: 'bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30' };
+  if (inv.status === 'PAID')    return { label: 'مسددة',       Icon: CheckCircle,    cls: 'bg-green-500/20 text-green-600 dark:text-green-400 border-green-500/30' };
+  if (inv.status === 'OVERDUE') return { label: 'متأخرة عن الاستحقاق', Icon: AlertCircle,    cls: 'bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30' };
+  if (inv.manualPaymentStatus === 'pending')  return { label: 'بانتظار التأكيد', Icon: Hourglass, cls: 'bg-yellow-500/20 text-yellow-600 dark:text-yellow-400 border-yellow-500/30' };
+  if (inv.manualPaymentStatus === 'rejected') return { label: 'مرفوضة',            Icon: XCircle,   cls: 'bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30' };
+  return { label: 'غير مسددة', Icon: CircleDollarSign, cls: 'bg-orange-500/20 text-orange-600 dark:text-orange-400 border-orange-500/30' };
 };
 
 const getPaymentSourceBadge = (src: string | null) => {
   switch (src) {
-    case 'gateway': return { label: 'Payment Gateway',    Icon: CreditCard,   cls: 'text-cyan-600 dark:text-cyan-400' };
-    case 'manual':  return { label: 'Transfer Bank',      Icon: Banknote,     cls: 'text-primary' };
-    case 'admin':   return { label: 'Dikonfirmasi Admin', Icon: ShieldCheck,  cls: 'text-green-600 dark:text-green-400' };
+    case 'gateway': return { label: 'بوابة الدفع',    Icon: CreditCard,   cls: 'text-cyan-600 dark:text-cyan-400' };
+    case 'manual':  return { label: 'تحويل مصرفي',      Icon: Banknote,     cls: 'text-primary' };
+    case 'admin':   return { label: 'أكدتها الإدارة', Icon: ShieldCheck,  cls: 'text-green-600 dark:text-green-400' };
     default: return null;
   }
 };
@@ -111,7 +111,7 @@ export default function CustomerInvoicesPage() {
       const data = await apiCustomer<{ success: boolean; error?: string; data: { invoices: Invoice[]; pagination: Pagination } }>(`/api/customer/invoices?${params}`);
 
       if (!data.success) {
-        if (!silent) toast('error', 'Gagal', data.error || 'Gagal memuat tagihan');
+        if (!silent) toast('error', 'فشل', data.error || 'تعذر تحميل الفواتير');
         return;
       }
 
@@ -125,9 +125,9 @@ export default function CustomerInvoicesPage() {
           if (!pendingNow.has(id)) {
             const inv = newInvoices.find(i => i.id === id);
             if (inv?.status === 'PAID') {
-              toast('success', '? Pembayaran Dikonfirmasi!', `Tagihan ${inv.invoiceNumber} telah lunas`);
+              toast('success', 'تم تأكيد الدفع!', `تم سداد الفاتورة ${inv.invoiceNumber}`);
             } else if (inv?.manualPaymentStatus === 'rejected') {
-              toast('error', 'Pembayaran Ditolak', `Tagihan ${inv?.invoiceNumber} ditolak admin`);
+              toast('error', 'رُفض الدفع', `رفضت الإدارة دفع الفاتورة ${inv?.invoiceNumber}`);
             }
           }
         });
@@ -136,7 +136,7 @@ export default function CustomerInvoicesPage() {
 
       setInvoices(newInvoices);
     } catch {
-      if (!silent) toast('error', 'Error', 'Terjadi kesalahan. Silakan coba lagi.');
+      if (!silent) toast('error', 'خطأ', 'حدث خطأ. يرجى المحاولة مجددًا.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -183,11 +183,11 @@ export default function CustomerInvoicesPage() {
       if (data.paymentUrl || data.paymentLink || data.payment_url) {
         window.open(data.paymentUrl || data.paymentLink || data.payment_url, '_blank');
       } else {
-        toast('error', 'Gagal', data.error || 'Gagal membuat link pembayaran');
+        toast('error', 'فشل', data.error || 'تعذر إنشاء رابط الدفع');
       }
     } catch (error) {
-      if (error instanceof ApiError) toast('error', 'Gagal', error.message);
-      else toast('error', 'Error', 'Terjadi kesalahan');
+      if (error instanceof ApiError) toast('error', 'فشل', error.message);
+      else toast('error', 'خطأ', 'حدث خطأ');
     } finally {
       setPaying(null);
     }
@@ -211,17 +211,17 @@ export default function CustomerInvoicesPage() {
         body,
       });
       if (data.success) {
-        toast('success', 'Bukti Transfer Terkirim', 'Admin akan mengkonfirmasi pembayaran Anda dalam 1�24 jam');
+        toast('success', 'تم إرسال إثبات التحويل', 'ستؤكد الإدارة دفعتك خلال 24 ساعة');
         setManualPayModal(null);
         setManualForm({ bankName: '', accountName: '', notes: '', file: null });
         setSelectedAdminBank(null);
         fetchInvoices(currentPage.current, statusFilter);
       } else {
-        toast('error', 'Gagal', data.error || 'Gagal mengirim bukti transfer');
+        toast('error', 'فشل', data.error || 'تعذر إرسال إثبات التحويل');
       }
     } catch (error) {
-      if (error instanceof ApiError) toast('error', 'Gagal', error.message);
-      else toast('error', 'Error', 'Terjadi kesalahan. Silakan coba lagi.');
+      if (error instanceof ApiError) toast('error', 'فشل', error.message);
+      else toast('error', 'خطأ', 'حدث خطأ. يرجى المحاولة مجددًا.');
     } finally {
       setSubmittingManual(false);
     }
@@ -252,15 +252,15 @@ export default function CustomerInvoicesPage() {
         <div>
           <h1 className="text-xl font-bold text-white flex items-center gap-2">
             <Receipt className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
-            Tagihan
+            الفواتير
           </h1>
-          <p className="text-xs text-slate-400 mt-0.5">{pagination.total} tagihan ditemukan</p>
+          <p className="text-xs text-slate-400 mt-0.5">عدد الفواتير: {pagination.total}</p>
         </div>
         <button
           onClick={() => { setRefreshing(true); fetchInvoices(currentPage.current, statusFilter); }}
           disabled={refreshing || loading}
           className="p-2 rounded-xl border border-cyan-500/30 hover:bg-cyan-500/10 transition disabled:opacity-50"
-         aria-label="Muat ulang">
+         aria-label="إعادة التحميل">
           <RefreshCw className={`w-4 h-4 text-cyan-600 dark:text-cyan-400 ${refreshing ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -292,15 +292,15 @@ export default function CustomerInvoicesPage() {
         <div className="flex items-center justify-center py-20">
           <div className="text-center">
             <div className="animate-spin w-10 h-10 border border-cyan-400 border-t-transparent rounded-full mx-auto" />
-            <p className="mt-3 text-slate-400 text-sm">Memuat tagihan�</p>
+            <p className="mt-3 text-slate-400 text-sm">جارٍ تحميل الفواتير...</p>
           </div>
         </div>
       ) : invoices.length === 0 ? (
         <CyberCard className="text-center py-16">
           <Receipt className="w-14 h-14 mx-auto text-slate-600 mb-4" />
-          <p className="text-slate-400 font-medium">Tidak ada tagihan</p>
+          <p className="text-slate-400 font-medium">لا توجد فواتير</p>
           <p className="text-slate-500 text-sm mt-1">
-            {statusFilter !== 'all' ? 'Coba pilih filter lain' : 'Belum ada tagihan tercatat'}
+            {statusFilter !== 'all' ? 'حاول اختيار تصفية أخرى' : 'لا توجد فواتير مسجلة بعد'}
           </p>
         </CyberCard>
       ) : (
@@ -324,7 +324,7 @@ export default function CustomerInvoicesPage() {
                     </div>
 
                     {inv.profileName && (
-                      <p className="text-xs text-slate-400 mt-1">Paket: {inv.profileName}</p>
+                      <p className="text-xs text-slate-400 mt-1">الباقة: {inv.profileName}</p>
                     )}
 
                     {/* Amount */}
@@ -336,12 +336,12 @@ export default function CustomerInvoicesPage() {
                     <div className="flex items-center gap-4 mt-2 flex-wrap">
                       <div className="flex items-center gap-1 text-[11px] text-slate-500">
                         <CalendarClock className="w-3 h-3" />
-                        Jatuh tempo: {formatWIB(inv.dueDate, 'd MMM yyyy')}
+                        الاستحقاق: {formatWIB(inv.dueDate, 'd MMM yyyy')}
                       </div>
                       {inv.paidAt && (
                         <div className="flex items-center gap-1 text-[11px] text-green-500">
                           <CheckCircle className="w-3 h-3" />
-                          Lunas: {formatWIB(inv.paidAt, 'd MMM yyyy')}
+                          السداد: {formatWIB(inv.paidAt, 'd MMM yyyy')}
                         </div>
                       )}
                     </div>
@@ -357,11 +357,11 @@ export default function CustomerInvoicesPage() {
                       {inv.manualPaymentStatus === 'pending' && (
                         <span className="flex items-center gap-1 text-[11px] text-yellow-600 dark:text-yellow-400 animate-pulse font-medium">
                           <Clock className="w-3 h-3" />
-                          Menunggu konfirmasi admin�
+                          بانتظار تأكيد الإدارة...
                         </span>
                       )}
                       {inv.manualPaymentBank && (
-                        <span className="text-[11px] text-slate-500">via {inv.manualPaymentBank}</span>
+                        <span className="text-[11px] text-slate-500">عبر {inv.manualPaymentBank}</span>
                       )}
                     </div>
                   </div>
@@ -384,7 +384,7 @@ export default function CustomerInvoicesPage() {
                           {isPaying ? (
                             <Loader2 className="w-3.5 h-3.5 animate-spin" />
                           ) : (
-                            <><ExternalLink className="w-3.5 h-3.5 mr-1" />Bayar Online</>
+                            <><ExternalLink className="w-3.5 h-3.5 mr-1" />الدفع الإلكتروني</>
                           )}
                         </CyberButton>
                         <CyberButton
@@ -393,7 +393,7 @@ export default function CustomerInvoicesPage() {
                           size="sm"
                           className="text-xs"
                         >
-                          <Banknote className="w-3.5 h-3.5 mr-1" />Kirim Bukti
+                          <Banknote className="w-3.5 h-3.5 mr-1" />إرسال الإثبات
                         </CyberButton>
                       </div>
                     )}
@@ -401,7 +401,7 @@ export default function CustomerInvoicesPage() {
                       <button
                         onClick={() => setPrintDialogInvoice(inv)}
                         className="flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg border border-slate-700/50 hover:border-slate-600 text-slate-400 hover:text-slate-300 transition text-xs"
-                        title="Pilih Jenis Print"
+                        title="اختر نوع الطباعة"
                       >
                         <Printer className="w-3.5 h-3.5" />
                       </button>
@@ -432,7 +432,7 @@ export default function CustomerInvoicesPage() {
               <Printer className="w-4 h-4 text-primary" />
             </div>
             <div>
-              <ModalTitle>Pilih Jenis Printer</ModalTitle>
+              <ModalTitle>اختر نوع الطابعة</ModalTitle>
               <ModalDescription className="font-mono">{printDialogInvoice?.invoiceNumber}</ModalDescription>
             </div>
           </div>
@@ -449,8 +449,8 @@ export default function CustomerInvoicesPage() {
           >
             <FileText className="w-5 h-5 flex-shrink-0" />
             <div className="text-left">
-              <div className="text-sm font-bold">Standar Printer</div>
-              <div className="text-[11px] opacity-80">A4 / Letter - invoice lengkap</div>
+              <div className="text-sm font-bold">طابعة عادية</div>
+              <div className="text-[11px] opacity-80">A4 / Letter — فاتورة كاملة</div>
             </div>
           </button>
           <button
@@ -464,13 +464,13 @@ export default function CustomerInvoicesPage() {
           >
             <Printer className="w-5 h-5 flex-shrink-0" />
             <div className="text-left">
-              <div className="text-sm font-bold">Thermal Printer</div>
-              <div className="text-[11px] opacity-80">58mm / 80mm - struk kasir</div>
+              <div className="text-sm font-bold">طابعة حرارية</div>
+              <div className="text-[11px] opacity-80">58mm / 80mm — إيصال دفع</div>
             </div>
           </button>
         </ModalBody>
         <ModalFooter>
-          <ModalButton variant="secondary" onClick={() => setPrintDialogInvoice(null)}>Batal</ModalButton>
+          <ModalButton variant="secondary" onClick={() => setPrintDialogInvoice(null)}>إلغاء</ModalButton>
         </ModalFooter>
       </SimpleModal>
 
@@ -483,10 +483,10 @@ export default function CustomerInvoicesPage() {
                 <div>
                   <h2 className="text-base font-bold text-white flex items-center gap-2">
                     <Banknote className="w-5 h-5 text-primary" />
-                    Kirim Bukti Transfer
+                    إرسال إثبات التحويل
                   </h2>
                   <p className="text-xs text-slate-400 mt-1">
-                    {manualPayModal.invoiceNumber} � Rp {manualPayModal.amount.toLocaleString('id-ID')}
+                    {manualPayModal.invoiceNumber} — Rp {manualPayModal.amount.toLocaleString('id-ID')}
                   </p>
                 </div>
                 <button onClick={() => { setManualPayModal(null); setManualForm({ bankName: '', accountName: '', notes: '', file: null }); setSelectedAdminBank(null); }} className="p-1.5 rounded-lg bg-muted/20 hover:bg-muted/40 border border-border/50">
@@ -499,7 +499,7 @@ export default function CustomerInvoicesPage() {
               {/* Transfer destination: admin bank accounts */}
               <div>
                 <label className="text-xs font-bold text-white block mb-2">
-                  Transfer ke Rekening <span className="text-red-600 dark:text-red-400">*</span>
+                  التحويل إلى الحساب <span className="text-red-600 dark:text-red-400">*</span>
                 </label>
                 {adminBankAccounts.length > 0 ? (
                   <div className="space-y-2">
@@ -520,7 +520,7 @@ export default function CustomerInvoicesPage() {
                         <div>
                           <p className="text-xs font-bold text-white">{acc.bankName}</p>
                           <p className="font-mono text-sm text-purple-300 tracking-wider mt-0.5">{acc.accountNumber}</p>
-                          <p className="text-[11px] text-muted-foreground mt-0.5">a/n {acc.accountName}</p>
+                          <p className="text-[11px] text-muted-foreground mt-0.5">باسم {acc.accountName}</p>
                         </div>
                         {selectedAdminBank === acc && <Check className="w-4 h-4 text-primary flex-shrink-0" />}
                       </button>
@@ -529,7 +529,7 @@ export default function CustomerInvoicesPage() {
                 ) : (
                   <input
                     type="text"
-                    placeholder="cth: BCA, Mandiri, BRI�"
+                    placeholder="مثل BCA أو Mandiri أو BRI..."
                     value={manualForm.bankName}
                     onChange={e => setManualForm(f => ({ ...f, bankName: e.target.value }))}
                     className="w-full bg-background dark:bg-slate-800 border border-border dark:border-slate-600 rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-border"
@@ -538,11 +538,11 @@ export default function CustomerInvoicesPage() {
               </div>
               <div>
                 <label className="text-xs font-medium text-foreground dark:text-slate-300 block mb-1.5">
-                  Nama Pengirim <span className="text-red-600 dark:text-red-400">*</span>
+                  اسم المرسل <span className="text-red-600 dark:text-red-400">*</span>
                 </label>
                 <input
                   type="text"
-                  placeholder="Nama sesuai rekening pengirim"
+                  placeholder="الاسم المطابق لحساب المرسل"
                   value={manualForm.accountName}
                   onChange={e => setManualForm(f => ({ ...f, accountName: e.target.value }))}
                   className="w-full bg-background dark:bg-slate-800 border border-border dark:border-slate-600 rounded-xl px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-border"
@@ -550,7 +550,7 @@ export default function CustomerInvoicesPage() {
               </div>
               <div>
                 <label className="text-xs font-medium text-foreground dark:text-slate-300 block mb-1.5">
-                  Bukti Transfer (Opsional)
+                  إثبات التحويل (اختياري)
                 </label>
                 <input
                   type="file"
@@ -561,10 +561,10 @@ export default function CustomerInvoicesPage() {
               </div>
               <div>
                 <label className="text-xs font-medium text-foreground dark:text-slate-300 block mb-1.5">
-                  Catatan (Opsional)
+                  ملاحظات (اختياري)
                 </label>
                 <textarea
-                  placeholder="Informasi tambahan�"
+                  placeholder="معلومات إضافية..."
                   value={manualForm.notes}
                   onChange={e => setManualForm(f => ({ ...f, notes: e.target.value }))}
                   rows={2}
@@ -578,7 +578,7 @@ export default function CustomerInvoicesPage() {
                 disabled={submittingManual}
                 className="flex-1 py-2.5 rounded-xl border border-border dark:border-slate-600 text-foreground dark:text-slate-300 text-sm font-medium hover:bg-muted/50 transition-colors disabled:opacity-50"
               >
-                Batal
+                إلغاء
               </button>
               <CyberButton
                 onClick={handleSubmitManual}
@@ -590,7 +590,7 @@ export default function CustomerInvoicesPage() {
                 {submittingManual ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <><Banknote className="w-4 h-4 mr-1" />Kirim</>
+                  <><Banknote className="w-4 h-4 mr-1" />إرسال</>
                 )}
               </CyberButton>
             </div>

@@ -1626,3 +1626,51 @@ test('Arabic customer WiFi and referrals preserve validation and financial ident
   const referral = read('frontend/src/app/customer/referral/page.tsx');
   for (const term of ["currency: 'IDR'", "rewardType === 'FIRST_PAYMENT'", "reward.status === 'CREDITED'", "reward.status === 'PENDING'", '/api/customer/referral', "replace(/^0/, '62')"]) assert.ok(referral.includes(term), term);
 });
+
+
+test('Arabic customer billing pages preserve payment states, forms and print actions', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/app/customer/renewal/page.tsx",
+    "expected": [
+      "ستُنشأ الفاتورة، وبعد ذلك يمكنك اختيار طريقة الدفع",
+      "`الفاتورة ${createdInvoice.invoiceNumber}` : 'فاتورة التجديد'",
+      "سيُجدد اشتراكك بعد تأكيد الدفع."
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/topup-direct/page.tsx",
+    "expected": [
+      "مرحبًا، أود شحن رصيدي بمبلغ Rp ${parseInt(amount).toLocaleString('id-ID')} لكن بوابة الدفع غير مفعّلة. يرجى المساعدة.",
+      "تعذر تحميل طرق الدفع. حاول مجددًا أو تواصل مع الإدارة.",
+      "الرسوم: Rp ${ch.totalFee.toLocaleString('id-ID')}"
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/upgrade/page.tsx",
+    "expected": [
+      "اختر باقة جديدة من القائمة على الجانب الأيمن",
+      "ستُنشأ الفاتورة وتُرسل إلى حسابك",
+      "تُفعّل الباقة بعد تأكيد الدفع"
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/invoices/page.tsx",
+    "expected": [
+      "ستؤكد الإدارة دفعتك خلال 24 ساعة",
+      "رفضت الإدارة دفع الفاتورة ${inv?.invoiceNumber}",
+      "تم سداد الفاتورة ${inv.invoiceNumber}"
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
+  }
+  const renewal = read('frontend/src/app/customer/renewal/page.tsx');
+  for (const term of ['if (!proofFile)', '30 * 86400000', '5 MB']) assert.ok(renewal.includes(term), term);
+  const invoices = read('frontend/src/app/customer/invoices/page.tsx');
+  for (const term of ["inv.status === 'PAID'", "inv.manualPaymentStatus === 'pending'", "if (manualForm.file) body.append('file', manualForm.file)", 'handlePrintStandard(invoiceId)', 'handlePrintThermal(invoiceId)']) assert.ok(invoices.includes(term), term);
+  const topup = read('frontend/src/app/customer/topup-direct/page.tsx');
+  assert.ok(topup.includes('/api/customer/topup-direct'));
+  assert.ok(topup.includes('paymentChannel: selectedChannel || undefined'));
+});

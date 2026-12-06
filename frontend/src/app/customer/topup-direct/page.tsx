@@ -88,7 +88,7 @@ export default function TopUpDirectPage() {
       }
     } catch (error) {
       console.error('[Top-Up Direct] Load data error:', error);
-      setError('Gagal memuat data');
+      setError('تعذر تحميل البيانات');
     } finally {
       setLoading(false);
     }
@@ -138,7 +138,7 @@ export default function TopUpDirectPage() {
     }
 
     if (paymentChannels.length > 0 && !selectedChannel) {
-      setError('Pilih metode pembayaran terlebih dahulu');
+      setError('اختر طريقة الدفع أولًا');
       return;
     }
 
@@ -162,7 +162,7 @@ export default function TopUpDirectPage() {
         console.error('[Top-Up Direct Frontend] Error:', errorMsg);
 
         showError(
-          `${errorMsg}${data.gateway ? ` (Gateway: ${data.gateway})` : ''}`,
+          `${errorMsg}${data.gateway ? ` (بوابة الدفع: ${data.gateway})` : ''}`,
           t('customer.paymentCreationFailed')
         );
         setError(errorMsg);
@@ -229,7 +229,7 @@ export default function TopUpDirectPage() {
         <button
           onClick={() => router.push('/customer')}
           className="p-2 bg-card/60 border border-border text-brand-500 rounded-xl hover:bg-primary/10 transition flex items-center justify-center"
-         aria-label="Kembali">
+         aria-label="رجوع">
           <ArrowLeft className="w-5 h-5" />
         </button>
         <div>
@@ -280,7 +280,7 @@ export default function TopUpDirectPage() {
                     : 'border-border bg-slate-900/50 hover:border-brand-500/50 hover:'
                   }`}
               >
-                <p className="text-xs text-muted-foreground/60 mb-1">Top-Up</p>
+                <p className="text-xs text-muted-foreground/60 mb-1">شحن الرصيد</p>
                 <p className="font-bold text-brand-500">{formatCurrency(preset)}</p>
               </button>
             ))}
@@ -320,7 +320,7 @@ export default function TopUpDirectPage() {
               <div className="space-y-4">
                 <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl">
                   <p className="text-sm text-amber-400 mb-2">
-                    ?? {t('customer.noActiveGateway')}
+                    {t('customer.noActiveGateway')}
                   </p>
                   <p className="text-xs text-amber-300/70">
                     {t('customer.contactAdminOrManualRequest')}
@@ -341,7 +341,7 @@ export default function TopUpDirectPage() {
                   <button
                     onClick={() => {
                       const whatsappNumber = '6281234567890'; // Ganti dengan nomor admin
-                      const message = `Halo Admin, saya ingin top-up saldo sebesar Rp ${parseInt(amount).toLocaleString('id-ID')} tapi payment gateway tidak aktif. Mohon bantuan.`;
+                      const message = `مرحبًا، أود شحن رصيدي بمبلغ Rp ${parseInt(amount).toLocaleString('id-ID')} لكن بوابة الدفع غير مفعّلة. يرجى المساعدة.`;
                       window.open(`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`, '_blank');
                     }}
                     className="w-full py-3 bg-green-500/20 border border-green-500/40 text-green-600 dark:text-green-400 font-bold rounded-xl flex items-center justify-center gap-2 hover:bg-green-500/30 transition"
@@ -366,7 +366,7 @@ export default function TopUpDirectPage() {
                 {/* Step 1: Gateway selection (only if multiple gateways) */}
                 {paymentGateways.length > 1 && (
                   <div className="space-y-2">
-                    <p className="text-xs text-muted-foreground/60 font-bold">Provider</p>
+                    <p className="text-xs text-muted-foreground/60 font-bold">مزود الدفع</p>
                     {paymentGateways.map((gw) => (
                       <button
                         key={gw.id}
@@ -394,7 +394,7 @@ export default function TopUpDirectPage() {
                 {loadingChannels ? (
                   <div className="flex items-center justify-center gap-2 py-6">
                     <Loader2 className="w-5 h-5 animate-spin text-brand-500" />
-                    <span className="text-sm text-muted-foreground/60">Memuat metode pembayaran...</span>
+                    <span className="text-sm text-muted-foreground/60">جارٍ تحميل طرق الدفع...</span>
                   </div>
                 ) : paymentChannels.length > 0 ? (
                   <div className="space-y-2">
@@ -403,7 +403,7 @@ export default function TopUpDirectPage() {
                         <p className="text-xs text-amber-400">?? {t('customer.enterAmountAbove')}</p>
                       </div>
                     )}
-                    <p className="text-xs text-muted-foreground/60 font-bold">Pilih Metode Pembayaran</p>
+                    <p className="text-xs text-muted-foreground/60 font-bold">اختر طريقة الدفع</p>
                     {paymentChannels.map((ch) => (
                       <button
                         key={ch.code}
@@ -427,7 +427,7 @@ export default function TopUpDirectPage() {
                               <p className="font-bold text-white text-sm">{ch.name}</p>
                               {ch.totalFee !== undefined && (
                                 <p className="text-xs text-muted-foreground/60">
-                                  {ch.totalFee === 0 ? 'Gratis biaya' : `Biaya: Rp ${ch.totalFee.toLocaleString('id-ID')}`}
+                                  {ch.totalFee === 0 ? 'دون رسوم' : `الرسوم: Rp ${ch.totalFee.toLocaleString('id-ID')}`}
                                 </p>
                               )}
                             </div>
@@ -441,7 +441,7 @@ export default function TopUpDirectPage() {
                   </div>
                 ) : selectedGateway && parseInt(amount) >= 10000 ? (
                   <div className="p-4 bg-amber-500/10 border border-amber-500/30 rounded-xl">
-                    <p className="text-sm text-amber-400">Gagal memuat metode pembayaran. Coba lagi atau hubungi admin.</p>
+                    <p className="text-sm text-amber-400">تعذر تحميل طرق الدفع. حاول مجددًا أو تواصل مع الإدارة.</p>
                   </div>
                 ) : null}
 
