@@ -1,6 +1,7 @@
 import 'server-only'
 import { RouterOSAPI } from 'node-routeros'
 import { prisma } from '@/server/db/client'
+import { hotspotRateCommand } from '@/lib/hotspot-speed'
 
 export interface HotspotProfileParams {
   name: string
@@ -278,7 +279,7 @@ export async function manageHotspotProfile(
 
     const profileData: string[] = [
       `=name=${params.name}`,
-      `=rate-limit=${params.speed}`,
+      hotspotRateCommand(params.speed),
       `=session-timeout=${sessionTimeout}`,
       `=idle-timeout=${idleTimeout}`,
       `=keepalive-timeout=${keepaliveTimeout}`,
@@ -300,7 +301,7 @@ export async function manageHotspotProfile(
 
         const upd: string[] = [
           `=.id=${id}`,
-          `=rate-limit=${params.speed}`,
+          hotspotRateCommand(params.speed),
           `=session-timeout=${sessionTimeout}`,
           `=idle-timeout=${idleTimeout}`,
           `=keepalive-timeout=${keepaliveTimeout}`,
@@ -355,7 +356,7 @@ export async function manageHotspotProfile(
 
       const upd: string[] = [
         `=.id=${id}`,
-        `=rate-limit=${params.speed}`,
+        hotspotRateCommand(params.speed),
         `=session-timeout=${sessionTimeout}`,
         `=idle-timeout=${idleTimeout}`,
         `=keepalive-timeout=${keepaliveTimeout}`,

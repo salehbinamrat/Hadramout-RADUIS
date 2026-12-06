@@ -1,6 +1,7 @@
 ﻿import { NextResponse } from 'next/server'
 import { prisma } from '@/server/db/client'
-import { syncProfileToRadius } from '@/server/services/radius/hotspot-sync.service'
+import { parseHotspotSpeed } from '@/lib/hotspot-speed'
+import { syncProfileToRadius, syncExistingHotspotVoucherRates } from '@/server/services/radius/hotspot-sync.service'
 import { syncHotspotProfileToAllLocalRouters, deleteHotspotProfileFromAllLocalRouters } from '@/server/services/mikrotik/hotspot-profile.service'
 import { requirePermission } from '@/server/middleware/api-auth'
 
@@ -33,12 +34,14 @@ export async function POST(request: Request) {
     const authCheck = await requirePermission('hotspot.manage');
     if (!authCheck.authorized) return authCheck.response;
 
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'بيانات الباقة غير صالحة' }, { status: 400 })
     const {
       name,
       costPrice,
       resellerFee,
-      speed,
+      speed: requestedSpeed,
+      speedMode,
       groupProfile,
       sharedUsers,
       validityValue,
@@ -50,10 +53,11 @@ export async function POST(request: Request) {
       eVoucherAccess,
     } = body
 
+    const speed = parseHotspotSpeed(speedMode, requestedSpeed)
     // Validation
-    if (!name || !costPrice || !speed || !validityValue || !validityUnit) {
+    if (speed === null || !name || !costPrice || !validityValue || !validityUnit) {
       return NextResponse.json(
-        { error: 'Required fields missing' },
+        { error: 'تحقق من الحقول المطلوبة وإعدادات السرعة' },
         { status: 400 }
       )
     }
@@ -80,18 +84,23 @@ export async function POST(request: Request) {
       },
     })
 
+    const syncWarnings: string[] = []
     // Auto-sync to RADIUS
     try {
-      await syncProfileToRadius(profile.id)
+      const result = await syncProfileToRadius(profile.id)
+      if (result.sharedGroup) syncWarnings.push('مجموعة RADIUS مشتركة؛ لم تُعدّل قيودها العامة. تحقق من إعدادات المجموعة على الراوتر.')
     } catch (syncError) {
+      syncWarnings.push('تعذرت مزامنة مجموعة RADIUS')
       console.error('RADIUS sync error:', syncError)
       // Don't fail the request if sync fails
     }
 
     // Auto-sync to MikroTik local-only routers
     try {
-      await syncHotspotProfileToAllLocalRouters(profile.id, 'create')
+      const result = await syncHotspotProfileToAllLocalRouters(profile.id, 'create')
+      if (result.failed > 0) syncWarnings.push(`تعذرت مزامنة ${result.failed} راوتر`)
     } catch (syncError) {
+      syncWarnings.push('تعذرت مزامنة MikroTik')
       console.error('MikroTik local sync error:', syncError)
     }
 
@@ -101,7 +110,7 @@ export async function POST(request: Request) {
       usageQuota: profile.usageQuota ? Number(profile.usageQuota) : null,
     }
 
-    return NextResponse.json({ profile: serializedProfile }, { status: 201 })
+    return NextResponse.json({ profile: serializedProfile, syncWarnings }, { status: 201 })
   } catch (error: any) {
     console.error('Create profile error:', error)
     if (error.code === 'P2002') {
@@ -116,13 +125,15 @@ export async function PUT(request: Request) {
     const authCheck = await requirePermission('hotspot.manage');
     if (!authCheck.authorized) return authCheck.response;
 
-    const body = await request.json()
+    const body = await request.json().catch(() => null)
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({ error: 'بيانات الباقة غير صالحة' }, { status: 400 })
     const {
       id,
       name,
       costPrice,
       resellerFee,
-      speed,
+      speed: requestedSpeed,
+      speedMode,
       groupProfile,
       sharedUsers,
       validityValue,
@@ -141,6 +152,10 @@ export async function PUT(request: Request) {
 
     const sellingPrice = parseInt(costPrice) + (parseInt(resellerFee) || 0)
 
+    const speed = parseHotspotSpeed(speedMode, requestedSpeed)
+    if (speed === null) return NextResponse.json({ error: 'إعدادات السرعة غير صالحة؛ اختر سرعة مفتوحة أو حدد الرفع والتنزيل' }, { status: 400 })
+    const previous = await prisma.hotspotProfile.findUnique({ where: { id }, select: { name: true, speed: true } })
+    if (!previous) return NextResponse.json({ error: 'الباقة غير موجودة' }, { status: 404 })
     const profile = await prisma.hotspotProfile.update({
       where: { id },
       data: {
@@ -162,17 +177,29 @@ export async function PUT(request: Request) {
       },
     })
 
+    const syncWarnings: string[] = []
     // Auto-sync to RADIUS
     try {
-      await syncProfileToRadius(profile.id)
+      const result = await syncProfileToRadius(profile.id)
+      if (result.sharedGroup) syncWarnings.push('مجموعة RADIUS مشتركة؛ لم تُعدّل قيودها العامة. تحقق من إعدادات المجموعة على الراوتر.')
     } catch (syncError) {
+      syncWarnings.push('تعذرت مزامنة مجموعة RADIUS')
       console.error('RADIUS sync error:', syncError)
     }
 
+    // Repair only existing voucher rate attributes; never recreate credentials or reset expiry.
+    try {
+      await syncExistingHotspotVoucherRates(profile.id, previous.name)
+    } catch (syncError) {
+      syncWarnings.push('تعذرت مزامنة سرعة بعض الكروت؛ أعد المزامنة')
+      console.error('Voucher rate sync error:', syncError)
+    }
     // Auto-sync to MikroTik local-only routers
     try {
-      await syncHotspotProfileToAllLocalRouters(profile.id, 'update')
+      const result = await syncHotspotProfileToAllLocalRouters(profile.id, 'update')
+      if (result.failed > 0) syncWarnings.push(`تعذرت مزامنة ${result.failed} راوتر`)
     } catch (syncError) {
+      syncWarnings.push('تعذرت مزامنة MikroTik')
       console.error('MikroTik local sync error:', syncError)
     }
 
@@ -182,7 +209,7 @@ export async function PUT(request: Request) {
       usageQuota: profile.usageQuota ? Number(profile.usageQuota) : null,
     }
 
-    return NextResponse.json({ profile: serializedProfile })
+    return NextResponse.json({ profile: serializedProfile, syncWarnings })
   } catch (error: any) {
     console.error('Update profile error:', error)
     if (error.code === 'P2002') {
