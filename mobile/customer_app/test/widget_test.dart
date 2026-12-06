@@ -12,6 +12,6 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(seconds: 3));
 
-    expect(find.text('Masuk'), findsWidgets);
+    expect(find.text('تسجيل الدخول'), findsWidgets);
   });
 }

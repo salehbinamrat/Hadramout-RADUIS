@@ -67,8 +67,10 @@ class ApiClient {
 
   Future<void> setBaseUrl(String url) async {
     final normalized = url.trim().replaceAll(RegExp(r'/+$'), '');
-    _dio.options.baseUrl = normalized;
+    // A bearer token belongs to one operator; never carry it to a new server.
+    if (_dio.options.baseUrl != normalized) await SecureStorage.instance.clearToken();
     await SecureStorage.instance.saveServerUrl(normalized);
+    _dio.options.baseUrl = normalized;
   }
 
   Future<Map<String, dynamic>> get(String path, {Map<String, dynamic>? query}) {

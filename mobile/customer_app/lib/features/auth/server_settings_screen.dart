@@ -1,9 +1,10 @@
 import 'package:dio/dio.dart' as dio_pkg;
 import 'package:flutter/material.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show HadramoutAuthSurface, hadramoutServerConfigured, normalizeHadramoutServer;
 import '../../core/api/api_client.dart';
 import '../../core/theme/feature_colors.dart';
 
-/// Every Salfanet Radius install runs on its own domain, so the app can't
+/// Every Hadramout RADIUS install runs on its own domain, so the app can't
 /// ship with one correct server baked in — this screen lets whoever sets up
 /// the app point it at their operator's actual backend, and remembers it.
 class ServerSettingsScreen extends StatefulWidget {
@@ -22,7 +23,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
   @override
   void initState() {
     super.initState();
-    _urlController = TextEditingController(text: ApiClient.instance.baseUrl);
+    _urlController = TextEditingController(text: hadramoutServerConfigured(ApiClient.instance.baseUrl) ? ApiClient.instance.baseUrl : '');
   }
 
   @override
@@ -31,23 +32,13 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
     super.dispose();
   }
 
-  String? _normalize(String raw) {
-    var url = raw.trim();
-    if (url.isEmpty) return null;
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      url = 'https://$url';
-    }
-    url = url.replaceAll(RegExp(r'/+$'), '');
-    final uri = Uri.tryParse(url);
-    if (uri == null || uri.host.isEmpty) return null;
-    return url;
-  }
+  String? _normalize(String raw) => normalizeHadramoutServer(raw);
 
   Future<void> _testAndSave() async {
     final normalized = _normalize(_urlController.text);
     if (normalized == null) {
       setState(() {
-        _error = 'Masukkan alamat server yang valid, mis. radius.nama-isp-anda.id';
+        _error = 'أدخل عنوان خادم صالحًا، وليس عنوان المشروع الأصلي أو العنوان المؤقت.';
         _successCompanyName = null;
       });
       return;
@@ -63,49 +54,53 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
       final probe = dio_pkg.Dio(dio_pkg.BaseOptions(
         connectTimeout: const Duration(seconds: 10),
         receiveTimeout: const Duration(seconds: 10),
-        validateStatus: (_) => true,
+        followRedirects: false, validateStatus: (_) => true,
       ));
       final res = await probe.get('$normalized/api/public/company');
       final data = res.data;
-      if (res.statusCode == 200 && data is Map && data['success'] == true) {
+      if (res.statusCode == 200 && data is Map && data['success'] == true && data['company'] is Map) {
         final companyName = (data['company'] as Map?)?['name']?.toString();
+        if (!mounted) return;
         await ApiClient.instance.setBaseUrl(normalized);
         if (!mounted) return;
-        setState(() => _successCompanyName = (companyName?.isNotEmpty == true) ? companyName : 'Server');
+        setState(() => _successCompanyName = (companyName?.isNotEmpty == true) ? companyName : 'الخادم');
         await Future.delayed(const Duration(milliseconds: 700));
         if (mounted) Navigator.pop(context, true);
       } else {
-        setState(() => _error = 'Server merespons tapi bukan Salfanet Radius yang valid.');
+        if (mounted) setState(() => _error = 'استجاب الخادم، لكن تعذر التحقق من واجهة حضرموت راديوس.');
       }
     } catch (_) {
-      setState(() => _error = 'Tidak dapat terhubung ke server tersebut. Periksa alamat dan koneksi internet.');
+      if (mounted) setState(() => _error = 'تعذر الاتصال بالخادم. تحقق من العنوان والشبكة وشهادة HTTPS.');
     } finally {
       if (mounted) setState(() => _testing = false);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HadramoutAuthSurface(child: Builder(builder: _buildForm));
+
+  Widget _buildForm(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Pengaturan Server')),
+      appBar: AppBar(title: const Text('إعدادات الخادم')),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             Text(
-              'Setiap instalasi Salfanet Radius berjalan di domainnya sendiri. '
-              'Masukkan alamat server milik penyedia internet Anda.',
+              'أدخل عنوان خادم حضرموت راديوس الذي حصلت عليه من مزود الخدمة. استخدم HTTPS أو عنوان الشبكة المحلية حسب إعدادات الخادم.',
               style: TextStyle(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 20),
             TextField(
               controller: _urlController,
+              textDirection: TextDirection.ltr,
+              enabled: !_testing,
               keyboardType: TextInputType.url,
               autocorrect: false,
               decoration: const InputDecoration(
-                labelText: 'Alamat Server',
-                hintText: 'radius.nama-isp-anda.id',
+                labelText: 'عنوان الخادم',
+                hintText: 'https://radius.example.com',
                 prefixIcon: Icon(Icons.dns_outlined),
               ),
             ),
@@ -123,7 +118,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        'Terhubung ke $_successCompanyName',
+                        'تم الاتصال بـ $_successCompanyName',
                         style: TextStyle(color: ok, fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -136,7 +131,7 @@ class _ServerSettingsScreenState extends State<ServerSettingsScreen> {
               onPressed: _testing ? null : _testAndSave,
               child: _testing
                   ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Text('Uji Koneksi & Simpan'),
+                  : const Text('اختبار الاتصال والحفظ'),
             ),
           ],
         ),

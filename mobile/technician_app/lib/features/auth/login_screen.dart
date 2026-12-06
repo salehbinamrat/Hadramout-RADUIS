@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart' as dio_pkg;
 import 'package:flutter/material.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show HadramoutAuthSurface, hadramoutBrand, hadramoutServerConfigured, hadramoutServerLabel;
 import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
@@ -41,11 +42,12 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _loadBranding() async {
     try {
       final base = ApiClient.instance.baseUrl;
+      if (!hadramoutServerConfigured(base)) return;
       final res = await dio_pkg.Dio(
         dio_pkg.BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6)),
       ).get('$base/api/public/company');
       final company = (res.data is Map) ? (res.data['company'] as Map?) : null;
-      if (!mounted || company == null) return;
+      if (!mounted || company == null || ApiClient.instance.baseUrl != base) return;
       setState(() {
         _companyName = company['name']?.toString();
         final logo = company['logo']?.toString();
@@ -55,9 +57,13 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) {
+      await _openServerSettings();
+      return;
+    }
     final auth = context.read<AuthProvider>();
     if (_username.text.trim().isEmpty || _password.text.isEmpty) {
-      setState(() => _error = 'Isi username dan password.');
+      setState(() => _error = 'أدخل اسم المستخدم وكلمة المرور.');
       return;
     }
     setState(() => _error = null);
@@ -70,15 +76,32 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _openServerSettings() async {
+    final changed = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerSettingsScreen()));
+    if (!mounted) return;
+    setState(() {
+      if (changed == true) {
+        _companyName = null;
+        _companyLogo = null;
+        _error = null;
+      _password.clear();
+      _username.clear();
+      }
+    });
+    if (changed == true) _loadBranding();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HadramoutAuthSurface(child: Builder(builder: _buildForm));
+
+  Widget _buildForm(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final muted = context.colors.onSurfaceVariant;
     final compact = MediaQuery.of(context).viewInsets.bottom > 0;
     const onBrand = Colors.white;
 
     return Scaffold(
-      backgroundColor: AppTheme.brand,
+      backgroundColor: Colors.transparent,
       body: DecoratedBox(
         decoration: const BoxDecoration(gradient: LinearGradient(colors: [AppTheme.brand, AppTheme.indigo], begin: Alignment.topLeft, end: Alignment.bottomRight)),
         child: SafeArea(
@@ -104,13 +127,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _companyName ?? 'Portal Teknisi',
+                          _companyName ?? 'حضرموت راديوس — الفنيين',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: onBrand, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2),
                         ),
                         const SizedBox(height: 2),
-                        Text('Aplikasi Teknisi', style: TextStyle(color: onBrand.withValues(alpha: 0.9), fontSize: 12.5)),
+                        Text('بوابة الفنيين', style: TextStyle(color: onBrand.withValues(alpha: 0.9), fontSize: 12.5)),
                       ],
                     ),
                   ),
@@ -129,10 +152,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Text('Masuk', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                      const Text('تسجيل الدخول', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 6),
-                      Text('Gunakan akun teknisi yang diberikan admin.', style: TextStyle(color: muted, fontSize: 13)),
+                      Text('استخدم حساب الفني الذي منحته الإدارة.', style: TextStyle(color: muted, fontSize: 13)),
                       const SizedBox(height: Gap.xl),
+                      if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) ...[
+                        const Text('لم يتم إعداد الخادم. أدخل عنوان خادم حضرموت راديوس واختبر الاتصال أولاً.'),
+                        const SizedBox(height: Gap.md),
+                      ],
                       if (_error != null) ...[
                         Container(
                           padding: const EdgeInsets.all(Gap.md),
@@ -157,23 +184,25 @@ class _LoginScreenState extends State<LoginScreen> {
                       ],
                       TextField(
                         controller: _username,
+                          textDirection: TextDirection.ltr,
                         autocorrect: false,
                         textInputAction: TextInputAction.next,
                         autofillHints: const [AutofillHints.username],
-                        decoration: const InputDecoration(labelText: 'Username', prefixIcon: Icon(Icons.person_outline_rounded)),
+                        decoration: const InputDecoration(labelText: 'اسم المستخدم', prefixIcon: Icon(Icons.person_outline_rounded)),
                       ),
                       const SizedBox(height: Gap.md),
                       TextField(
                         controller: _password,
+                          textDirection: TextDirection.ltr,
                         obscureText: !_showPassword,
                         textInputAction: TextInputAction.done,
                         autofillHints: const [AutofillHints.password],
                         onSubmitted: (_) => auth.loading ? null : _submit(),
                         decoration: InputDecoration(
-                          labelText: 'Password',
+                          labelText: 'كلمة المرور',
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
                           suffixIcon: IconButton(
-                            tooltip: _showPassword ? 'Sembunyikan' : 'Tampilkan',
+                            tooltip: _showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور',
                             icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
                             onPressed: () => setState(() => _showPassword = !_showPassword),
                           ),
@@ -182,18 +211,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: Gap.xl),
                       FilledButton(
                         onPressed: auth.loading ? null : _submit,
-                        child: auth.loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('Masuk'),
+                        child: auth.loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : const Text('تسجيل الدخول'),
                       ),
                       const SizedBox(height: Gap.lg),
                       Center(
                         child: TextButton.icon(
-                          onPressed: () async {
-                            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerSettingsScreen()));
-                            _loadBranding();
-                          },
+                          onPressed: auth.loading ? null : _openServerSettings,
                           style: TextButton.styleFrom(foregroundColor: muted),
                           icon: const Icon(Icons.dns_outlined, size: 18),
-                          label: Text(Uri.tryParse(ApiClient.instance.baseUrl)?.host ?? 'Pengaturan Server'),
+                          label: Text(hadramoutServerLabel(ApiClient.instance.baseUrl)),
                         ),
                       ),
                     ],
@@ -216,6 +242,6 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Icon(Icons.shield_rounded, color: AppTheme.brand, size: 30));
+    return const Center(child: Icon(Icons.shield_rounded, color: hadramoutBrand, size: 30));
   }
 }

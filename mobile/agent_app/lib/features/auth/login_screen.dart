@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart' as dio_pkg;
 import 'package:flutter/material.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show HadramoutAuthSurface, hadramoutBrand, hadramoutServerConfigured, hadramoutServerLabel;
 import 'package:provider/provider.dart';
 
 import '../../core/api/api_client.dart';
@@ -43,11 +44,12 @@ class _LoginScreenState extends State<LoginScreen> {
   Future<void> _loadBranding() async {
     try {
       final base = ApiClient.instance.baseUrl;
+      if (!hadramoutServerConfigured(base)) return;
       final res = await dio_pkg.Dio(
         dio_pkg.BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6)),
       ).get('$base/api/public/company');
       final company = (res.data is Map) ? (res.data['company'] as Map?) : null;
-      if (!mounted || company == null) return;
+      if (!mounted || company == null || ApiClient.instance.baseUrl != base) return;
       setState(() {
         _companyName = company['name']?.toString();
         final logo = company['logo']?.toString();
@@ -57,13 +59,17 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) {
+      await _openServerSettings();
+      return;
+    }
     final auth = context.read<AuthProvider>();
     setState(() => _error = null);
     try {
       if (!_otpStep) {
         final phone = _phone.text.trim();
         if (phone.length < 8) {
-          setState(() => _error = 'Isi nomor HP yang terdaftar sebagai agen.');
+          setState(() => _error = 'أدخل رقم الهاتف المسجل للموزع.');
           return;
         }
         final needOtp = await auth.requestLogin(phone);
@@ -76,7 +82,7 @@ class _LoginScreenState extends State<LoginScreen> {
       } else {
         final code = _otp.text.trim();
         if (code.length < 4) {
-          setState(() => _error = 'Isi kode OTP dari WhatsApp.');
+          setState(() => _error = 'أدخل رمز التحقق المرسل عبر واتساب.');
           return;
         }
         await auth.verifyOtp(_otpPhone ?? _phone.text.trim(), code);
@@ -86,15 +92,34 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _openServerSettings() async {
+    final changed = await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerSettingsScreen()));
+    if (!mounted) return;
+    setState(() {
+      if (changed == true) {
+        _companyName = null;
+        _companyLogo = null;
+        _error = null;
+      _otpStep = false;
+      _otpPhone = null;
+      _otp.clear();
+      _phone.clear();
+      }
+    });
+    if (changed == true) _loadBranding();
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => HadramoutAuthSurface(child: Builder(builder: _buildForm));
+
+  Widget _buildForm(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final muted = context.colors.onSurfaceVariant;
     final compact = MediaQuery.of(context).viewInsets.bottom > 0;
     const onBrand = Colors.white;
 
     return Scaffold(
-      backgroundColor: AppTheme.brand,
+      backgroundColor: Colors.transparent,
       body: SafeArea(
         bottom: false,
         child: Column(
@@ -118,13 +143,13 @@ class _LoginScreenState extends State<LoginScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          _companyName ?? 'Portal Agen',
+                          _companyName ?? 'حضرموت راديوس — الموزعين',
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: onBrand, fontSize: 17, fontWeight: FontWeight.w800, height: 1.2),
                         ),
                         const SizedBox(height: 2),
-                        Text('Aplikasi Agen', style: TextStyle(color: onBrand.withValues(alpha: 0.9), fontSize: 13)),
+                        Text('بوابة الموزعين', style: TextStyle(color: onBrand.withValues(alpha: 0.9), fontSize: 13)),
                       ],
                     ),
                   ),
@@ -143,10 +168,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(_otpStep ? 'Kode OTP' : 'Masuk', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                      Text(_otpStep ? 'رمز التحقق' : 'تسجيل الدخول', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                       const SizedBox(height: 6),
-                      Text(_otpStep ? 'Kode 6 digit dikirim ke WhatsApp $_otpPhone.' : 'Masuk dengan nomor HP yang didaftarkan admin sebagai agen.', style: TextStyle(color: muted, fontSize: 14)),
+                      Text(_otpStep ? 'أُرسل رمز من 6 أرقام إلى واتساب: $_otpPhone.' : 'استخدم رقم الهاتف الذي سجلته الإدارة للموزع.', style: TextStyle(color: muted, fontSize: 14)),
                       const SizedBox(height: Gap.xl),
+                      if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) ...[
+                        const Text('لم يتم إعداد الخادم. أدخل عنوان خادم حضرموت راديوس واختبر الاتصال أولاً.'),
+                        const SizedBox(height: Gap.md),
+                      ],
                       if (_error != null) ...[
                         Container(
                           padding: const EdgeInsets.all(Gap.md),
@@ -172,24 +201,26 @@ class _LoginScreenState extends State<LoginScreen> {
                       if (!_otpStep)
                         TextField(
                           controller: _phone,
+                          textDirection: TextDirection.ltr,
                           keyboardType: TextInputType.phone,
                           textInputAction: TextInputAction.done,
                           autofillHints: const [AutofillHints.telephoneNumber],
                           onSubmitted: (_) => auth.loading ? null : _submit(),
-                          decoration: const InputDecoration(labelText: 'Nomor HP', hintText: '08xxxxxxxxxx', prefixIcon: Icon(Icons.phone_outlined)),
+                          decoration: const InputDecoration(labelText: 'رقم الهاتف', hintText: '7XXXXXXXX', prefixIcon: Icon(Icons.phone_outlined)),
                         )
                       else ...[
                         TextField(
                           controller: _otp,
+                          textDirection: TextDirection.ltr,
                           keyboardType: TextInputType.number,
                           autofocus: true,
                           maxLength: 8,
                           textInputAction: TextInputAction.done,
                           onSubmitted: (_) => auth.loading ? null : _submit(),
-                          decoration: const InputDecoration(labelText: 'Kode OTP', counterText: '', prefixIcon: Icon(Icons.password_rounded)),
+                          decoration: const InputDecoration(labelText: 'رمز التحقق', counterText: '', prefixIcon: Icon(Icons.password_rounded)),
                         ),
                         Align(
-                          alignment: Alignment.centerLeft,
+                          alignment: AlignmentDirectional.centerStart,
                           child: TextButton(
                             onPressed: auth.loading
                                 ? null
@@ -198,25 +229,22 @@ class _LoginScreenState extends State<LoginScreen> {
                                       _otp.clear();
                                       _error = null;
                                     }),
-                            child: const Text('Ganti nomor / kirim ulang kode'),
+                            child: const Text('تغيير الرقم / إعادة إرسال الرمز'),
                           ),
                         ),
                       ],
                       const SizedBox(height: Gap.xl),
                       FilledButton(
                         onPressed: auth.loading ? null : _submit,
-                        child: auth.loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_otpStep ? 'Verifikasi' : 'Kirim kode / Masuk'),
+                        child: auth.loading ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : Text(_otpStep ? 'تحقق' : 'إرسال الرمز / دخول'),
                       ),
                       const SizedBox(height: Gap.lg),
                       Center(
                         child: TextButton.icon(
-                          onPressed: () async {
-                            await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ServerSettingsScreen()));
-                            _loadBranding();
-                          },
+                          onPressed: auth.loading ? null : _openServerSettings,
                           style: TextButton.styleFrom(foregroundColor: muted),
                           icon: const Icon(Icons.dns_outlined, size: 18),
-                          label: Text(Uri.tryParse(ApiClient.instance.baseUrl)?.host ?? 'Pengaturan Server'),
+                          label: Text(hadramoutServerLabel(ApiClient.instance.baseUrl)),
                         ),
                       ),
                     ],
@@ -238,6 +266,6 @@ class _BrandMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: Icon(Icons.shield_rounded, color: AppTheme.brand, size: 30));
+    return const Center(child: Icon(Icons.shield_rounded, color: hadramoutBrand, size: 30));
   }
 }
