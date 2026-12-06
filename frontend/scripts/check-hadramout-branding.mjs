@@ -185,3 +185,60 @@ test('Arabic dictionary covers every original key and preserves placeholders', (
   checkSection(id, ar, 'locale');
   assert.match(read('frontend/src/hooks/useTranslation.ts'), /getNestedValue\(arTranslations, key\)/);
 });
+
+
+test('Web sign-in screens display Arabic authentication copy', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/app/admin/login/page.tsx",
+    "expected": [
+      "حل متكامل لإدارة فوترة مزودي الإنترنت. أدر آلاف مشتركي MikroTik تلقائيًا وبأمان وكفاءة من لوحة واحدة.",
+      "حل متكامل لإدارة فوترة مزودي الإنترنت وإدارة مشتركي MikroTik تلقائيًا.",
+      "فوترة آلية — عزل تلقائي وإشعارات واتساب"
+    ]
+  },
+  {
+    "path": "frontend/src/app/collector/login/page.tsx",
+    "expected": [
+      "بوابة المحصلين لتحصيل مستحقات المشتركين في مناطق العمل وتسجيل المدفوعات النقدية والتحويلات وتلخيص الإيداعات اليومية.",
+      "تحصيل مستحقات المشتركين ميدانيًا وتسجيل المدفوعات وتلخيص الإيداعات اليومية.",
+      "تسجيل السداد ومواعيد الدفع وإرسال إثبات السداد عبر واتساب"
+    ]
+  },
+  {
+    "path": "frontend/src/app/customer/login/page.tsx",
+    "expected": [
+      "راجع فواتيرك وادفع إلكترونيًا وتابع حالة اشتراك الإنترنت في أي وقت.",
+      "تعذر إرسال رمز التحقق. قد تكون خدمة واتساب غير متاحة حاليًا.",
+      "الفواتير الرقمية — تنزيل الفواتير الشهرية وطباعتها بسهولة"
+    ]
+  },
+  {
+    "path": "frontend/src/app/technician/login/page.tsx",
+    "expected": [
+      "بوابة الفنيين الميدانيين لاستلام تذاكر العمل وتوثيق التركيب وتسجيل المشتركين من الموقع.",
+      "بوابة الفنيين الميدانيين لاستلام التذاكر والتوثيق والتسجيل من الموقع.",
+      "صور التوثيق — رفع صور التركيب والهوية من كاميرا الهاتف"
+    ]
+  },
+  {
+    "path": "frontend/src/app/admin/auth/two-factor/page.tsx",
+    "expected": [
+      "افتح تطبيق المصادقة (Google Authenticator أو Authy أو غيرهما) وأدخل رمز الحساب المكون من 6 أرقام.",
+      "أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة.",
+      "رمز المصادقة غير صحيح. حاول مجددًا."
+    ]
+  },
+  {
+    "path": "frontend/src/app/agent/page.tsx",
+    "expected": [
+      "بوابة الموزعين الرسمية لإدارة مبيعات الكروت ومتابعة العمولات وتسجيل المشتركين الجدد في منطقتك.",
+      "أدر مبيعات الكروت وتابع العمولات وسجل المشتركين في منطقتك.",
+      "متابعة المشتركين — متابعة المسجلين عبر حسابك"
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const message of expected) assert.ok(source.includes(message), path + ': ' + message);
+  }
+});

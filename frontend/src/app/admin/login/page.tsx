@@ -65,7 +65,7 @@ function LoginForm() {
         if (data.success && data.company.footerAdmin) {
           setFooterText(data.company.footerAdmin);
         } else if (data.success && data.company.poweredBy) {
-          setFooterText(`Powered by ${data.company.poweredBy}`);
+          setFooterText(`بدعم من ${data.company.poweredBy}`);
         }
       })
       .catch(() => {})
@@ -136,7 +136,7 @@ function LoginForm() {
     e.preventDefault();
     const cleanCode = tfaCode.replace(/\s/g, '');
     if (cleanCode.length < 6) {
-      setError('Enter the 6-digit code from your authenticator app.');
+      setError('أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة.');
       return;
     }
     setLoading(true);
@@ -150,7 +150,7 @@ function LoginForm() {
       });
 
       if (result?.error) {
-        setError('Invalid authenticator code. Please try again.');
+        setError('رمز المصادقة غير صحيح. حاول مجددًا.');
         setTfaCode('');
         tfaInputRef.current?.focus();
       } else if (result?.ok) {
@@ -159,7 +159,7 @@ function LoginForm() {
         return;
       }
     } catch (err: unknown) {
-      setError((err instanceof Error ? err.message : String(err)) || 'Verification failed');
+      setError((err instanceof Error ? err.message : String(err)) || 'فشل التحقق');
     } finally {
       setLoading(false);
     }
@@ -190,15 +190,15 @@ function LoginForm() {
         <div className="absolute top-[-50px] right-[-50px] w-40 h-40 bg-white/10 rounded-full pointer-events-none" />
         <div className="absolute bottom-[-30px] left-[-30px] w-28 h-28 bg-white/5 rounded-full pointer-events-none" />
         <div className="relative z-10">
-          <span className="text-xs font-semibold text-blue-200">Panel Admin</span>
+          <span className="text-xs font-semibold text-blue-200">لوحة الإدارة</span>
           <h1 className="text-[1.375rem] sm:text-2xl font-extrabold text-white mt-1 leading-tight tracking-tight">
             {companyName}
           </h1>
           <p className="text-sm text-blue-100/80 mt-2 leading-relaxed">
-            Solusi manajemen Billing ISP terlengkap. Kelola pelanggan MikroTik secara otomatis.
+            حل متكامل لإدارة فوترة مزودي الإنترنت وإدارة مشتركي MikroTik تلقائيًا.
           </p>
           <div className="flex flex-wrap gap-2 mt-4">
-            {['User Friendly', 'Data Terpusat', 'Secure'].map(f => (
+            {['سهل الاستخدام', 'بيانات مركزية', 'آمن'].map(f => (
               <span key={f} className="text-xs font-medium bg-white/20 text-white px-3 py-1 rounded-full">{f}</span>
             ))}
           </div>
@@ -212,7 +212,7 @@ function LoginForm() {
 
           {/* Subtitle */}
           <p className="text-center text-sm text-primary dark:text-[#a5b4fc] font-semibold mb-6">
-            {step === 'twoFactor' ? 'Autentikasi 2 Faktor' : t('auth.adminControlPanel')}
+            {step === 'twoFactor' ? 'المصادقة الثنائية' : t('auth.adminControlPanel')}
           </p>
 
           {/* Idle Logout Notice */}
@@ -296,8 +296,8 @@ function LoginForm() {
                 <div className="flex items-start gap-2">
                   <Smartphone className="w-4 h-4 text-indigo-600 dark:text-indigo-400 flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">Kode Autentikator Diperlukan</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">Buka aplikasi autentikator dan masukkan kode 6 digit.</p>
+                    <p className="text-xs font-semibold text-indigo-700 dark:text-indigo-300">رمز المصادقة مطلوب</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">افتح تطبيق المصادقة وأدخل الرمز المكون من 6 أرقام.</p>
                   </div>
                 </div>
               </div>
@@ -320,7 +320,7 @@ function LoginForm() {
                   maxLength={7}
                 />
               </div>
-              <p className="text-xs text-center text-muted-foreground/70">Sesi ini berakhir dalam 10 menit</p>
+              <p className="text-xs text-center text-muted-foreground/70">تنتهي هذه الجلسة خلال 10 دقائق</p>
 
               <button
                 type="submit"
@@ -328,9 +328,9 @@ function LoginForm() {
                 className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition shadow-sm flex items-center justify-center gap-2"
               >
                 {loading ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" />Memverifikasi...</>
+                  <><Loader2 className="w-4 h-4 animate-spin" />جارٍ التحقق...</>
                 ) : (
-                  <><KeyRound className="w-4 h-4" />Verifikasi Kode</>
+                  <><KeyRound className="w-4 h-4" />تحقق من الرمز</>
                 )}
               </button>
               <button
@@ -340,7 +340,7 @@ function LoginForm() {
                 className="w-full text-xs text-muted-foreground hover:text-primary dark:hover:text-[#a5b4fc] transition-colors flex items-center justify-center gap-1.5"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
-                Kembali ke Login
+                العودة إلى تسجيل الدخول
               </button>
             </form>
           )}
@@ -354,7 +354,7 @@ function LoginForm() {
               className="mt-5 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold transition"
             >
               <Download className="w-4 h-4" />
-              Unduh Aplikasi Admin Android
+              تنزيل تطبيق الإدارة لنظام Android
             </a>
           )}
 
@@ -370,7 +370,7 @@ function LoginForm() {
         <div className="max-w-[calc(100%-2rem)] sm:max-w-lg w-full relative z-10">
           {/* Portal label */}
           <div className="mb-2">
-            <span className="text-xs font-semibold text-primary dark:text-[#a5b4fc]">Panel Admin</span>
+            <span className="text-xs font-semibold text-primary dark:text-[#a5b4fc]">لوحة الإدارة</span>
           </div>
           {/* Company name */}
           <h1 className="text-[1.375rem] sm:text-2xl font-extrabold leading-tight mb-2 text-foreground tracking-tight">
@@ -378,7 +378,7 @@ function LoginForm() {
           </h1>
           <div className="mb-4 h-1.5 w-28 rounded-full bg-primary" />
           <p className="text-base text-muted-foreground mb-6 leading-relaxed">
-            Solusi manajemen Billing ISP terlengkap. Kelola ribuan pelanggan MikroTik secara otomatis, aman, dan efisien dalam satu dashboard.
+            حل متكامل لإدارة فوترة مزودي الإنترنت. أدر آلاف مشتركي MikroTik تلقائيًا وبأمان وكفاءة من لوحة واحدة.
           </p>
 
           {/* Feature cards */}
@@ -387,31 +387,31 @@ function LoginForm() {
               <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-primary dark:text-[#a5b4fc]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">User Friendly</p>
-              <p className="text-xs text-muted-foreground leading-snug">Mudah digunakan oleh semua tim</p>
+              <p className="text-sm font-bold text-foreground mb-1">سهل الاستخدام</p>
+              <p className="text-xs text-muted-foreground leading-snug">سهل الاستخدام لجميع الفرق</p>
             </div>
             <div className="bg-card rounded-2xl p-4 shadow-sm border border-border text-center">
               <div className="w-10 h-10 bg-indigo-100 dark:bg-indigo-900/40 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-indigo-600 dark:text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">Data Terpusat</p>
-              <p className="text-xs text-muted-foreground leading-snug">Satu dashboard semua router</p>
+              <p className="text-sm font-bold text-foreground mb-1">بيانات مركزية</p>
+              <p className="text-xs text-muted-foreground leading-snug">لوحة واحدة لجميع الراوترات</p>
             </div>
             <div className="bg-card rounded-2xl p-4 shadow-sm border border-border text-center">
               <div className="w-10 h-10 bg-green-100 dark:bg-green-900/40 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">Secure</p>
-              <p className="text-xs text-muted-foreground leading-snug">Data aman &amp; terenkripsi</p>
+              <p className="text-sm font-bold text-foreground mb-1">آمن</p>
+              <p className="text-xs text-muted-foreground leading-snug">بيانات آمنة ومشفرة</p>
             </div>
           </div>
 
           {/* Feature list */}
           <div className="space-y-3">
             {[
-              { color: 'bg-blue-500', text: 'Automated Billing - Isolir otomatis &amp; notifikasi WhatsApp' },
-              { color: 'bg-indigo-500', text: 'Multi-Router - Kelola banyak MikroTik dalam satu server' },
-              { color: 'bg-violet-500', text: 'Payment Gateway - QRIS, Virtual Account, dan Retail' },
+              { color: 'bg-blue-500', text: 'فوترة آلية — عزل تلقائي وإشعارات واتساب' },
+              { color: 'bg-indigo-500', text: 'تعدد الراوترات — إدارة أجهزة MikroTik متعددة من خادم واحد' },
+              { color: 'bg-violet-500', text: 'بوابات الدفع — QRIS والحسابات الافتراضية ونقاط البيع' },
             ].map((item, i) => (
               <div key={i} className="flex items-center gap-3 bg-white/70 dark:bg-slate-800/60 rounded-xl px-4 py-3 border border-border/50">
                 <span className={`w-2 h-2 rounded-full flex-shrink-0 ${item.color}`} />

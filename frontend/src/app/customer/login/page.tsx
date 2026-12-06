@@ -44,7 +44,7 @@ export default function CustomerLoginPage() {
         if (data.success && data.company.footerCustomer) {
           setFooterText(data.company.footerCustomer);
         } else if (data.success && data.company.poweredBy) {
-          setFooterText(`Powered by ${data.company.poweredBy}`);
+          setFooterText(`بدعم من ${data.company.poweredBy}`);
         }
       })
       .catch(err => console.error('Load company name error:', err))
@@ -66,7 +66,7 @@ export default function CustomerLoginPage() {
       const checkData = await checkRes.json();
 
       if (!checkData.success) {
-        setError(checkData.error || 'Nomor tidak terdaftar');
+        setError(checkData.error || 'الرقم غير مسجل');
         setLoading(false);
         return;
       }
@@ -95,12 +95,12 @@ export default function CustomerLoginPage() {
         setStep('otp');
         setOtpSendFailed(false);
       } else {
-        setError(data.error || 'Gagal mengirim OTP. Layanan WhatsApp mungkin sedang tidak tersedia.');
+        setError(data.error || 'تعذر إرسال رمز التحقق. قد تكون خدمة واتساب غير متاحة حاليًا.');
         setOtpSendFailed(true);
       }
     } catch (err: unknown) {
       console.error('Login error:', err);
-      setError('Terjadi kesalahan. Silakan coba lagi.');
+      setError('حدث خطأ. يرجى المحاولة مجددًا.');
     } finally {
       setLoading(false);
     }
@@ -125,10 +125,10 @@ export default function CustomerLoginPage() {
         localStorage.setItem('customer_user', JSON.stringify(data.user));
         router.push('/customer');
       } else {
-        setError(data.error || 'Kode OTP salah');
+        setError(data.error || 'رمز التحقق غير صحيح');
       }
     } catch (_err: unknown) {
-      setError('Terjadi kesalahan. Silakan coba lagi.');
+      setError('حدث خطأ. يرجى المحاولة مجددًا.');
     } finally {
       setLoading(false);
     }
@@ -151,15 +151,15 @@ export default function CustomerLoginPage() {
         <div className="absolute top-[-50px] right-[-50px] w-40 h-40 bg-white/10 rounded-full pointer-events-none" />
         <div className="absolute bottom-[-30px] left-[-30px] w-28 h-28 bg-white/5 rounded-full pointer-events-none" />
         <div className="relative z-10">
-          <span className="text-xs font-semibold text-cyan-100">Portal Pelanggan</span>
+          <span className="text-xs font-semibold text-cyan-100">بوابة المشتركين</span>
           <h1 className="text-3xl font-extrabold text-white mt-1 leading-tight">
             {companyName}
           </h1>
           <p className="text-sm text-blue-100/80 mt-2 leading-relaxed">
-            Cek tagihan, bayar online, dan pantau status langganan internet Anda kapan saja.
+            راجع فواتيرك وادفع إلكترونيًا وتابع حالة اشتراك الإنترنت في أي وقت.
           </p>
           <div className="flex flex-wrap gap-2 mt-4">
-            {['Tagihan Online', 'Bayar Mudah', 'Notifikasi WA'].map(f => (
+            {['الفواتير الإلكترونية', 'دفع سهل', 'إشعارات واتساب'].map(f => (
               <span key={f} className="text-xs font-medium bg-white/20 text-white px-3 py-1 rounded-full">{f}</span>
             ))}
           </div>
@@ -180,7 +180,7 @@ export default function CustomerLoginPage() {
 
           {/* Subtitle */}
           <p className="text-center text-sm text-primary font-semibold mb-6">
-            {step === 'otp' ? 'Verifikasi Kode OTP' : 'Portal Pelanggan'}
+            {step === 'otp' ? 'التحقق من رمز OTP' : 'بوابة المشتركين'}
           </p>
 
           {/* Error */}
@@ -203,12 +203,12 @@ export default function CustomerLoginPage() {
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   className="flex-1 px-4 py-3 text-sm bg-muted text-foreground placeholder:text-muted-foreground focus:bg-input focus:outline-none transition-colors"
-                  placeholder="08123456789 atau ID Pelanggan"
+                  placeholder="08123456789 أو معرف المشترك"
                   disabled={loading}
                 />
               </div>
               <p className="text-xs text-gray-400 dark:text-slate-500 -mt-1">
-                Nomor WhatsApp terdaftar atau ID Pelanggan 8 digit
+                رقم واتساب المسجل أو معرف المشترك المكون من 8 أرقام
               </p>
 
               <button
@@ -217,9 +217,9 @@ export default function CustomerLoginPage() {
                 className="w-full py-3 ao-gradient-primary hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition shadow-sm flex items-center justify-center gap-2"
               >
                 {loading ? (
-                  <><Loader2 className="w-4 h-4 animate-spin" />Memproses...</>
+                  <><Loader2 className="w-4 h-4 animate-spin" />جارٍ المعالجة...</>
                 ) : (
-                  <>Masuk<ArrowRight className="w-4 h-4" /></>
+                  <>تسجيل الدخول<ArrowRight className="w-4 h-4" /></>
                 )}
               </button>
 
@@ -240,10 +240,10 @@ export default function CustomerLoginPage() {
                         localStorage.setItem('customer_user', JSON.stringify(bypassData.user));
                         router.push('/customer');
                       } else {
-                        setError(bypassData.error || 'Login gagal');
+                        setError(bypassData.error || 'تعذر تسجيل الدخول');
                       }
                     } catch {
-                      setError('Terjadi kesalahan saat login');
+                      setError('حدث خطأ أثناء تسجيل الدخول');
                     } finally {
                       setLoading(false);
                     }
@@ -251,7 +251,7 @@ export default function CustomerLoginPage() {
                   disabled={loading}
                   className="w-full py-3 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition flex items-center justify-center gap-2"
                 >
-                  Emergency Bypass (Tanpa OTP)
+                  دخول طارئ (دون رمز تحقق)
                 </button>
               )}
             </form>
@@ -274,8 +274,8 @@ export default function CustomerLoginPage() {
                 />
               </div>
               <p className="text-xs text-center text-gray-400 dark:text-slate-500">
-                Kode dikirim ke <strong className="text-primary">{identifier}</strong>
-                <br />Berlaku {expiresIn} menit
+                أُرسل الرمز إلى <strong className="text-primary">{identifier}</strong>
+                <br />صالح لمدة {expiresIn} دقيقة
               </p>
 
               <div className="flex gap-3">
@@ -292,7 +292,7 @@ export default function CustomerLoginPage() {
                   disabled={loading || otp.length !== 6}
                   className="flex-[2] py-3 ao-gradient-primary hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2"
                 >
-                  {loading ? <><Loader2 className="w-4 h-4 animate-spin" />Memverifikasi...</> : 'Verifikasi'}
+                  {loading ? <><Loader2 className="w-4 h-4 animate-spin" />جارٍ التحقق...</> : 'تحقق'}
                 </button>
               </div>
 
@@ -302,7 +302,7 @@ export default function CustomerLoginPage() {
                 disabled={loading}
                 className="w-full text-xs text-muted-foreground hover:text-primary transition-colors"
               >
-                Kirim Ulang Kode
+                إعادة إرسال الرمز
               </button>
             </form>
           )}
@@ -310,21 +310,21 @@ export default function CustomerLoginPage() {
           {/* Register Buttons */}
           {step === 'phone' && (
             <div className="mt-5 pt-4 border-t border-gray-100 dark:border-slate-700">
-              <p className="text-xs text-center text-muted-foreground mb-3 font-medium">Pendaftaran Baru</p>
+              <p className="text-xs text-center text-muted-foreground mb-3 font-medium">تسجيل جديد</p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
                   onClick={() => router.push('/daftar')}
                   className="py-2.5 px-3 bg-muted hover:bg-primary/5 border border-border text-foreground text-xs font-medium rounded-lg transition"
                 >
-                  Daftar Pelanggan
+                  تسجيل مشترك
                 </button>
                 <button
                   type="button"
                   onClick={() => router.push('/agent')}
                   className="py-2.5 px-3 bg-muted hover:bg-primary/5 border border-border text-foreground text-xs font-medium rounded-lg transition"
                 >
-                  Daftar Agen
+                  تسجيل موزع
                 </button>
               </div>
               <button
@@ -333,7 +333,7 @@ export default function CustomerLoginPage() {
                 className="w-full mt-3 py-2.5 bg-muted hover:bg-primary/5 border border-border text-muted-foreground text-xs font-medium rounded-lg transition flex items-center justify-center gap-2"
               >
                 <Wifi className="w-4 h-4" />
-                Beli Voucher WiFi
+                شراء كرت WiFi
               </button>
             </div>
           )}
@@ -345,7 +345,7 @@ export default function CustomerLoginPage() {
               className="mt-5 flex items-center justify-center gap-2 py-2.5 px-4 rounded-lg border border-primary/30 bg-primary/5 hover:bg-primary/10 text-primary text-xs font-semibold transition"
             >
               <Download className="w-4 h-4" />
-              Unduh Aplikasi Android
+              تنزيل تطبيق Android
             </a>
           )}
 
@@ -359,14 +359,14 @@ export default function CustomerLoginPage() {
 
         <div className="max-w-[calc(100%-2rem)] sm:max-w-lg w-full relative z-10">
           <div className="mb-2">
-            <span className="text-xs font-semibold text-primary">Portal Pelanggan</span>
+            <span className="text-xs font-semibold text-primary">بوابة المشتركين</span>
           </div>
           <h1 className="text-3xl sm:text-4xl md:text-5xl font-extrabold leading-tight mb-1 text-foreground">
             {companyName}
           </h1>
           <div className="mb-4 h-1.5 w-28 rounded-full bg-cyan-500" />
               <p className="text-base text-muted-foreground mb-8 leading-relaxed">
-            Portal layanan mandiri pelanggan ISP. Cek tagihan, bayar online, dan pantau status langganan internet Anda kapan saja.
+            بوابة الخدمة الذاتية لمشتركي الإنترنت. راجع فواتيرك وادفع إلكترونيًا وتابع حالة اشتراك الإنترنت في أي وقت.
           </p>
 
           <div className="grid grid-cols-3 gap-4 mb-8">
@@ -374,30 +374,30 @@ export default function CustomerLoginPage() {
               <div className="w-10 h-10 bg-cyan-100 dark:bg-cyan-900/40 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-cyan-600 dark:text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">Tagihan Online</p>
-              <p className="text-xs text-muted-foreground leading-snug">Lihat &amp; unduh invoice kapan saja</p>
+              <p className="text-sm font-bold text-foreground mb-1">الفواتير الإلكترونية</p>
+              <p className="text-xs text-muted-foreground leading-snug">عرض الفواتير وتنزيلها في أي وقت</p>
             </div>
             <div className="bg-card rounded-2xl p-4 shadow-sm border border-border text-center">
               <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-primary dark:text-[#a5b4fc]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">Bayar Mudah</p>
-              <p className="text-xs text-muted-foreground leading-snug">QRIS, bank &amp; retail</p>
+              <p className="text-sm font-bold text-foreground mb-1">دفع سهل</p>
+              <p className="text-xs text-muted-foreground leading-snug">QRIS والمصارف ونقاط البيع</p>
             </div>
             <div className="bg-card rounded-2xl p-4 shadow-sm border border-border text-center">
               <div className="w-10 h-10 bg-green-100 dark:bg-green-900/40 rounded-xl flex items-center justify-center mx-auto mb-3">
                 <svg className="w-5 h-5 text-green-600 dark:text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
               </div>
-              <p className="text-sm font-bold text-foreground mb-1">Notifikasi WA</p>
-              <p className="text-xs text-muted-foreground leading-snug">Pengingat otomatis WhatsApp</p>
+              <p className="text-sm font-bold text-foreground mb-1">إشعارات واتساب</p>
+              <p className="text-xs text-muted-foreground leading-snug">تذكيرات تلقائية عبر واتساب</p>
             </div>
           </div>
 
           <div className="space-y-3">
             {[
-              { color: 'bg-primary', text: 'Invoice Digital - Unduh &amp; cetak tagihan bulanan dengan mudah' },
-              { color: 'bg-blue-500', text: 'Riwayat Pembayaran - Pantau semua histori transaksi kapan saja' },
-              { color: 'bg-green-500', text: 'Portal Self-Service - Kelola akun sendiri tanpa perlu telepon' },
+              { color: 'bg-primary', text: 'الفواتير الرقمية — تنزيل الفواتير الشهرية وطباعتها بسهولة' },
+              { color: 'bg-blue-500', text: 'سجل المدفوعات — متابعة جميع المعاملات في أي وقت' },
+              { color: 'bg-green-500', text: 'الخدمة الذاتية — إدارة حسابك دون الحاجة إلى الاتصال' },
             ].map((item, i) => (
                 <div key={i} className="flex items-center gap-3 bg-card/70 rounded-xl px-4 py-3 border border-border/60">
                 <span className={`w-2 h-2 rounded-full flex-shrink-0 ${item.color}`} />

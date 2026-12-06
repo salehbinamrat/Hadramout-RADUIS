@@ -10,15 +10,15 @@ import { User, Lock, Loader2, Wallet, AlertCircle, Eye, EyeOff, Receipt, MapPin,
 // form on the left, the company and what this portal is for on the right,
 // a brand header above the form on phones.
 const FEATURES = [
-  { icon: Receipt, title: 'Tagihan', text: 'Tandai lunas tunai atau transfer', tint: 'bg-primary/10 text-primary dark:text-[#a5b4fc]' },
-  { icon: Wallet, title: 'Setoran', text: 'Rekap setoran per hari', tint: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400' },
-  { icon: MapPin, title: 'Peta Pelanggan', text: 'Lokasi dan rute ke pelanggan', tint: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400' },
+  { icon: Receipt, title: 'الفواتير', text: 'تسجيل السداد نقدًا أو بالتحويل', tint: 'bg-primary/10 text-primary dark:text-[#a5b4fc]' },
+  { icon: Wallet, title: 'الإيداعات', text: 'ملخص الإيداعات اليومية', tint: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-600 dark:text-indigo-400' },
+  { icon: MapPin, title: 'خريطة المشتركين', text: 'مواقع المشتركين ومسارات الوصول إليهم', tint: 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400' },
 ];
 
 const DETAILS = [
-  { dot: 'bg-blue-500', title: 'Tagihan Pelanggan', text: 'Tandai lunas, catat janji bayar, kirim bukti lunas lewat WhatsApp' },
-  { dot: 'bg-indigo-500', title: 'Setoran Harian', text: 'Rekap tunai dan transfer, dengan status diterima admin' },
-  { dot: 'bg-emerald-500', title: 'Pelanggan Isolir', text: 'Pantau pelanggan isolir dan catat cabut ONT' },
+  { dot: 'bg-blue-500', title: 'فواتير المشتركين', text: 'تسجيل السداد ومواعيد الدفع وإرسال إثبات السداد عبر واتساب' },
+  { dot: 'bg-indigo-500', title: 'الإيداعات اليومية', text: 'ملخص النقد والتحويلات مع حالة استلام الإدارة' },
+  { dot: 'bg-emerald-500', title: 'المشتركون المعزولون', text: 'متابعة المشتركين المعزولين وتسجيل إزالة ONT' },
 ];
 
 export default function CollectorLoginPage() {
@@ -42,7 +42,7 @@ export default function CollectorLoginPage() {
         if (data.success && data.company.footerCollector) {
           setFooterText(data.company.footerCollector);
         } else if (data.success && data.company.poweredBy) {
-          setFooterText(`Powered by ${data.company.poweredBy}`);
+          setFooterText(`بدعم من ${data.company.poweredBy}`);
         }
       })
       .catch(() => {})
@@ -60,7 +60,7 @@ export default function CollectorLoginPage() {
       });
       router.push('/collector/dashboard');
     } catch (err) {
-      setError(err instanceof ApiError ? err.message || 'Login gagal' : 'Tidak bisa terhubung ke server. Periksa koneksi, lalu coba lagi.');
+      setError(err instanceof ApiError ? err.message || 'تعذر تسجيل الدخول' : 'تعذر الاتصال بالخادم. تحقق من الاتصال وحاول مجددًا.');
     } finally {
       setLoading(false);
     }
@@ -77,10 +77,10 @@ export default function CollectorLoginPage() {
     <div className="min-h-dvh flex flex-col lg:flex-row bg-background">
       {/* Mobile brand header */}
       <div className="lg:hidden bg-brand-600 px-6 pt-10 pb-8 flex-shrink-0">
-        <span className="text-xs font-semibold text-blue-100">Portal Kolektor</span>
+        <span className="text-xs font-semibold text-blue-100">بوابة المحصلين</span>
         <h1 className="text-3xl font-extrabold text-white mt-1 leading-tight">{companyName}</h1>
         <p className="text-sm text-blue-50/90 mt-2 leading-relaxed">
-          Tagih pelanggan di lapangan, catat pembayaran, dan rekap setoran harian.
+          تحصيل مستحقات المشتركين ميدانيًا وتسجيل المدفوعات وتلخيص الإيداعات اليومية.
         </p>
       </div>
 
@@ -89,7 +89,7 @@ export default function CollectorLoginPage() {
         <div className="w-full max-w-[320px]">
           <LoginLogo src={companyLogo} alt={companyName} fallbackIcon={Wallet} />
 
-          <p className="text-center text-sm text-primary dark:text-[#a5b4fc] font-semibold mb-6">Portal Kolektor</p>
+          <p className="text-center text-sm text-primary dark:text-[#a5b4fc] font-semibold mb-6">بوابة المحصلين</p>
 
           {error && (
             <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700/50 rounded-xl flex items-start gap-2" role="alert">
@@ -107,8 +107,8 @@ export default function CollectorLoginPage() {
                 type="text"
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                placeholder="Masukkan username"
-                aria-label="Username"
+                placeholder="أدخل اسم المستخدم"
+                aria-label="اسم المستخدم"
                 required
                 autoComplete="username"
                 autoCapitalize="none"
@@ -125,8 +125,8 @@ export default function CollectorLoginPage() {
                 type={showPassword ? 'text' : 'password'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Masukkan password"
-                aria-label="Password"
+                placeholder="أدخل كلمة المرور"
+                aria-label="كلمة المرور"
                 required
                 autoComplete="current-password"
                 className={input}
@@ -134,7 +134,7 @@ export default function CollectorLoginPage() {
               <button
                 type="button"
                 onClick={() => setShowPassword(v => !v)}
-                aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                 className="px-3 flex items-center bg-card text-gray-500 dark:text-slate-400 hover:text-gray-900 dark:hover:text-slate-100"
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -146,11 +146,11 @@ export default function CollectorLoginPage() {
               disabled={loading}
               className="w-full py-3 ao-gradient-primary hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold rounded-xl transition flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-card"
             >
-              {loading ? <><Loader2 className="w-4 h-4 animate-spin" />Memproses...</> : <><LogIn className="w-4 h-4" />Masuk</>}
+              {loading ? <><Loader2 className="w-4 h-4 animate-spin" />جارٍ المعالجة...</> : <><LogIn className="w-4 h-4" />تسجيل الدخول</>}
             </button>
           </form>
 
-          <p className="text-center text-xs text-gray-500 dark:text-slate-400 mt-6">Lupa password? Minta admin menggantinya di Kelola Kolektor.</p>
+          <p className="text-center text-xs text-gray-500 dark:text-slate-400 mt-6">نسيت كلمة المرور؟ اطلب من الإدارة تغييرها من إدارة المحصلين.</p>
           {footerText && <p className="text-center text-xs text-gray-500 dark:text-slate-400 mt-2">{footerText}</p>}
         </div>
       </div>
@@ -158,11 +158,11 @@ export default function CollectorLoginPage() {
       {/* Right panel: what this portal is for */}
       <div className="hidden lg:flex flex-1 salfanet-featured bg-background items-center justify-center px-12 py-8">
         <div className="max-w-lg w-full">
-          <span className="text-xs font-semibold text-primary dark:text-[#a5b4fc]">Portal Kolektor</span>
+          <span className="text-xs font-semibold text-primary dark:text-[#a5b4fc]">بوابة المحصلين</span>
           <h1 className="text-4xl md:text-5xl font-extrabold leading-tight mt-2 mb-1 text-foreground">{companyName}</h1>
           <div className="mb-4 h-1.5 w-28 rounded-full bg-primary" />
           <p className="text-base text-muted-foreground mb-8 leading-relaxed">
-            Portal khusus kolektor untuk menagih pelanggan di wilayah tugas, mencatat pembayaran tunai dan transfer, serta merekap setoran harian.
+            بوابة المحصلين لتحصيل مستحقات المشتركين في مناطق العمل وتسجيل المدفوعات النقدية والتحويلات وتلخيص الإيداعات اليومية.
           </p>
 
           <div className="grid grid-cols-3 gap-4 mb-8">

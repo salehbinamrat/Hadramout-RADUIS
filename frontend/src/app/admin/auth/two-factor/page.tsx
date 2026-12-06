@@ -14,7 +14,7 @@ function TwoFactorForm() {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [companyName, setCompanyName] = useState('SALFANET RADIUS');
+  const [companyName, setCompanyName] = useState('حضرموت رايدوس');
   const tfaToken = searchParams.get('t') || '';
 
   useEffect(() => {
@@ -36,7 +36,7 @@ function TwoFactorForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!code.trim() || code.replace(/\s/g, '').length < 6) {
-      setError('Enter the 6-digit code from your authenticator app.');
+      setError('أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة.');
       return;
     }
     setLoading(true);
@@ -49,14 +49,14 @@ function TwoFactorForm() {
       });
 
       if (result?.error) {
-        setError(result.error === 'CredentialsSignin' ? 'Invalid authenticator code. Please try again.' : result.error);
+        setError(result.error === 'CredentialsSignin' ? 'رمز المصادقة غير صحيح. حاول مجددًا.' : result.error);
         setCode('');
       } else if (result?.ok) {
         router.push('/admin');
         router.refresh();
       }
     } catch (err: unknown) {
-      setError((err instanceof Error ? err.message : String(err)) || 'Verification failed');
+      setError((err instanceof Error ? err.message : String(err)) || 'فشل التحقق');
     } finally {
       setLoading(false);
     }
@@ -81,7 +81,7 @@ function TwoFactorForm() {
             {companyName}
           </h1>
           <p className="text-sm text-primary dark:text-brand-500 mt-2 font-mono">
-            Two-Factor Authentication
+            المصادقة الثنائية
           </p>
         </div>
 
@@ -92,7 +92,7 @@ function TwoFactorForm() {
             <div className="flex items-start gap-3">
               <Shield className="w-5 h-5 text-primary dark:text-brand-500 mt-0.5 shrink-0" />
               <p className="text-sm text-muted-foreground dark:text-muted-foreground/90 leading-relaxed">
-                Open your authenticator app (Google Authenticator, Authy, etc.) and enter the 6-digit code for this account.
+                افتح تطبيق المصادقة (Google Authenticator أو Authy أو غيرهما) وأدخل رمز الحساب المكون من 6 أرقام.
               </p>
             </div>
           </div>
@@ -106,7 +106,7 @@ function TwoFactorForm() {
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label className="block text-xs font-semibold text-primary dark:text-brand-500 mb-2">
-                Authenticator Code
+                رمز المصادقة
               </label>
               <div className="relative">
                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-primary dark:text-primary">
@@ -123,7 +123,7 @@ function TwoFactorForm() {
                   className="w-full bg-background dark:bg-slate-900/80 border border-border dark:border-border rounded-xl px-4 py-3.5 pl-12 text-foreground dark:text-white placeholder-muted-foreground dark:placeholder-slate-500 focus:border-primary dark:focus:border-brand-500 focus:outline-none dark:focus: transition text-2xl font-mono tracking-[0.5em] text-center"
                 />
               </div>
-              <p className="text-xs text-muted-foreground mt-2 text-center">Code is valid for 30 seconds</p>
+              <p className="text-xs text-muted-foreground mt-2 text-center">الرمز صالح لمدة 30 ثانية</p>
             </div>
 
             <button
@@ -132,9 +132,9 @@ function TwoFactorForm() {
               className="w-full ao-gradient-primary text-white hover:brightness-110 font-bold py-3.5 rounded-xl transition duration-300 shadow-md dark:text-white dark: dark:hover: disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading ? (
-                <><Loader2 className="w-5 h-5 animate-spin" /> Verifying…</>
+                <><Loader2 className="w-5 h-5 animate-spin" /> جارٍ التحقق...</>
               ) : (
-                <><Shield className="w-5 h-5" /> Verify &amp; Sign In</>
+                <><Shield className="w-5 h-5" /> التحقق وتسجيل الدخول</>
               )}
             </button>
           </form>
@@ -144,13 +144,13 @@ function TwoFactorForm() {
               onClick={() => router.push('/admin/login')}
               className="text-sm text-muted-foreground hover:text-primary dark:hover:text-brand-500 transition-colors flex items-center gap-1 mx-auto"
             >
-              <ArrowLeft className="w-4 h-4" /> Back to Login
+              <ArrowLeft className="w-4 h-4" /> العودة إلى تسجيل الدخول
             </button>
           </div>
         </div>
 
         <p className="text-center text-xs text-muted-foreground dark:text-slate-600 mt-6">
-          This session will expire in 10 minutes.
+          تنتهي هذه الجلسة خلال 10 دقائق.
         </p>
       </div>
     </div>
