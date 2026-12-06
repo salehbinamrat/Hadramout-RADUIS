@@ -1233,3 +1233,120 @@ test('Arabic fiber infrastructure guides preserve structure and equipment identi
   assert.ok(block.includes('يؤدي حذف الكابل إلى حذف أنابيبه وأنويته أيضًا'));
   assert.ok(block.includes('لا يمكن حذف ODP'));
 });
+
+
+test('Arabic management and employee guides preserve structure and privacy warnings', () => {
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  for (const guide of [
+  {
+    "path": "/admin/tickets",
+    "title": "تذاكر الدعم",
+    "steps": 8,
+    "notes": 2,
+    "labels": 2
+  },
+  {
+    "path": "/admin/tickets/categories",
+    "title": "فئات التذاكر",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/logs/activity",
+    "title": "سجل العمليات",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/management",
+    "title": "إدارة المستخدمين والأدوار",
+    "steps": 3,
+    "notes": 1,
+    "labels": 2
+  },
+  {
+    "path": "/admin/technicians",
+    "title": "إدارة الفنيين",
+    "steps": 4,
+    "notes": 5,
+    "labels": 0
+  },
+  {
+    "path": "/admin/kepegawaian/karyawan",
+    "title": "الموظفون",
+    "steps": 5,
+    "notes": 4,
+    "labels": 1
+  },
+  {
+    "path": "/admin/kepegawaian/shift",
+    "title": "الورديات والجدولة",
+    "steps": 6,
+    "notes": 7,
+    "labels": 1
+  },
+  {
+    "path": "/admin/kepegawaian/absensi",
+    "title": "الحضور والانصراف",
+    "steps": 4,
+    "notes": 4,
+    "labels": 2
+  },
+  {
+    "path": "/admin/kepegawaian/pelacakan",
+    "title": "تتبع المواقع",
+    "steps": 4,
+    "notes": 6,
+    "labels": 2
+  },
+  {
+    "path": "/admin/kepegawaian/gaji",
+    "title": "الرواتب",
+    "steps": 4,
+    "notes": 5,
+    "labels": 2
+  },
+  {
+    "path": "/admin/kepegawaian/kasbon",
+    "title": "السلف",
+    "steps": 4,
+    "notes": 4,
+    "labels": 1
+  },
+  {
+    "path": "/admin/kepegawaian/laporan",
+    "title": "تقارير الحضور",
+    "steps": 3,
+    "notes": 3,
+    "labels": 2
+  },
+  {
+    "path": "/admin/collectors",
+    "title": "إدارة المحصلين",
+    "steps": 6,
+    "notes": 2,
+    "labels": 1
+  }
+]) {
+    const start = source.indexOf("    path: '" + guide.path + "',", source.indexOf('export const GUIDES:'));
+    assert.ok(start >= 0, guide.path);
+    const block = source.slice(start, source.indexOf('\n  },', start));
+    assert.ok(block.includes("title: '" + guide.title + "'"), guide.path);
+    for (const key of ['steps', 'notes']) {
+      const match = block.match(new RegExp(key + ':\\s*\\[([\\s\\S]*?)\\]'));
+      const values = match ? Array.from(match[1].matchAll(/'([^']*)'/g), m => m[1]) : [];
+      assert.equal(values.length, guide[key], guide.path + ' ' + key);
+      for (const value of values) assert.ok(/[\u0600-\u06ff]/.test(value), guide.path + ' ' + key);
+    }
+    assert.equal((block.match(/label: /g) || []).length, guide.labels, guide.path);
+  }
+  const start = source.indexOf("    path: '/admin/tickets',");
+  const end = source.indexOf("    path: '/admin/settings/company',", start);
+  const block = source.slice(start, end);
+  for (const term of ['10 MB', 'attendance.view', 'attendance.manage', '5000', '62', '90', 'BPJS', 'mock location']) assert.ok(block.includes(term), term);
+  assert.ok(block.includes('يمكن للموظف سحب موافقته في أي وقت'));
+  assert.ok(block.includes('لا توجد عقوبات تلقائية'));
+  assert.ok(block.includes('لا يُنفذ أي تحويل مالي من هنا'));
+});
