@@ -651,3 +651,137 @@ test('Arabic dashboard and PPPoE page guides retain their structure and links', 
   }
   assert.deepEqual(Array.from(source.matchAll(/(?:href|path): '([^']+)'/g), m => m[0]), ["href: '/admin/management'","href: '/admin/system'","href: '/admin/settings/cron'","href: '/admin/settings/company'","href: '/admin/network/vpn-server'","href: '/admin/network/vpn-client'","href: '/admin/network/routers'","href: '/admin/freeradius/status'","href: '/admin/freeradius/radtest'","href: '/admin/pppoe/areas'","href: '/admin/pppoe/profiles'","href: '/admin/pppoe/users'","href: '/admin/settings/isolation'","href: '/admin/settings/isolation/mikrotik'","href: '/admin/payment-gateway'","href: '/admin/payment/bank-accounts'","href: '/admin/settings/whatsapp'","href: '/admin/settings/email'","href: '/admin/hotspot/profile'","href: '/admin/hotspot/voucher'","href: '/admin/hotspot/agent'","href: '/admin/management'","href: '/admin/technicians'","href: '/admin/collectors'","href: '/admin/settings/telegram'","href: '/admin/settings/database'","href: '/admin/freeradius/backup'","href: '/admin/settings/security'","href: '/admin/settings/cron'","path: '/admin'","path: '/admin/pppoe/users'","href: '/admin/pppoe/installers'","href: '/admin/pppoe/stopped'","href: '/admin/pppoe/profiles'","href: '/admin/sessions/pppoe'","href: '/admin/invoices'","path: '/admin/pppoe/profiles'","href: '/admin/pppoe/users'","href: '/admin/ippool'","path: '/admin/pppoe/areas'","href: '/admin/collectors'","path: '/admin/pppoe/installers'","href: '/admin/pppoe/users'","href: '/admin/invoices'","href: '/admin/keuangan'","href: '/admin/laporan'","path: '/admin/pppoe/addons'","path: '/admin/pppoe/approvals'","href: '/admin/technicians'","path: '/admin/pppoe/registrations'","path: '/admin/suspend-requests'","href: '/admin/pppoe/stopped'","path: '/admin/pppoe/stopped'","href: '/admin/settings/cron'","href: '/admin/suspend-requests'","href: '/admin/logs/activity'","path: '/admin/hotspot/voucher'","href: '/admin/hotspot/profile'","href: '/admin/hotspot/template'","path: '/admin/hotspot/profile'","path: '/admin/hotspot/template'","path: '/admin/hotspot/evoucher'","href: '/admin/payment-gateway'","path: '/admin/hotspot/agent'","href: '/admin/hotspot/agent/deposits'","href: '/admin/hotspot/agent-report'","path: '/admin/hotspot/agent-report'","path: '/admin/topup-requests'","path: '/admin/isolated-users'","href: '/admin/settings/isolation'","path: '/admin/ont-removal-tasks'","path: '/admin/settings/isolation'","href: '/admin/settings/isolation/mikrotik'","href: '/admin/settings/isolation/templates'","path: '/admin/settings/isolation/mikrotik'","path: '/admin/referrals'","href: '/admin/settings/referral'","path: '/admin/settings/referral'","path: '/admin/invoices'","href: '/admin/settings/whatsapp?tab=notifications'","href: '/admin/settings/company'","path: '/admin/payment-gateway'","path: '/admin/manual-payments'","href: '/admin/payment/bank-accounts'","path: '/admin/payment/bank-accounts'","path: '/admin/keuangan'","href: '/admin/keuangan/pengeluaran'","href: '/admin/pppoe/installers'","path: '/admin/keuangan/pengeluaran'","path: '/admin/keuangan/kewajiban'","href: '/admin/laporan'","href: '/admin/keuangan'","path: '/admin/hotspot/agent/deposits'","href: '/admin/topup-requests'","path: '/admin/hotspot/rekap-voucher'","path: '/admin/collector-settlements'","href: '/admin/payment-proofs'","href: '/admin/invoices'","path: '/admin/payment-proofs'","path: '/admin/laporan'","path: '/admin/sessions/pppoe'","href: '/admin/freeradius/radtest'","path: '/admin/sessions/hotspot'","path: '/admin/network/routers'","href: '/admin/network/vpn-client'","href: '/admin/freeradius/logs'","path: '/admin/network/vpn-server'","href: '/admin/network/vpn-client'","path: '/admin/network/vpn-client'","path: '/admin/network/olts'","href: '/admin/olt/monitoring'","path: '/admin/olt/monitoring'","path: '/admin/olt/alerts'","href: '/admin/olt/monitoring'","path: '/admin/genieacs/devices'","href: '/admin/genieacs/settings'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/tasks'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/virtual-parameters'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/parameter-config'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/presets'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/vp-scripts'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/provisions'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/faults'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/config'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/auto-provision'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/settings'","href: '/admin/genieacs/guide'","path: '/admin/genieacs/guide'","href: '/admin/genieacs/devices'","path: '/admin/freeradius/status'","href: '/admin/freeradius/radtest'","href: '/admin/freeradius/logs'","path: '/admin/freeradius/config'","href: '/admin/freeradius/backup'","path: '/admin/freeradius/radtest'","href: '/admin/freeradius/logs'","href: '/admin/freeradius/auth-log'","href: '/admin/network/routers'","path: '/admin/freeradius/radcheck'","path: '/admin/freeradius/logs'","href: '/admin/network/routers'","path: '/admin/freeradius/auth-log'","path: '/admin/freeradius/backup'","path: '/admin/ippool'","path: '/admin/network/unified-map'","path: '/admin/network/infrastruktur'","path: '/admin/network/diagrams'","path: '/admin/network/trace'","path: '/admin/network/odcs'","path: '/admin/network/odps'","href: '/admin/network/customers'","path: '/admin/network/customers'","path: '/admin/network/fiber-cables'","path: '/admin/network/fiber-cores'","path: '/admin/network/splice-points'","path: '/admin/network/fiber-joint-closures'","path: '/admin/tickets'","href: '/admin/tickets/categories'","href: '/admin/technicians'","path: '/admin/tickets/categories'","path: '/admin/logs/activity'","path: '/admin/management'","href: '/admin/technicians'","href: '/admin/collectors'","path: '/admin/technicians'","path: '/admin/kepegawaian/karyawan'","href: '/admin/kepegawaian/shift'","path: '/admin/kepegawaian/shift'","href: '/admin/kepegawaian/karyawan'","path: '/admin/kepegawaian/absensi'","href: '/admin/kepegawaian/shift'","href: '/admin/kepegawaian/karyawan'","path: '/admin/kepegawaian/pelacakan'","href: '/admin/kepegawaian/absensi'","href: '/admin/kepegawaian/karyawan'","path: '/admin/kepegawaian/gaji'","href: '/admin/kepegawaian/absensi'","href: '/admin/kepegawaian/karyawan'","path: '/admin/kepegawaian/kasbon'","href: '/admin/kepegawaian/gaji'","path: '/admin/kepegawaian/laporan'","href: '/admin/kepegawaian/absensi'","href: '/admin/kepegawaian/gaji'","path: '/admin/collectors'","href: '/admin/collector-settlements'","path: '/admin/settings/company'","path: '/admin/settings/footer'","path: '/admin/settings/promo-banner'","path: '/admin/settings/database'","href: '/admin/settings/telegram'","path: '/admin/settings/security'","path: '/admin/settings/cron'","path: '/admin/system'","path: '/admin/settings/cloudflare-tunnel'","path: '/admin/download-apk'","path: '/admin/notifications/push'","path: '/admin/notifications'","path: '/admin/settings/whatsapp'","path: '/admin/settings/email'","path: '/admin/settings/telegram'","path: '/admin/settings/telegram-bot'","path: '/admin/settings/isolation/templates'","href: '/admin/freeradius/status'","href: '/admin/settings/company'","href: '/admin/settings/cron'","href: '/admin/settings/cron'","href: '/admin/settings/isolation'","href: '/admin/olt/monitoring'"]);
 });
+
+
+test('Arabic registration, hotspot, agent and isolation guides preserve structure', () => {
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  for (const guide of [
+  {
+    "path": "/admin/pppoe/registrations",
+    "title": "التسجيل الإلكتروني",
+    "steps": 6,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/suspend-requests",
+    "title": "طلبات تعليق الاشتراك",
+    "steps": 3,
+    "notes": 2,
+    "labels": 1
+  },
+  {
+    "path": "/admin/pppoe/stopped",
+    "title": "المشتركون المتوقفون",
+    "steps": 4,
+    "notes": 3,
+    "labels": 3
+  },
+  {
+    "path": "/admin/hotspot/voucher",
+    "title": "كروت Hotspot",
+    "steps": 5,
+    "notes": 1,
+    "labels": 2
+  },
+  {
+    "path": "/admin/hotspot/profile",
+    "title": "باقات Hotspot",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/hotspot/template",
+    "title": "قوالب الكروت",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/hotspot/evoucher",
+    "title": "طلبات الكروت الإلكترونية",
+    "steps": 3,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/hotspot/agent",
+    "title": "قائمة الموزعين",
+    "steps": 4,
+    "notes": 0,
+    "labels": 2
+  },
+  {
+    "path": "/admin/hotspot/agent-report",
+    "title": "تقارير الموزعين",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/topup-requests",
+    "title": "طلبات شحن رصيد الموزعين",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/isolated-users",
+    "title": "المشتركون المعزولون",
+    "steps": 3,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/ont-removal-tasks",
+    "title": "مهام إزالة ONT",
+    "steps": 2,
+    "notes": 2,
+    "labels": 0
+  },
+  {
+    "path": "/admin/settings/isolation",
+    "title": "إعدادات العزل",
+    "steps": 4,
+    "notes": 1,
+    "labels": 2
+  },
+  {
+    "path": "/admin/settings/isolation/mikrotik",
+    "title": "إعداد العزل في MikroTik",
+    "steps": 3,
+    "notes": 1,
+    "labels": 0
+  },
+  {
+    "path": "/admin/referrals",
+    "title": "قائمة الإحالات",
+    "steps": 2,
+    "notes": 0,
+    "labels": 1
+  },
+  {
+    "path": "/admin/settings/referral",
+    "title": "إعدادات الإحالات",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  }
+]) {
+    const start = source.indexOf("    path: '" + guide.path + "',", source.indexOf('export const GUIDES:'));
+    assert.ok(start >= 0, guide.path);
+    const block = source.slice(start, source.indexOf('\n  },', start));
+    assert.ok(block.includes("title: '" + guide.title + "'"), guide.path);
+    for (const key of ['steps', 'notes']) {
+      const match = block.match(new RegExp(key + ':\\s*\\[([\\s\\S]*?)\\]'));
+      const values = match ? Array.from(match[1].matchAll(/'([^']*)'/g), m => m[1]) : [];
+      assert.equal(values.length, guide[key], guide.path + ' ' + key);
+      for (const value of values) assert.ok(/[\u0600-\u06ff]/.test(value), guide.path + ' ' + key);
+    }
+    assert.equal((block.match(/label: /g) || []).length, guide.labels, guide.path);
+  }
+  assert.ok(source.includes('25,000'));
+  assert.ok(source.includes('id.my.salfa.agent_app'));
+  assert.ok(source.includes('google-services.json'));
+});
