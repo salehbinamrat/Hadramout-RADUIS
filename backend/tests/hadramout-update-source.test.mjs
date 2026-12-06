@@ -121,3 +121,17 @@ test('admin and terminal use one supervisor; no unsafe reset or raw logs',()=>{
   assert.ok(terminal.includes('/usr/local/sbin/hadramout-update-request'));
   assert.ok(!page.includes('plink -ssh'));
 });
+
+
+test('legacy installer settings are preserved privately and checked again before switch',()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+ const worker=read('../../frontend/vps-install/safe-update/worker.sh');
+ const helper=read('../../frontend/vps-install/safe-update/copy-install-config.sh');
+ const bootstrap=read('../../frontend/vps-install/safe-update/bootstrap.sh');
+ for(const action of ['prepare','verify','finalize']) assert.ok(worker.includes('copy-install-config.sh" '+action+' "$APP" "$STAGE"'));
+ assert.ok(worker.indexOf('copy-install-config.sh" verify')<worker.indexOf('step switch'));
+ assert.ok(worker.includes('var/www/salfanet-radius/INSTALLATION_INFO.txt'));
+ assert.ok(bootstrap.includes('copy-install-config.sh'));
+ assert.ok(helper.includes('chmod 600 "$tmp"'));
+ assert.ok(helper.includes('cmp -s "$app/$file" "$stage/$file"'));
+});

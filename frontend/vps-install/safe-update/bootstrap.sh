@@ -36,7 +36,7 @@ install -d -m 755 "$LIB" "$STATE" /etc/hadramout-update
 install -d -m 700 "$STATE/private"
 printf '%s\n' "$user" >/etc/hadramout-update/app-user
 chmod 600 /etc/hadramout-update/app-user
-for f in worker.sh db-backup-verify.sh swap-dirs.sh verify-approval.mjs check-origin.sh; do
+for f in worker.sh db-backup-verify.sh swap-dirs.sh verify-approval.mjs copy-install-config.sh check-origin.sh; do
   install -m 755 "$ROOT/frontend/vps-install/safe-update/$f" "$LIB/$f"
 done
 install -m 644 "$ROOT/backend/src/server/server-update-policy.ts" "$LIB/server-update-policy.ts"

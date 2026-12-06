@@ -19,6 +19,33 @@ bash "$tool/swap-dirs.sh" restore "$DIR/app" "$DIR/stage" "$DIR/previous"
 mv "$DIR/app" "$DIR/previous"
 bash "$tool/swap-dirs.sh" restore "$DIR/app" "$DIR/stage" "$DIR/previous"
 [ "$(cat "$DIR/app/version")" = old ]
+# Mirror legacy install-app.sh .env symlinks and generated installation info.
+mkdir -p "$DIR/legacy/backend" "$DIR/legacy/frontend" "$DIR/prepared/backend/.next/standalone/backend" "$DIR/prepared/frontend/.next/standalone/frontend"
+printf 'FIXTURE_ONLY=synthetic\n' >"$DIR/legacy/.env"
+printf 'fixture ecosystem\n' >"$DIR/legacy/ecosystem.config.js"
+printf 'fixture install info\n' >"$DIR/legacy/INSTALLATION_INFO.txt"
+ln -s "$DIR/legacy/.env" "$DIR/legacy/backend/.env"
+ln -s "$DIR/legacy/.env" "$DIR/legacy/frontend/.env"
+bash "$tool/copy-install-config.sh" prepare "$DIR/legacy" "$DIR/prepared"
+bash "$tool/copy-install-config.sh" verify "$DIR/legacy" "$DIR/prepared"
+bash "$tool/copy-install-config.sh" finalize "$DIR/legacy" "$DIR/prepared"
+for path in .env backend/.env frontend/.env ecosystem.config.js INSTALLATION_INFO.txt; do
+  cmp -s "$DIR/legacy/$path" "$DIR/prepared/$path"
+  [ "$(stat -c %a "$DIR/prepared/$path")" = 600 ] && [ ! -L "$DIR/prepared/$path" ] || exit 1
+done
+for part in backend frontend; do
+  cmp -s "$DIR/legacy/.env" "$DIR/prepared/$part/.next/standalone/$part/.env"
+  [ "$(stat -c %a "$DIR/prepared/$part/.next/standalone/$part/.env")" = 600 ]
+done
+printf 'changed\n' >>"$DIR/legacy/.env"
+if bash "$tool/copy-install-config.sh" verify "$DIR/legacy" "$DIR/prepared"; then exit 1;fi
+bash "$tool/copy-install-config.sh" prepare "$DIR/legacy" "$DIR/prepared"
+touch "$DIR/legacy/frontend/.env.local"
+if bash "$tool/copy-install-config.sh" prepare "$DIR/legacy" "$DIR/prepared"; then exit 1;fi
+rm "$DIR/legacy/frontend/.env.local"
+mv "$DIR/prepared/frontend/.env" "$DIR/prepared/frontend/.env.original"
+ln -s "$DIR/legacy/.env" "$DIR/prepared/frontend/.env"
+if bash "$tool/copy-install-config.sh" finalize "$DIR/legacy" "$DIR/prepared"; then exit 1;fi
 service mariadb start
 mariadb -uroot -e "CREATE DATABASE hadramout_fixture; USE hadramout_fixture; CREATE TABLE subscribers(id INT PRIMARY KEY, name VARCHAR(80)) ENGINE=InnoDB; INSERT INTO subscribers VALUES(1,'test-only');"
 mkdir "$DIR/backup"

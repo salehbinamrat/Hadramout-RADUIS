@@ -153,7 +153,7 @@ backup_free=$(df -Pk "$STATE" | awk 'NR==2{print $4}')
 [ "$free" -ge "$need" ] && [ "$backup_free" -ge "$need" ] || false
 # Refuse untracked local custom source/config that is not explicitly preserved.
 as_app git -C "$APP" ls-files --others --exclude-standard -z |
-  node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(s.split("\0").filter(Boolean).some(p=>!(/^(ecosystem\.config\.js|VERSION|\.env(?:\..*)?)$/.test(p)||/^(backend|frontend|public)\/public\/uploads\//.test(p)||/^(public\/uploads|data|logs|backup|backups)\//.test(p))))process.exit(1)})'
+  node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(s.split("\0").filter(Boolean).some(p=>!(/^(ecosystem\.config\.js|INSTALLATION_INFO\.txt|VERSION|\.env)$/.test(p)||/^(backend|frontend|public)\/public\/uploads\//.test(p)||/^(public\/uploads|data|logs|backup|backups)\//.test(p))))process.exit(1)})'
 step verify
 tree=$(node --experimental-strip-types --no-warnings "$LIB/verify-approval.mjs" "$TARGET" "$DIGEST")
 [[ "$tree" =~ ^[a-f0-9]{40}$ ]]
@@ -174,13 +174,7 @@ actual=$(as_app git -C "$STAGE" archive --format=tar "$TARGET" | sha256sum | cut
 # No schema or FreeRADIUS configuration change in this conservative updater.
 as_app git -C "$STAGE" diff --quiet "$LOCAL" "$TARGET" -- backend/prisma frontend/prisma deploy/freeradius
 as_app git -C "$STAGE" -c core.hooksPath=/dev/null checkout --detach "$TARGET"
-copy_config() {
-  for f in .env backend/.env frontend/.env ecosystem.config.js; do
-    if [ -f "$APP/$f" ]; then as_app cp -L -- "$APP/$f" "$STAGE/$f";fi
-  done
-  as_app chmod 600 "$STAGE/.env"
-}
-copy_config
+as_app bash "$LIB/copy-install-config.sh" prepare "$APP" "$STAGE"
 step stage
 as_app bash -c 'cd "$1" && pnpm install --frozen-lockfile && pnpm --filter @salfanet/shared-types build && pnpm --filter @salfanet/backend exec prisma generate' bash "$STAGE"
 # Compare the live database without applying DDL. Any drift requires independent maintenance.
@@ -189,14 +183,14 @@ as_app env NEXT_PUBLIC_HADRAMOUT_BUILD_COMMIT="$TARGET" NEXT_TELEMETRY_DISABLED=
   bash -c 'cd "$1" && pnpm --filter @salfanet/backend build && pnpm --filter @salfanet/frontend build' bash "$STAGE"
 for part in backend frontend; do
   [ -f "$STAGE/$part/.next/standalone/$part/server.js" ]
-  as_app bash -e -c 'cd "$1"; out="$2/.next/standalone/$2"; if [ -d "$2/public" ]; then mkdir -p "$out/public";cp -a "$2/public/." "$out/public/";fi;mkdir -p "$out/.next";cp -a "$2/.next/static" "$out/.next/";cp -L "$2/.env" "$out/.env"' bash "$STAGE" "$part"
+  as_app bash -e -c 'cd "$1"; out="$2/.next/standalone/$2"; if [ -d "$2/public" ]; then mkdir -p "$out/public";cp -a "$2/public/." "$out/public/";fi;mkdir -p "$out/.next";cp -a "$2/.next/static" "$out/.next/"' bash "$STAGE" "$part"
 done
 step backup
 mkdir -m 700 "$BACKUP"
 bash "$LIB/db-backup-verify.sh" "$DB" "$BACKUP" "$STATE/restore-$stamp"
 # Preserve external service configuration and persistent data, not just the Git tree.
 paths=(var/www/salfanet-radius/.env var/www/salfanet-radius/ecosystem.config.js)
-for path in var/www/salfanet-radius/backend/.env var/www/salfanet-radius/frontend/.env \
+for path in var/www/salfanet-radius/INSTALLATION_INFO.txt var/www/salfanet-radius/backend/.env var/www/salfanet-radius/frontend/.env \
   var/www/salfanet-radius/frontend/public/uploads var/www/salfanet-radius/backend/public/uploads \
   var/www/salfanet-radius/public/uploads var/www/salfanet-radius/data var/www/salfanet-radius/backup var/www/salfanet-radius/backups \
   var/data/salfanet etc/freeradius etc/nginx etc/salfanet etc/wireguard etc/vpn; do
@@ -213,6 +207,7 @@ rm -rf -- "$BACKUP/verify-files"
 [ "$(as_app git -C "$APP" rev-parse HEAD)" = "$LOCAL" ]
 as_app git -C "$APP" diff --quiet HEAD --
 as_app git -C "$APP" diff --cached --quiet
+as_app bash "$LIB/copy-install-config.sh" verify "$APP" "$STAGE"
 step switch
 # Durable journal BEFORE stopping services. Recovery is independent of the application.
 tmp=$(mktemp "$PRIVATE/journal.XXXXXX")
@@ -220,13 +215,13 @@ printf '%s\n%s\n%s\n' "$LOCAL" "$STAGE" "$PREVIOUS" >"$tmp"
 mv -T "$tmp" "$PRIVATE/swap.journal"
 sync -f "$PRIVATE"
 stop_services "${SERVICES[@]}"
+# Preserve the installer record privately, and reject any config change since staging.
+as_app bash "$LIB/copy-install-config.sh" finalize "$APP" "$STAGE"
 # Copy known mutable local files after stopping writers; external data remains in place.
-copy_config
 for path in frontend/public/uploads backend/public/uploads public/uploads data backup backups logs; do
   if [ -d "$APP/$path" ]; then as_app mkdir -p "$STAGE/$path";as_app rsync -a "$APP/$path/" "$STAGE/$path/";fi
 done
 for part in backend frontend; do
-  as_app cp -L "$STAGE/$part/.env" "$STAGE/$part/.next/standalone/$part/.env"
   if [ -d "$STAGE/$part/public/uploads" ]; then as_app mkdir -p "$STAGE/$part/.next/standalone/$part/public/uploads";as_app rsync -a "$STAGE/$part/public/uploads/" "$STAGE/$part/.next/standalone/$part/public/uploads/";fi
 done
 bash "$LIB/swap-dirs.sh" apply "$APP" "$STAGE" "$PREVIOUS"
