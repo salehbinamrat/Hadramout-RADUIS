@@ -3,12 +3,13 @@ name: Check Web Frontend
 on:
   workflow_dispatch:
   pull_request:
-    branches: [master]
+    branches: [main]
     paths:
       - 'frontend/**'
       - 'backend/prisma/seeds/seed-company.ts'
       - 'package.json'
       - 'LICENSE'
+      - 'docs/HADRAMOUT-DEVELOPMENT.md'
       - 'packages/shared-types/**'
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
