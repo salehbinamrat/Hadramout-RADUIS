@@ -3,6 +3,7 @@ import { requirePermission } from '@/server/middleware/api-auth';
 import { execSync, execFileSync } from 'child_process';
 import { readFileSync, existsSync } from 'fs';
 import { getAppDir, getAppVersion } from '@/server/app-version';
+import { gitUpdateStatus } from '@/server/update-source';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,22 +40,11 @@ export async function GET() {
     ? `${appVersion}+${totalCommits}`
     : appVersion;
 
-  // Fetch remote commit without full pull (fast)
-  let remoteCommit = 'unknown';
-  let hasUpdate    = false;
-  let behindCount  = 0;
-  try {
-    execSync('git fetch origin master --quiet', { cwd: appDir, timeout: 10000, stdio: 'pipe' });
-    remoteCommit = git('git rev-parse origin/master', appDir);
-    hasUpdate    = localCommit !== 'unknown' && remoteCommit !== 'unknown' && localCommit !== remoteCommit;
-    if (hasUpdate) {
-      try {
-        behindCount = parseInt(
-          execSync('git rev-list --count HEAD..origin/master', { cwd: appDir, timeout: 5000, stdio: 'pipe' }).toString().trim()
-        ) || 0;
-      } catch { /* ignore */ }
-    }
-  } catch { /* network unavailable */ }
+  // Check only the independent repository and do not advertise divergent histories.
+  const { remoteCommit, hasUpdate, behindCount } = gitUpdateStatus(
+    (args) => execFileSync('git', args, { cwd: appDir, timeout: 10000, stdio: 'pipe' }).toString().trim(),
+    localCommit,
+  );
 
   const logExists = existsSync('/tmp/salfanet-update.log');
   const pidExists = existsSync('/tmp/salfanet-update.pid');
