@@ -243,13 +243,13 @@ export default function AgentNotificationDropdown({ agentId, enableToasts = true
       {isOpen && (
         <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-80 md:w-96 bg-card border border-purple-200 dark:border-cyber-cyan/50 rounded-2xl  z-[9999] overflow-hidden">
           <div className="px-4 py-3 bg-cyan-50 dark:bg-brand-500 border-b border-purple-200 dark:border-cyber-cyan/30 flex items-center justify-between">
-            <h3 className="text-base font-bold text-foreground">Notifikasi</h3>
+            <h3 className="text-base font-bold text-foreground">الإشعارات</h3>
             {notifications.length > 0 && (
               <button
                 onClick={markAllAsRead}
                 className="text-xs text-cyber-green hover:text-cyber-cyan transition font-bold"
               >
-                Tandai semua dibaca
+                تحديد الكل كمقروء
               </button>
             )}
           </div>
@@ -258,8 +258,8 @@ export default function AgentNotificationDropdown({ agentId, enableToasts = true
             {notifications.length === 0 ? (
               <div className="p-4 sm:p-8 text-center">
                 <Bell className="h-12 w-12 text-purple-300 dark:text-cyber-cyan/40 mx-auto mb-3" />
-                <p className="text-sm font-medium text-foreground">Belum ada notifikasi</p>
-                <p className="text-xs text-slate-500 dark:text-cyber-lavender/60 mt-1">Notifikasi akan muncul di sini</p>
+                <p className="text-sm font-medium text-foreground">لا توجد إشعارات بعد</p>
+                <p className="text-xs text-slate-500 dark:text-cyber-lavender/60 mt-1">ستظهر الإشعارات هنا</p>
               </div>
             ) : (
               <div className="divide-y divide-slate-200 dark:divide-cyber-purple/20">
@@ -282,7 +282,7 @@ export default function AgentNotificationDropdown({ agentId, enableToasts = true
                           <button
                             onClick={() => deleteNotification(notification.id)}
                             className="p-1.5 hover:bg-cyber-red/30 rounded-lg transition flex-shrink-0 border border-cyber-red/30"
-                           aria-label="Hapus">
+                           aria-label="حذف">
                             <Trash2 className="h-3.5 w-3.5 text-cyber-pink" />
                           </button>
                         </div>
@@ -298,7 +298,7 @@ export default function AgentNotificationDropdown({ agentId, enableToasts = true
                               onClick={() => markAsRead([notification.id])}
                               className="text-xs text-cyber-green hover:text-cyber-cyan transition font-bold px-2 py-1 rounded-lg bg-cyber-green/10 hover:bg-cyber-green/20 border border-cyber-green/30"
                             >
-                              Tandai dibaca
+                              تحديد كمقروء
                             </button>
                           )}
                         </div>

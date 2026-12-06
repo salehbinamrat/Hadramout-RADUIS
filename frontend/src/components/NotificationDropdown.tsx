@@ -140,11 +140,11 @@ export default function NotificationDropdown() {
           <div className="flex items-center justify-between p-4 border-b border-border">
             <div>
               <h3 className="text-lg font-semibold text-foreground">
-                Notifications
+                الإشعارات
               </h3>
               {unreadCount > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {unreadCount} unread
+                  {unreadCount} غير مقروءة
                 </p>
               )}
             </div>
@@ -155,13 +155,13 @@ export default function NotificationDropdown() {
                   className="text-xs text-blue-600 hover:text-blue-700 dark:text-blue-400 flex items-center gap-1"
                 >
                   <CheckCheck className="w-3 h-3" />
-                  Mark all read
+                  تحديد الكل كمقروء
                 </button>
               )}
               <button
                 onClick={() => setIsOpen(false)}
                 className="p-1 hover:bg-muted rounded"
-               aria-label="Tutup">
+               aria-label="إغلاق">
                 <X className="w-4 h-4 text-muted-foreground" />
               </button>
             </div>
@@ -172,7 +172,7 @@ export default function NotificationDropdown() {
             {notifications.length === 0 ? (
               <div className="py-12 text-center text-muted-foreground">
                 <Bell className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                <p className="text-sm">No notifications</p>
+                <p className="text-sm">لا توجد إشعارات</p>
               </div>
             ) : (
               notifications.map((notif) => (
@@ -225,7 +225,7 @@ export default function NotificationDropdown() {
                         <button
                           onClick={() => markAsRead([notif.id])}
                           className="p-1 hover:bg-muted rounded"
-                          title="Mark as read"
+                          title="تحديد كمقروء"
                         >
                           <Check className="w-3 h-3 text-muted-foreground" />
                         </button>
@@ -233,7 +233,7 @@ export default function NotificationDropdown() {
                       <button
                         onClick={() => deleteNotification(notif.id)}
                         className="p-1 hover:bg-destructive/10 rounded"
-                        title="Delete"
+                        title="حذف"
                       >
                         <Trash2 className="w-3 h-3 text-muted-foreground hover:text-destructive" />
                       </button>
@@ -251,7 +251,7 @@ export default function NotificationDropdown() {
                 className="block text-center text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400"
                 onClick={() => setIsOpen(false)}
               >
-                View all notifications
+                عرض جميع الإشعارات
               </Link>
             </div>
           )}

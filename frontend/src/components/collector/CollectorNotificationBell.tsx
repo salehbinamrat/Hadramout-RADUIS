@@ -35,10 +35,10 @@ const ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
 
 const formatTime = (iso: string) => {
   const mins = Math.floor((Date.now() - new Date(iso).getTime()) / 60000);
-  if (mins < 1) return 'Baru saja';
-  if (mins < 60) return `${mins} menit lalu`;
+  if (mins < 1) return 'الآن';
+  if (mins < 60) return `منذ ${mins} دقيقة`;
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours} jam lalu`;
+  if (hours < 24) return `منذ ${hours} ساعة`;
   return formatWIB(iso, 'dd MMM yyyy');
 };
 
@@ -126,7 +126,7 @@ export default function CollectorNotificationBell() {
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="dialog"
-        aria-label={unread > 0 ? `Notifikasi, ${unread} belum dibaca` : 'Notifikasi'}
+        aria-label={unread > 0 ? `الإشعارات، ${unread} غير مقروءة` : 'الإشعارات'}
         className={cn(iconBtn, 'text-muted-foreground hover:bg-muted hover:text-foreground')}
       >
         {push.on ? <BellRing className="w-5 h-5" /> : <Bell className="w-5 h-5" />}
@@ -139,22 +139,22 @@ export default function CollectorNotificationBell() {
 
       {open && (
         <>
-          <button type="button" aria-label="Tutup notifikasi" className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
+          <button type="button" aria-label="إغلاق الإشعارات" className="fixed inset-0 z-40 cursor-default" onClick={() => setOpen(false)} />
           <div
             ref={panelRef}
             className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[min(34rem,calc(100dvh-5rem))] flex flex-col bg-card border border-border rounded-2xl z-50 overflow-hidden"
             role="dialog"
-            aria-label="Notifikasi"
+            aria-label="الإشعارات"
           >
             <div className="bg-card border-b border-border pl-4 pr-1 h-12 shrink-0 flex items-center justify-between gap-2">
-              <span className="text-sm font-semibold text-foreground">Notifikasi{unread > 0 && <span className="ml-2 text-xs font-medium text-muted-foreground">{unread} belum dibaca</span>}</span>
+              <span className="text-sm font-semibold text-foreground">الإشعارات{unread > 0 && <span className="ml-2 text-xs font-medium text-muted-foreground">{unread} غير مقروءة</span>}</span>
               <div className="flex items-center gap-1">
                 {unread > 0 && (
                   <button type="button" onClick={markAllRead} disabled={markingAll} className="h-8 px-2.5 rounded-lg text-xs font-medium text-blue-700 dark:text-blue-400 hover:bg-blue-600/10 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-                    {markingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'Tandai semua dibaca'}
+                    {markingAll ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : 'تحديد الكل كمقروء'}
                   </button>
                 )}
-                <button type="button" onClick={() => setOpen(false)} aria-label="Tutup" className="h-[40px] pointer-coarse:h-[44px] w-[40px] pointer-coarse:w-[44px] flex items-center justify-center rounded-xl hover:bg-muted text-muted-foreground">
+                <button type="button" onClick={() => setOpen(false)} aria-label="إغلاق" className="h-[40px] pointer-coarse:h-[44px] w-[40px] pointer-coarse:w-[44px] flex items-center justify-center rounded-xl hover:bg-muted text-muted-foreground">
                   <X className="w-4 h-4" />
                 </button>
               </div>
@@ -162,11 +162,11 @@ export default function CollectorNotificationBell() {
 
             <div className="overflow-y-auto flex-1 min-h-0">
               {!loaded ? (
-                <div className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="w-4 h-4 animate-spin" /> Memuat...</div>
+                <div className="p-6 flex items-center justify-center gap-2 text-sm text-muted-foreground" role="status"><Loader2 className="w-4 h-4 animate-spin" /> جارٍ التحميل...</div>
               ) : events.length === 0 ? (
                 <div className="p-6 text-center">
-                  <p className="text-sm font-medium text-foreground">Belum ada notifikasi</p>
-                  <p className="text-xs text-muted-foreground mt-1">Konfirmasi setoran, hasil pemeriksaan bukti transfer, dan tiket untuk Anda muncul di sini.</p>
+                  <p className="text-sm font-medium text-foreground">لا توجد إشعارات بعد</p>
+                  <p className="text-xs text-muted-foreground mt-1">تظهر هنا تأكيدات الإيداعات ونتائج مراجعة إثباتات التحويل والتذاكر المخصصة لك.</p>
                 </div>
               ) : (
                 <ul className="divide-y divide-border">
@@ -187,7 +187,7 @@ export default function CollectorNotificationBell() {
                             <span className="block text-xs text-muted-foreground line-clamp-3">{n.message}</span>
                             <span className="block text-xs text-muted-foreground mt-0.5">{formatTime(n.timestamp)}</span>
                           </span>
-                          {!n.read && <span className="mt-1.5 h-2 w-2 rounded-full bg-blue-600 shrink-0" aria-label="Belum dibaca" />}
+                          {!n.read && <span className="mt-1.5 h-2 w-2 rounded-full bg-blue-600 shrink-0" aria-label="غير مقروء" />}
                         </button>
                       </li>
                     );

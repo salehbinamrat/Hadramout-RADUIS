@@ -42,9 +42,9 @@ function unsupportedReason(): string | null {
   if (typeof window === 'undefined') return null;
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent);
   const installed = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone;
-  if (!window.isSecureContext) return 'Notifikasi push hanya jalan lewat alamat HTTPS. Buka portal dari alamat https.';
-  if (ios && !installed) return 'Di iPhone atau iPad, pasang portal ke Layar Utama dulu (Bagikan, lalu Tambah ke Layar Utama), lalu buka dari ikonnya.';
-  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return 'Browser ini tidak mendukung notifikasi push. Coba Chrome atau Edge terbaru.';
+  if (!window.isSecureContext) return 'تعمل الإشعارات الفورية عبر HTTPS فقط. افتح البوابة باستخدام عنوان HTTPS.';
+  if (ios && !installed) return 'على iPhone أو iPad، أضف البوابة إلى الشاشة الرئيسية أولاً (مشاركة، ثم إضافة إلى الشاشة الرئيسية)، ثم افتحها من أيقونتها.';
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) return 'لا يدعم هذا المتصفح الإشعارات الفورية. جرّب أحدث إصدار من Chrome أو Edge.';
   return null;
 }
 
@@ -109,13 +109,13 @@ export function CollectorPushProvider({ children }: { children: ReactNode }) {
         setPermission(perm);
       }
       if (perm !== 'granted') {
-        setError('Izin notifikasi ditolak. Aktifkan lewat pengaturan situs di browser.');
+        setError('تم رفض إذن الإشعارات. فعّله من إعدادات الموقع في المتصفح.');
         return;
       }
       const vapidRes = await fetch('/api/push/vapid-public-key');
       const vapid = await vapidRes.json().catch(() => ({ success: false }));
       if (!vapid.success || !vapid.publicKey) {
-        setError('Notifikasi push belum diaktifkan di server. Hubungi admin.');
+        setError('لم تُفعّل الإشعارات الفورية على الخادم. تواصل مع الإدارة.');
         return;
       }
       const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
@@ -133,14 +133,14 @@ export function CollectorPushProvider({ children }: { children: ReactNode }) {
       const saved = await res.json().catch(() => ({ success: false }));
       if (!saved.success) {
         await sub.unsubscribe();
-        setError(saved.error || 'Gagal mendaftarkan notifikasi di server.');
+        setError(saved.error || 'تعذر تسجيل اشتراك الإشعارات على الخادم.');
         return;
       }
       setSubscribed(true);
       setPermission('granted');
     } catch (e) {
       console.error('[CollectorPush]', e);
-      setError('Notifikasi push tidak bisa diaktifkan di browser ini.');
+      setError('تعذر تفعيل الإشعارات الفورية في هذا المتصفح.');
     } finally {
       setLoading(false);
     }
@@ -176,20 +176,20 @@ export function CollectorPushPrompt() {
   };
 
   return (
-    <section className="mb-4 rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center gap-3" aria-label="Aktifkan notifikasi">
+    <section className="mb-4 rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center gap-3" aria-label="تفعيل الإشعارات">
       <div className="flex items-start gap-3 min-w-0 flex-1">
         <div className="h-10 w-10 shrink-0 rounded-xl bg-blue-600/10 text-blue-700 dark:text-blue-400 flex items-center justify-center">
           <BellRing className="w-5 h-5" />
         </div>
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-foreground">Aktifkan notifikasi di perangkat ini</p>
-          <p className="text-xs text-muted-foreground">Setoran dikonfirmasi, bukti transfer ditolak, dan tiket baru langsung muncul walau portal tertutup.</p>
+          <p className="text-sm font-semibold text-foreground">تفعيل الإشعارات على هذا الجهاز</p>
+          <p className="text-xs text-muted-foreground">تصلك تأكيدات الإيداعات ورفض إثباتات التحويل والتذاكر الجديدة فورًا حتى عندما تكون البوابة مغلقة.</p>
           {push.error && <p className="mt-1 text-xs text-red-700 dark:text-red-400" role="alert">{push.error}</p>}
         </div>
       </div>
       <div className="flex items-center gap-2 shrink-0">
         <button type="button" onClick={later} className="h-[40px] pointer-coarse:h-[44px] px-3 rounded-xl text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600">
-          Nanti
+          لاحقًا
         </button>
         <button
           type="button"
@@ -197,7 +197,7 @@ export function CollectorPushPrompt() {
           disabled={push.loading}
           className="inline-flex items-center justify-center gap-2 h-[40px] pointer-coarse:h-[44px] px-4 rounded-xl ao-gradient-primary text-white text-xs font-semibold hover:brightness-110 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
         >
-          {push.loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <BellRing className="w-4 h-4" />} Aktifkan
+          {push.loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <BellRing className="w-4 h-4" />} تفعيل
         </button>
       </div>
     </section>
@@ -212,7 +212,7 @@ export function CollectorPushRow() {
       <PushToggleRow
         on={push.on}
         denied={push.permission === 'denied'}
-        reason={push.supported ? null : (push.reason ?? 'Notifikasi push tidak tersedia')}
+        reason={push.supported ? null : (push.reason ?? 'الإشعارات الفورية غير متاحة')}
         loading={push.loading}
         error={push.error}
         onToggle={() => { void push.toggle(); }}

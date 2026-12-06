@@ -299,3 +299,68 @@ test('Shared portal navigation and search expose Arabic display labels', () => {
     for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
   }
 });
+
+
+test('Arabic notification controls, push explanations and install copy', () => {
+  for (const { path, expected } of [
+  {
+    "path": "frontend/src/components/NotificationDropdown.tsx",
+    "expected": [
+      "\n                الإشعارات\n",
+      "عرض جميع الإشعارات",
+      "{unreadCount} غير مقروءة"
+    ]
+  },
+  {
+    "path": "frontend/src/components/agent/NotificationDropdown.tsx",
+    "expected": [
+      "ستظهر الإشعارات هنا",
+      "لا توجد إشعارات بعد",
+      "تحديد الكل كمقروء"
+    ]
+  },
+  {
+    "path": "frontend/src/components/collector/CollectorNotificationBell.tsx",
+    "expected": [
+      "تظهر هنا تأكيدات الإيداعات ونتائج مراجعة إثباتات التحويل والتذاكر المخصصة لك.",
+      "`الإشعارات، ${unread} غير مقروءة`",
+      "aria-label=\"إغلاق الإشعارات\""
+    ]
+  },
+  {
+    "path": "frontend/src/components/push/SidebarPushToggle.tsx",
+    "expected": [
+      "على iPhone أو iPad، أضف البوابة إلى الشاشة الرئيسية أولاً (مشاركة، ثم إضافة إلى الشاشة الرئيسية)، ثم افتحها من أيقونتها.",
+      "تعمل الإشعارات الفورية عبر HTTPS فقط. افتح البوابة باستخدام عنوان HTTPS.",
+      "لا يدعم هذا المتصفح الإشعارات الفورية. جرّب أحدث إصدار من Chrome أو Edge."
+    ]
+  },
+  {
+    "path": "frontend/src/components/collector/CollectorPush.tsx",
+    "expected": [
+      "على iPhone أو iPad، أضف البوابة إلى الشاشة الرئيسية أولاً (مشاركة، ثم إضافة إلى الشاشة الرئيسية)، ثم افتحها من أيقونتها.",
+      "تصلك تأكيدات الإيداعات ورفض إثباتات التحويل والتذاكر الجديدة فورًا حتى عندما تكون البوابة مغلقة.",
+      "تعمل الإشعارات الفورية عبر HTTPS فقط. افتح البوابة باستخدام عنوان HTTPS."
+    ]
+  },
+  {
+    "path": "frontend/src/components/pwa-install-prompt.tsx",
+    "expected": [
+      "إضافة التطبيق إلى الشاشة الرئيسية لهاتفك",
+      "aria-label=\"إغلاق\"",
+      "\n        تثبيت\n"
+    ]
+  },
+  {
+    "path": "frontend/src/hooks/usePushNotification.ts",
+    "expected": [
+      "`لم يتم العثور على ${config.sessionLabel}. يرجى تسجيل الدخول مجددًا.`",
+      "تعذر تهيئة خدمة الإشعارات الفورية.",
+      "لا يدعم هذا المتصفح الإشعارات الفورية."
+    ]
+  }
+]) {
+    const source = read(path);
+    for (const label of expected) assert.ok(source.includes(label), path + ': ' + label);
+  }
+});

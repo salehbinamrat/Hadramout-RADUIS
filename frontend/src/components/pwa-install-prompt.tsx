@@ -79,8 +79,8 @@ export function PwaInstallPrompt() {
 
       {/* Text */}
       <div className="flex-1 min-w-0">
-        <p className="text-foreground text-sm font-semibold leading-tight">Install Aplikasi</p>
-        <p className="text-muted-foreground text-xs leading-tight mt-0.5 truncate">Tambah ke layar utama HP Anda</p>
+        <p className="text-foreground text-sm font-semibold leading-tight">تثبيت التطبيق</p>
+        <p className="text-muted-foreground text-xs leading-tight mt-0.5 truncate">إضافة التطبيق إلى الشاشة الرئيسية لهاتفك</p>
       </div>
 
       {/* Install button */}
@@ -89,13 +89,13 @@ export function PwaInstallPrompt() {
         className="flex-shrink-0 h-9 px-3.5 ao-gradient-primary hover:brightness-110
           text-white rounded-xl font-semibold text-xs transition"
       >
-        Install
+        تثبيت
       </button>
 
       {/* Dismiss */}
       <button
         onClick={handleDismiss}
-        aria-label="Tutup"
+        aria-label="إغلاق"
         className="flex-shrink-0 w-9 h-9 flex items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
       >
         <X className="w-4 h-4" />
