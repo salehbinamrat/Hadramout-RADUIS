@@ -194,6 +194,7 @@ test('server success and recovered release require actual standard Nginx loopbac
 
 
 test('whole-cgroup failure has a separate recovery unit serialized with requests',()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
  const unit=read('../../frontend/vps-install/safe-update/hadramout-update.service');
  const independent=read('../../frontend/vps-install/safe-update/hadramout-update-failure-recover.service');
  const helper=read('../../frontend/vps-install/safe-update/failure-recover.sh');
@@ -203,6 +204,8 @@ test('whole-cgroup failure has a separate recovery unit serialized with requests
  assert.ok(independent.includes('After=hadramout-update.service'));
  assert.ok(independent.includes('failure-recover.sh'));
  for(const token of ['request.lock','flock -w 20 9','ActiveState',' = failed ]','list-jobs','swap.journal','worker.sh --recover']) assert.ok(helper.includes(token),token);
- assert.ok(boot.includes('failure-recover.sh; do'));
+ const installed=boot.match(/^for f in ([^;\n]+); do$/m);
+ assert.ok(installed,'bootstrap helper installation loop');
+ assert.ok(installed[1].trim().split(/\s+/).includes('failure-recover.sh'));
  assert.ok(boot.includes('/etc/systemd/system/hadramout-update-failure-recover.service'));
 });
