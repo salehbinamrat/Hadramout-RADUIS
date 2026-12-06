@@ -122,8 +122,7 @@ step preflight
 if as_app test -w "$PARENT"; then false;fi
 for cmd in git node pnpm pm2 mariadb mariadb-dump mariadb-install-db mariadbd mariadb-check curl rsync tar sha256sum freeradius; do command -v "$cmd" >/dev/null;done
 [ "$(node -p 'Number(process.versions.node.split(".")[0])')" -ge 22 ]
-as_app git -C "$APP" diff --quiet HEAD --
-as_app git -C "$APP" diff --cached --quiet
+as_app bash "$LIB/check-install-tree.sh" "$APP"
 LOCAL=$(as_app git -C "$APP" rev-parse HEAD)
 [[ "$LOCAL" =~ ^[a-f0-9]{40}$ ]] && [ "$LOCAL" != "$TARGET" ] || false
 as_app bash "$LIB/check-origin.sh" "$APP"
@@ -205,8 +204,7 @@ rm -rf -- "$BACKUP/verify-files"
 # Recheck approval and local state before switching; never accept a different target.
 [ "$(node --experimental-strip-types --no-warnings "$LIB/verify-approval.mjs" "$TARGET" "$DIGEST")" = "$tree" ]
 [ "$(as_app git -C "$APP" rev-parse HEAD)" = "$LOCAL" ]
-as_app git -C "$APP" diff --quiet HEAD --
-as_app git -C "$APP" diff --cached --quiet
+as_app bash "$LIB/check-install-tree.sh" "$APP"
 as_app bash "$LIB/copy-install-config.sh" verify "$APP" "$STAGE"
 step switch
 # Durable journal BEFORE stopping services. Recovery is independent of the application.

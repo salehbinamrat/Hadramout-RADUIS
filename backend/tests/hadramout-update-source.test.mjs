@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
+import { canConfirmUpdate, validUpdatePanelStatus } from '../../frontend/src/lib/server-update-panel-status.ts';
 import { createHash } from 'node:crypto';
 import { parseServerApproval,verifyApprovalAsset,matchesApproval,verifyApprovedHistory,publicUpdateStatus,SERVER_REPOSITORY } from '../src/server/server-update-policy.ts';
 import { HADRAMOUT_REPO, isHadramoutOrigin, apkGithubBase, gitUpdateStatus, selectApkAsset } from '../src/server/update-source.ts';
@@ -134,4 +135,25 @@ test('legacy installer settings are preserved privately and checked again before
  assert.ok(bootstrap.includes('copy-install-config.sh'));
  assert.ok(helper.includes('chmod 600 "$tmp"'));
  assert.ok(helper.includes('cmp -s "$app/$file" "$stage/$file"'));
+});
+
+
+test('update panel blocks stale, unknown, running and already installed targets',()=>{
+  const ready={fresh:true,phase:'idle',checking:false,pending:false,ready:true,hasUpdate:true,target:approved.commit,installed:local};
+  assert.equal(canConfirmUpdate(ready),true);
+  for(const change of [{fresh:false},{phase:'running'},{checking:true},{pending:true},{ready:false},{hasUpdate:false},{target:'bad'},{installed:approved.commit}])assert.equal(canConfirmUpdate({...ready,...change}),false);
+  assert.equal(validUpdatePanelStatus({phase:'idle'}),true);
+  assert.equal(validUpdatePanelStatus({phase:'running',targetCommit:approved.commit}),true);
+  assert.equal(validUpdatePanelStatus({phase:'done',targetCommit:approved.commit,newCommit:approved.commit,step:'complete'}),true);
+  for(const bad of [null,{}, {phase:'running'}, {phase:'done',targetCommit:approved.commit,newCommit:local,step:'complete'}, {phase:'done',targetCommit:approved.commit,newCommit:approved.commit,step:'health'}])assert.equal(validUpdatePanelStatus(bad),false);
+});
+test('worker accepts only unstaged permission drift and panel invalidates old polls',()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+ const worker=read('../../frontend/vps-install/safe-update/worker.sh');
+ const guard=read('../../frontend/vps-install/safe-update/check-install-tree.sh');
+ const panel=read('../../frontend/src/components/admin/ServerUpdatePanel.tsx');
+ assert.equal(worker.split('check-install-tree.sh" "$APP"').length-1,2);
+ assert.ok(guard.includes('diff --cached --quiet --no-ext-diff HEAD --'));
+ assert.ok(guard.includes('-c core.fileMode=false diff --quiet --no-ext-diff HEAD --'));
+ for(const term of ['request!==generation.current','++generation.current','setFresh(false)','setStatusError(\'\')','setOffer(null)','res.status.targetCommit!==confirmed.commit','canConfirmUpdate({fresh','disabled={busy||!allowed}'])assert.ok(panel.includes(term),term);
 });

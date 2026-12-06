@@ -46,6 +46,26 @@ rm "$DIR/legacy/frontend/.env.local"
 mv "$DIR/prepared/frontend/.env" "$DIR/prepared/frontend/.env.original"
 ln -s "$DIR/legacy/.env" "$DIR/prepared/frontend/.env"
 if bash "$tool/copy-install-config.sh" finalize "$DIR/legacy" "$DIR/prepared"; then exit 1;fi
+# Installer mode normalization alone must not block a clean upgrade.
+mkdir "$DIR/legacy-git"
+git -C "$DIR/legacy-git" init -q
+git -C "$DIR/legacy-git" config user.name fixture
+git -C "$DIR/legacy-git" config user.email fixture@example.invalid
+git -C "$DIR/legacy-git" config core.fileMode true
+printf '#!/bin/sh\nexit 0\n' >"$DIR/legacy-git/run.sh"
+chmod 755 "$DIR/legacy-git/run.sh"
+git -C "$DIR/legacy-git" add run.sh
+git -C "$DIR/legacy-git" commit -qm fixture
+chmod 644 "$DIR/legacy-git/run.sh"
+bash "$tool/check-install-tree.sh" "$DIR/legacy-git"
+printf 'modified\n' >>"$DIR/legacy-git/run.sh"
+if bash "$tool/check-install-tree.sh" "$DIR/legacy-git"; then exit 1;fi
+git -C "$DIR/legacy-git" checkout -- run.sh
+git -C "$DIR/legacy-git" update-index --chmod=-x run.sh
+if bash "$tool/check-install-tree.sh" "$DIR/legacy-git"; then exit 1;fi
+git -C "$DIR/legacy-git" reset -q HEAD -- run.sh
+rm "$DIR/legacy-git/run.sh"
+if bash "$tool/check-install-tree.sh" "$DIR/legacy-git"; then exit 1;fi
 service mariadb start
 mariadb -uroot -e "CREATE DATABASE hadramout_fixture; USE hadramout_fixture; CREATE TABLE subscribers(id INT PRIMARY KEY, name VARCHAR(80)) ENGINE=InnoDB; INSERT INTO subscribers VALUES(1,'test-only');"
 mkdir "$DIR/backup"
