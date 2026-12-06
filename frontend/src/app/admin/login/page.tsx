@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef, Suspense } from 'react';
 import { LoginLogo } from '@/components/auth/LoginLogo';
+import { ThemeSwitcher } from '@/components/ao';
+import { displayCompanyName, displayCompanyFooter, HADRAMOUT_NAME } from '@/lib/hadramout-display-brand';
 import { signIn, useSession } from 'next-auth/react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Eye, EyeOff, Loader2, Shield, Smartphone, User, Lock, Clock, LogIn, ArrowLeft, KeyRound, Download } from 'lucide-react';
@@ -10,18 +12,6 @@ import { apiAdmin } from '@/lib/api';
 import { useApkRelease } from '@/hooks/useApkRelease';
 
 type Step = 'credentials' | 'twoFactor';
-
-if (typeof window !== 'undefined') {
-  const savedTheme = localStorage.getItem('theme');
-  if (!savedTheme) {
-    document.documentElement.classList.add('dark');
-    localStorage.setItem('theme', 'dark');
-  } else if (savedTheme === 'dark') {
-    document.documentElement.classList.add('dark');
-  } else {
-    document.documentElement.classList.remove('dark');
-  }
-}
 
 function LoginForm() {
   const _router = useRouter();
@@ -35,7 +25,7 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [idleLogout, setIdleLogout] = useState(false);
-  const [companyName, setCompanyName] = useState('حضرموت رايدوس');
+  const [companyName, setCompanyName] = useState(HADRAMOUT_NAME);
   const [companyLogo, setCompanyLogo] = useState<string | null>(null);
   const [footerText, setFooterText] = useState('');
   const apk = useApkRelease('admin');
@@ -60,12 +50,12 @@ function LoginForm() {
   useEffect(() => {
     apiAdmin<{ success: boolean; company: { name?: string; logo?: string; footerAdmin?: string; poweredBy?: string } }>('/api/public/company')
       .then(data => {
-        if (data.success && data.company.name) setCompanyName(data.company.name);
+        if (data.success) setCompanyName(displayCompanyName(data.company.name));
         if (data.success && data.company.logo) setCompanyLogo(data.company.logo);
         if (data.success && data.company.footerAdmin) {
-          setFooterText(data.company.footerAdmin);
+          setFooterText(displayCompanyFooter(data.company.footerAdmin));
         } else if (data.success && data.company.poweredBy) {
-          setFooterText(`بدعم من ${data.company.poweredBy}`);
+          setFooterText(`بدعم من ${displayCompanyName(data.company.poweredBy)}`);
         }
       })
       .catch(() => {})
@@ -184,17 +174,17 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-dvh flex flex-col lg:flex-row bg-background">
+    <div dir="rtl" className="min-h-dvh flex flex-col lg:flex-row bg-background">
       {/* ── Mobile Brand Header (mobile only) ── */}
-      <div className="lg:hidden bg-brand-600 px-6 pt-10 pb-8 relative overflow-hidden flex-shrink-0">
+      <div className="lg:hidden ao-gradient-primary px-6 pt-10 pb-8 relative overflow-hidden flex-shrink-0">
         <div className="absolute top-[-50px] right-[-50px] w-40 h-40 bg-white/10 rounded-full pointer-events-none" />
         <div className="absolute bottom-[-30px] left-[-30px] w-28 h-28 bg-white/5 rounded-full pointer-events-none" />
         <div className="relative z-10">
-          <span className="text-xs font-semibold text-blue-200">لوحة الإدارة</span>
+          <span className="text-xs font-semibold text-white">لوحة الإدارة</span>
           <h1 className="text-[1.375rem] sm:text-2xl font-extrabold text-white mt-1 leading-tight tracking-tight">
             {companyName}
           </h1>
-          <p className="text-sm text-blue-100/80 mt-2 leading-relaxed">
+          <p className="text-sm text-white mt-2 leading-relaxed">
             حل متكامل لإدارة فوترة مزودي الإنترنت وإدارة مشتركي MikroTik تلقائيًا.
           </p>
           <div className="flex flex-wrap gap-2 mt-4">
@@ -205,13 +195,14 @@ function LoginForm() {
         </div>
       </div>
       {/* ── Left Panel: Login Form ── */}
-      <div className="flex items-start justify-center w-full lg:w-[430px] lg:min-h-dvh bg-card border-r border-border shadow-lg px-4 pt-6 pb-6 sm:px-8 sm:pt-10 lg:pt-14 sm:pb-10 flex-shrink-0">
+      <div className="flex items-start justify-center w-full lg:w-[430px] lg:min-h-dvh bg-card border-e border-border shadow-lg px-4 pt-6 pb-6 sm:px-8 sm:pt-10 lg:pt-14 sm:pb-10 flex-shrink-0">
         <div className="w-full max-w-[320px]">
+          <div className="mb-3 flex justify-end"><ThemeSwitcher /></div>
 
           <LoginLogo src={companyLogo} alt={companyName} fallbackIcon={step === 'twoFactor' ? Smartphone : Shield} />
 
           {/* Subtitle */}
-          <p className="text-center text-sm text-primary dark:text-[#a5b4fc] font-semibold mb-6">
+          <p className="text-center text-sm text-primary dark:text-brand-300 font-semibold mb-6">
             {step === 'twoFactor' ? 'المصادقة الثنائية' : t('auth.adminControlPanel')}
           </p>
 
@@ -231,7 +222,7 @@ function LoginForm() {
           {/* Error */}
           {error && (
             <div className="mb-4 p-3 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-700/50 rounded-xl">
-              <p className="text-xs text-red-600 dark:text-red-400 font-medium">{error}</p>
+              <p role="alert" className="text-xs text-red-600 dark:text-red-400 font-medium">{error}</p>
             </div>
           )}
 
@@ -244,6 +235,8 @@ function LoginForm() {
                 </div>
                 <input
                   type="text"
+                  dir="ltr"
+                  aria-label={t('auth.enterUsername')}
                   required
                   autoComplete="username"
                   value={formData.username}
@@ -261,6 +254,8 @@ function LoginForm() {
                 <div className="flex-1 flex items-center bg-card focus-within:bg-card transition-colors">
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    dir="ltr"
+                    aria-label={t('auth.enterPassword')}
                     required
                     autoComplete="current-password"
                     value={formData.password}
@@ -269,7 +264,7 @@ function LoginForm() {
                     disabled={loading}
                     className="flex-1 px-4 py-3 text-sm bg-transparent text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
                   />
-                  <button type="button" onClick={() => setShowPassword(!showPassword)} className="pr-3 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 transition-colors" disabled={loading}>
+                  <button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'} aria-pressed={showPassword} className="pe-3 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 transition-colors" disabled={loading}>
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
@@ -303,7 +298,7 @@ function LoginForm() {
               </div>
 
               <div className="flex rounded-xl overflow-hidden border border-border focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-200 dark:focus-within:ring-indigo-800/50 transition">
-                <div className="bg-indigo-600 px-4 flex items-center justify-center flex-shrink-0">
+                <div className="bg-primary px-4 flex items-center justify-center flex-shrink-0">
                   <KeyRound className="w-5 h-5 text-white" />
                 </div>
                 <input
@@ -325,7 +320,7 @@ function LoginForm() {
               <button
                 type="submit"
                 disabled={loading || tfaCode.replace(/\s/g, '').length < 6}
-                className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition shadow-sm flex items-center justify-center gap-2"
+                className="w-full py-3 ao-gradient-primary hover:brightness-110 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition shadow-sm flex items-center justify-center gap-2"
               >
                 {loading ? (
                   <><Loader2 className="w-4 h-4 animate-spin" />جارٍ التحقق...</>
@@ -337,7 +332,7 @@ function LoginForm() {
                 type="button"
                 onClick={handleBackToCredentials}
                 disabled={loading}
-                className="w-full text-xs text-muted-foreground hover:text-primary dark:hover:text-[#a5b4fc] transition-colors flex items-center justify-center gap-1.5"
+                className="w-full text-xs text-muted-foreground hover:text-primary dark:hover:text-brand-300 transition-colors flex items-center justify-center gap-1.5"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 العودة إلى تسجيل الدخول
@@ -370,7 +365,7 @@ function LoginForm() {
         <div className="max-w-[calc(100%-2rem)] sm:max-w-lg w-full relative z-10">
           {/* Portal label */}
           <div className="mb-2">
-            <span className="text-xs font-semibold text-primary dark:text-[#a5b4fc]">لوحة الإدارة</span>
+            <span className="text-xs font-semibold text-primary dark:text-brand-300">لوحة الإدارة</span>
           </div>
           {/* Company name */}
           <h1 className="text-[1.375rem] sm:text-2xl font-extrabold leading-tight mb-2 text-foreground tracking-tight">
@@ -385,7 +380,7 @@ function LoginForm() {
           <div className="grid grid-cols-3 gap-4 mb-6">
             <div className="bg-card rounded-2xl p-4 shadow-sm border border-border text-center">
               <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center mx-auto mb-3">
-                <svg className="w-5 h-5 text-primary dark:text-[#a5b4fc]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                <svg className="w-5 h-5 text-primary dark:text-brand-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
               </div>
               <p className="text-sm font-bold text-foreground mb-1">سهل الاستخدام</p>
               <p className="text-xs text-muted-foreground leading-snug">سهل الاستخدام لجميع الفرق</p>
@@ -415,7 +410,7 @@ function LoginForm() {
             ].map((item, i) => (
               <div key={i} className="flex items-center gap-3 bg-white/70 dark:bg-slate-800/60 rounded-xl px-4 py-3 border border-border/50">
                 <span className={`w-2 h-2 rounded-full flex-shrink-0 ${item.color}`} />
-                <p className="text-sm text-muted-foreground" dangerouslySetInnerHTML={{ __html: item.text }} />
+                <p className="text-sm text-muted-foreground">{item.text}</p>
               </div>
             ))}
           </div>
@@ -429,7 +424,7 @@ export default function LoginPage() {
   return (
     <Suspense fallback={
       <div className="min-h-dvh bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <Loader2 className="w-8 h-8 animate-spin text-primary dark:text-[#a5b4fc]" />
+        <Loader2 className="w-8 h-8 animate-spin text-primary dark:text-brand-300" />
       </div>
     }>
       <LoginForm />

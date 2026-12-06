@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { displayCompanyName, displayCompanyFooter, arabicDashboardDate } from '../src/lib/hadramout-display-brand.ts';
 import { runInNewContext } from 'node:vm';
 import { createHotspotLoginHtml, HOTSPOT_LOGIN_MODES, HOTSPOT_CREDENTIAL_SCRIPT } from '../src/lib/hotspot-login-template.ts';
 import { finishPendingOntTask, pendingOntScope, parseOntTaskAction } from '../../backend/src/lib/ont-task-transition.ts';
@@ -19,11 +20,11 @@ const read = path => readFileSync(new URL('../../' + path, import.meta.url), 'ut
 const brandingChecks = [
   [
     "frontend/src/app/layout.tsx",
-    "company?.name || 'حضرموت رايدوس'"
+    "displayCompanyName(company?.name)"
   ],
   [
     "frontend/src/app/admin/layout.tsx",
-    "company?.name || 'حضرموت رايدوس'"
+    "displayCompanyName(company?.name)"
   ],
   [
     "frontend/src/app/agent/layout.tsx",
@@ -43,7 +44,7 @@ const brandingChecks = [
   ],
   [
     "frontend/src/app/admin/login/page.tsx",
-    "useState('حضرموت رايدوس')"
+    "useState(HADRAMOUT_NAME)"
   ],
   [
     "frontend/src/app/customer/login/page.tsx",
@@ -262,8 +263,8 @@ test('Shared portal navigation and search expose Arabic display labels', () => {
   {
     "path": "frontend/src/app/admin/AdminClientLayout.tsx",
     "expected": [
-      "company.name || 'حضرموت رايدوس'",
-      "company.name?.charAt(0) || 'ح'",
+      "displayCompanyName(company.name)",
+      "displayCompanyName(company.name).charAt(0)",
       "aria-label=\"إغلاق البحث\""
     ]
   },
@@ -2121,4 +2122,29 @@ test('RouterOS hotspot export includes selected mode, CHAP and safe transport, t
   assert.ok(page.includes('<HotspotLoginExport />'));
   const styles = read('frontend/src/app/globals.css');
   for (const term of ['--color-brand-500: #941538;', '--background: #ffffff;', '--background: #180e13;', '#780c2b', ':root:not(.dark)', '.dark {', '--success: #059669;']) assert.ok(styles.includes(term), term);
+});
+
+
+test('display branding replaces only upstream defaults and preserves customer company identity', () => {
+  for (const input of [null, '', ' SALFANET RADIUS ', 'Salfanet-Radius', 'حضرموت رايدوس']) assert.equal(displayCompanyName(input), 'حضرموت راديوس');
+  assert.equal(displayCompanyName('شبكة النجم'), 'شبكة النجم');
+  assert.equal(displayCompanyName('SALFANET RADIUS East'), 'SALFANET RADIUS East');
+  assert.equal(displayCompanyFooter('Powered by SALFANET RADIUS'), 'بدعم من حضرموت راديوس');
+  assert.equal(displayCompanyFooter('SALFANET RADIUS بدعم من'), 'بدعم من حضرموت راديوس');
+  assert.equal(displayCompanyFooter('حقوق الشبكة محفوظة'), 'حقوق الشبكة محفوظة');
+  const date = new Date('2026-12-06T22:30:00Z');
+  assert.match(arabicDashboardDate(date, 'Asia/Aden'), /7.*ديسمبر/);
+  assert.match(arabicDashboardDate(date, 'UTC'), /6.*ديسمبر/);
+});
+test('admin screen regression: Arabic branding and theme while preserving authentication and dashboard permissions', () => {
+  const login = read('frontend/src/app/admin/login/page.tsx');
+  for (const term of ['displayCompanyName(data.company.name)', 'displayCompanyFooter(data.company.footerAdmin)', '<ThemeSwitcher />', 'dir="rtl"', 'lg:hidden ao-gradient-primary', '/api/admin/auth/pre-login', "signIn('credentials'", 'tfaToken', 'tfaCode: cleanCode', 'handleTwoFactorSubmit', 'role="alert"']) assert.ok(login.includes(term), term);
+  assert.ok(!login.includes("localStorage.setItem('theme', 'dark')"));
+  const page = read('frontend/src/app/admin/page.tsx');
+  for (const term of ['إجمالي المشتركين', 'الاتجاهات المالية', 'ملخص الشبكة', 'إجراءات سريعة', 'arabicDashboardDate(now, getCurrentTimezone())', 'quickActions.filter((a) => can(a.perm))', "enabled: can('settings.view')", "currency: 'IDR'", 'dailyTrendQuery.refetch()', 'dashboardQuery.isError', 'refetchInterval: 30000']) assert.ok(page.includes(term), term);
+  const theme = read('frontend/src/components/ao/index.tsx');
+  for (const term of ["mode: 'light', label: 'الوضع النهاري'", "mode: 'dark', label: 'الوضع الليلي'", "mode: 'system', label: 'حسب النظام'", 'setMode(m.mode)']) assert.ok(theme.includes(term), term);
+  const root = read('frontend/src/app/layout.tsx');
+  assert.ok(root.includes('lang="ar"'));
+  assert.ok(root.includes('themeColor: "#941538"'));
 });

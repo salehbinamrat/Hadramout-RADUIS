@@ -33,7 +33,8 @@ import {
   BarChart3,
   Router as RouterIcon,
 } from 'lucide-react';
-import { formatWIB, getTimezoneInfo, nowWIB } from '@/lib/timezone';
+import { formatWIB, getTimezoneInfo, getCurrentTimezone, nowWIB } from '@/lib/timezone';
+import { arabicDashboardDate } from '@/lib/hadramout-display-brand';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useApiQuery } from '@/lib/api/hooks';
 import { RevenueTrendChart, StatusDonut } from '@/components/charts';
@@ -42,13 +43,13 @@ import { useAdminPermissions } from './admin-context';
 
 /** Display label + colour for the raw PPPoE status names the analytics API returns. */
 const STATUS_DISPLAY: Record<string, { label: string; color: string }> = {
-  active: { label: 'Aktif', color: '#10b981' },
-  isolated: { label: 'Isolir', color: '#f59e0b' },
-  suspended: { label: 'Ditangguhkan', color: '#8b5cf6' },
-  stop: { label: 'Berhenti', color: '#ef4444' },
-  blocked: { label: 'Diblokir', color: '#dc2626' },
-  expired: { label: 'Kedaluwarsa', color: '#64748b' },
-  disabled: { label: 'Nonaktif', color: '#94a3b8' },
+  active: { label: 'نشط', color: '#10b981' },
+  isolated: { label: 'معزول', color: '#f59e0b' },
+  suspended: { label: 'معلق', color: '#8b5cf6' },
+  stop: { label: 'متوقف', color: '#ef4444' },
+  blocked: { label: 'محظور', color: '#dc2626' },
+  expired: { label: 'منتهي الصلاحية', color: '#64748b' },
+  disabled: { label: 'غير نشط', color: '#94a3b8' },
 };
 
 const fmtIDR = (n: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(n);
@@ -62,10 +63,10 @@ interface RevenueTrendResponse {
 
 type TrendPeriod = 'months' | 7 | 30 | 90;
 const TREND_OPTIONS: { value: TrendPeriod; label: string }[] = [
-  { value: 7, label: '7 Hari' },
-  { value: 30, label: '30 Hari' },
-  { value: 90, label: '90 Hari' },
-  { value: 'months', label: '6 Bulan' },
+  { value: 7, label: '7 أيام' },
+  { value: 30, label: '30 يومًا' },
+  { value: 90, label: '90 يومًا' },
+  { value: 'months', label: '6 أشهر' },
 ];
 
 interface FreeradiusStatusResponse {
@@ -191,11 +192,7 @@ export default function AdminDashboard() {
   const [currentTime, setCurrentTime] = useState('');
   const [currentDate, setCurrentDate] = useState('');
 
-  const DAY_NAMES_ID = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
-  const MONTH_NAMES_ID_DATE = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-  function getIndonesianDate(d: Date): string {
-    return `${DAY_NAMES_ID[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTH_NAMES_ID_DATE[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-  }
+
   // Month filter for revenue stats
   const [dashboardMonth, setDashboardMonth] = useState<string>(() => formatWIB(nowWIB(), 'yyyy-MM'));
   const { t } = useTranslation();
@@ -233,7 +230,7 @@ export default function AdminDashboard() {
   const stats = dashboardQuery.data?.stats ?? null;
   const agentSales = dashboardQuery.data?.agentSales ?? [];
   const agentSalesTotal = dashboardQuery.data?.agentSalesTotal ?? { count: 0, revenue: 0 };
-  const periodLabel = dashboardQuery.data?.periodLabel ?? '';
+  const periodLabel = new Intl.DateTimeFormat('ar-YE-u-nu-latn-ca-gregory', { year: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${dashboardMonth}-01T00:00:00Z`));
   const analyticsData = analyticsQuery.data?.data ?? null;
   const loading = dashboardQuery.isPending;
   const analyticsLoading = analyticsQuery.isFetching;
@@ -246,12 +243,12 @@ export default function AdminDashboard() {
   useEffect(() => {
     const now0 = nowWIB();
     setCurrentTime(formatWIB(now0, 'HH:mm:ss'));
-    setCurrentDate(getIndonesianDate(now0));
+    setCurrentDate(arabicDashboardDate(now0, getCurrentTimezone()));
 
     const timeInterval = setInterval(() => {
       const now = nowWIB();
       setCurrentTime(formatWIB(now, 'HH:mm:ss'));
-      setCurrentDate(getIndonesianDate(now));
+      setCurrentDate(arabicDashboardDate(now, getCurrentTimezone()));
     }, 1000);
 
     return () => clearInterval(timeInterval);
@@ -301,42 +298,42 @@ export default function AdminDashboard() {
   // Sapaan: nama lengkap akun (bukan kata pertama saja, yang membuat
   // "Super Administrator" tampil sebagai "Super"), cadangan username.
   const sessionUser = session?.user as { name?: string | null; username?: string; role?: string } | undefined;
-  const displayName = sessionUser?.name?.trim() || sessionUser?.username || 'Admin';
+  const displayName = sessionUser?.name?.trim() || sessionUser?.username || 'الإدارة';
   const ROLE_LABEL: Record<string, string> = {
-    SUPER_ADMIN: 'Super Admin', FINANCE: 'Keuangan', CUSTOMER_SERVICE: 'Customer Service', TECHNICIAN: 'Teknisi', MARKETING: 'Marketing',
+    SUPER_ADMIN: 'مدير عام', FINANCE: 'المالية', CUSTOMER_SERVICE: 'خدمة العملاء', TECHNICIAN: 'فني', MARKETING: 'التسويق',
   };
   const roleLabel = sessionUser?.role ? ROLE_LABEL[sessionUser.role] ?? sessionUser.role : '';
   const hour = currentTime ? Number(currentTime.slice(0, 2)) : null;
-  const greeting = hour === null ? 'Selamat datang,'
-    : hour >= 4 && hour < 11 ? 'Selamat pagi,'
-    : hour >= 11 && hour < 15 ? 'Selamat siang,'
-    : hour >= 15 && hour < 18 ? 'Selamat sore,'
-    : 'Selamat malam,';
+  const greeting = hour === null ? 'مرحبًا،'
+    : hour >= 4 && hour < 11 ? 'صباح الخير،'
+    : hour >= 11 && hour < 15 ? 'طاب نهارك،'
+    : hour >= 15 && hour < 18 ? 'مساء الخير،'
+    : 'مساء الخير،';
 
   const quickActions: { label: string; href: string; icon: React.ReactElement<{ className?: string }>; tone: Tone; perm: string }[] = [
-    { label: 'Tambah Pelanggan', href: '/admin/pppoe/users/new', icon: <UserPlus />, tone: 'blue', perm: 'customers.create' },
-    { label: 'Tagihan', href: '/admin/invoices', icon: <FilePlus2 />, tone: 'violet', perm: 'invoices.view' },
-    { label: 'Pembayaran Manual', href: '/admin/manual-payments', icon: <CreditCard />, tone: 'emerald', perm: 'invoices.edit' },
-    { label: 'Registrasi Baru', href: '/admin/pppoe/registrations', icon: <ClipboardCheck />, tone: 'amber', perm: 'registrations.view' },
-    { label: 'Sesi PPPoE', href: '/admin/sessions/pppoe', icon: <Activity />, tone: 'sky', perm: 'sessions.view' },
-    { label: 'Monitoring OLT', href: '/admin/olt/monitoring', icon: <Server />, tone: 'blue', perm: 'network.view' },
-    { label: 'Tiket', href: '/admin/tickets', icon: <MessageSquare />, tone: 'amber', perm: 'customers.view' },
-    { label: 'Laporan', href: '/admin/laporan', icon: <BarChart3 />, tone: 'violet', perm: 'reports.view' },
+    { label: 'إضافة مشترك', href: '/admin/pppoe/users/new', icon: <UserPlus />, tone: 'blue', perm: 'customers.create' },
+    { label: 'الفواتير', href: '/admin/invoices', icon: <FilePlus2 />, tone: 'violet', perm: 'invoices.view' },
+    { label: 'المدفوعات اليدوية', href: '/admin/manual-payments', icon: <CreditCard />, tone: 'emerald', perm: 'invoices.edit' },
+    { label: 'طلبات التسجيل الجديدة', href: '/admin/pppoe/registrations', icon: <ClipboardCheck />, tone: 'amber', perm: 'registrations.view' },
+    { label: 'جلسات PPPoE', href: '/admin/sessions/pppoe', icon: <Activity />, tone: 'sky', perm: 'sessions.view' },
+    { label: 'مراقبة OLT', href: '/admin/olt/monitoring', icon: <Server />, tone: 'blue', perm: 'network.view' },
+    { label: 'التذاكر', href: '/admin/tickets', icon: <MessageSquare />, tone: 'amber', perm: 'customers.view' },
+    { label: 'التقارير', href: '/admin/laporan', icon: <BarChart3 />, tone: 'violet', perm: 'reports.view' },
   ];
   const visibleActions = quickActions.filter((a) => can(a.perm));
 
-  const refreshAll = () => { dashboardQuery.refetch(); analyticsQuery.refetch(); newCustomersQuery.refetch(); paymentActivityQuery.refetch(); };
+  const refreshAll = () => { dashboardQuery.refetch(); analyticsQuery.refetch(); newCustomersQuery.refetch(); paymentActivityQuery.refetch(); if (trendPeriod !== 'months') dailyTrendQuery.refetch(); if (can('settings.view')) radiusQuery.refetch(); };
   const isCurrentMonth = dashboardMonth >= formatWIB(nowWIB(), 'yyyy-MM');
 
   const methodTone: Record<PaymentActivity['methodLabel'], Tone> = {
     online: 'sky', collector: 'emerald', transfer: 'amber', admin: 'violet', other: 'slate',
   };
   const methodLabel: Record<PaymentActivity['methodLabel'], string> = {
-    online: 'Online', collector: 'Kolektor', transfer: 'Transfer', admin: 'Admin', other: 'Lainnya',
+    online: 'إلكتروني', collector: 'المحصل', transfer: 'تحويل', admin: 'الإدارة', other: 'أخرى',
   };
 
   return (
-    <div className="relative mx-auto w-full max-w-[1600px] space-y-5 pb-8">
+    <div dir="rtl" className="relative mx-auto w-full max-w-[1600px] space-y-5 pb-8">
       {/* Welcome */}
       <section className="ao-hero ao-card px-5 py-5 sm:px-6 sm:py-6">
         <div className="relative z-10 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
@@ -349,19 +346,19 @@ export default function AdminDashboard() {
                 {sessionUser?.username && <span className="font-mono">@{sessionUser.username}</span>}
               </p>
             )}
-            <p className="mt-1.5 text-sm text-muted-foreground">Kelola pelanggan, jaringan, tagihan, dan operasional ISP di satu tempat.</p>
+            <p className="mt-1.5 text-sm text-muted-foreground">إدارة المشتركين والشبكات والفواتير وعمليات مزود الإنترنت من مكان واحد.</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden />{currentDate}</span>
               <span aria-hidden>·</span><span className="tabular-nums" title={tzInfo.name}>{currentTime} {tzInfo.abbreviation}</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex h-11 items-center gap-1 rounded-xl border border-border bg-card px-1 shadow-[var(--ao-shadow-sm)]" role="group" aria-label="Periode">
+            <div className="flex h-11 items-center gap-1 rounded-xl border border-border bg-card px-1 shadow-[var(--ao-shadow-sm)]" role="group" aria-label="الفترة">
               <button onClick={() => shiftMonth(-1)} className="ao-focus flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground" aria-label={t('dashboard.prevMonth')}>
                 <ChevronLeft className="h-4 w-4" />
               </button>
               <span className="min-w-[132px] px-1 text-center text-sm">
-                <span className="text-muted-foreground">Periode: </span>
+                <span className="text-muted-foreground">الفترة: </span>
                 <span className="font-semibold text-foreground">{periodLabel || '…'}</span>
               </span>
               <button onClick={() => shiftMonth(1)} disabled={isCurrentMonth} className="ao-focus flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-30" aria-label={t('dashboard.nextMonth')}>
@@ -380,13 +377,19 @@ export default function AdminDashboard() {
         </div>
       </section>
 
+      {(dashboardQuery.isError || analyticsQuery.isError || newCustomersQuery.isError || paymentActivityQuery.isError) && (
+        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">
+          تعذر تحديث بعض بيانات لوحة التحكم. قد تكون النتائج قديمة أو غير متاحة.
+          <button type="button" onClick={refreshAll} className="ms-2 font-semibold underline">إعادة المحاولة</button>
+        </div>
+      )}
       {/* Key metrics */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-5">
-        <StatCard title="Total Pelanggan" value={stats?.totalPppoeUsers.toLocaleString('id-ID') ?? '—'} icon={<Users />} tone="blue" href="/admin/pppoe/users" loading={loading} hint="Semua pelanggan PPPoE" />
-        <StatCard title="Pelanggan Aktif" value={stats?.activePppoeUsers.toLocaleString('id-ID') ?? '—'} icon={<Wifi />} tone="emerald" loading={loading} hint="Status PPPoE aktif" />
-        <StatCard title="Tagihan Belum Dibayar" value={stats?.unpaidInvoicesCount.toLocaleString('id-ID') ?? '—'} icon={<Receipt />} tone="red" href="/admin/invoices" loading={loading} hint="Pending dan lewat jatuh tempo" />
-        <StatCard title="Pendapatan" value={stats ? fmtIDR(totalMonthRevenue) : '—'} icon={<TrendingUp />} tone="violet" loading={loading} hint={`Invoice + voucher · ${period}`} className="order-last col-span-2 lg:order-none lg:col-span-1" />
-        <StatCard title="Registrasi Menunggu" value={stats?.newRegistrations.toLocaleString('id-ID') ?? '—'} icon={<UserPlus />} tone="amber" href="/admin/pppoe/registrations" loading={loading} hint="Registrasi online baru" />
+        <StatCard title="إجمالي المشتركين" value={stats?.totalPppoeUsers.toLocaleString('id-ID') ?? '—'} icon={<Users />} tone="blue" href="/admin/pppoe/users" loading={loading} hint="جميع مشتركي PPPoE" />
+        <StatCard title="المشتركون النشطون" value={stats?.activePppoeUsers.toLocaleString('id-ID') ?? '—'} icon={<Wifi />} tone="emerald" loading={loading} hint="اشتراكات PPPoE النشطة" />
+        <StatCard title="الفواتير غير المسددة" value={stats?.unpaidInvoicesCount.toLocaleString('id-ID') ?? '—'} icon={<Receipt />} tone="red" href="/admin/invoices" loading={loading} hint="معلقة ومتأخرة عن الاستحقاق" />
+        <StatCard title="الإيرادات" value={stats ? fmtIDR(totalMonthRevenue) : '—'} icon={<TrendingUp />} tone="violet" loading={loading} hint={`الفواتير + الكروت · ${period}`} className="order-last col-span-2 lg:order-none lg:col-span-1" />
+        <StatCard title="طلبات التسجيل المعلقة" value={stats?.newRegistrations.toLocaleString('id-ID') ?? '—'} icon={<UserPlus />} tone="amber" href="/admin/pppoe/registrations" loading={loading} hint="طلبات التسجيل الإلكترونية الجديدة" />
       </div>
 
       {/* Secondary metrics */}
@@ -397,7 +400,7 @@ export default function AdminDashboard() {
           <MiniStat label={t('dashboard.unusedVouchers')} value={stats.unusedVouchers.toLocaleString('id-ID')} icon={<Ticket />} tone="blue" />
           <MiniStat label={t('dashboard.isolatedCustomers')} value={stats.isolatedCount.toLocaleString('id-ID')} icon={<ShieldBan />} tone="amber" />
           <MiniStat label={t('dashboard.suspendedCustomers')} value={stats.suspendedCount.toLocaleString('id-ID')} icon={<UserX />} tone="red" />
-          <MiniStat label={`${t('dashboard.invoiceRevenue')} hari ini`} value={`${stats.invoiceRevenueTodayFormatted} (${stats.invoiceCountToday})`} icon={<DollarSign />} tone="emerald" />
+          <MiniStat label={`${t('dashboard.invoiceRevenue')} اليوم`} value={`${stats.invoiceRevenueTodayFormatted} (${stats.invoiceCountToday})`} icon={<DollarSign />} tone="emerald" />
         </div>
       )}
 
@@ -405,12 +408,12 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-3">
         <SectionCard
           className="xl:col-span-2"
-          title="Tren Keuangan"
-          description={trendPeriod === 'months' ? 'Pemasukan dan pengeluaran 6 bulan terakhir' : `Pemasukan dan pengeluaran ${trendPeriod} hari terakhir`}
+          title="الاتجاهات المالية"
+          description={trendPeriod === 'months' ? 'الإيرادات والمصروفات خلال آخر 6 أشهر' : `الإيرادات والمصروفات خلال آخر ${trendPeriod} يومًا`}
           icon={<LineChartIcon />}
           tone="blue"
           action={
-            <div className="flex rounded-xl border border-border bg-muted/60 p-0.5" role="tablist" aria-label="Periode tren">
+            <div className="flex rounded-xl border border-border bg-muted/60 p-0.5" role="tablist" aria-label="فترة الرسم البياني">
               {TREND_OPTIONS.map((o) => (
                 <button
                   key={String(o.value)}
@@ -438,7 +441,7 @@ export default function AdminDashboard() {
                     <p className="text-base font-semibold tabular-nums text-foreground">{stats.voucherRevenueFormatted}</p>
                   </div>
                   <div>
-                    <p className="text-xs text-muted-foreground">Omzet sepanjang waktu</p>
+                    <p className="text-xs text-muted-foreground">إجمالي الإيرادات منذ البداية</p>
                     <p className="text-base font-semibold tabular-nums text-foreground">{stats.totalAllTimeRevenueFormatted}</p>
                   </div>
                 </div>
@@ -449,7 +452,7 @@ export default function AdminDashboard() {
             <>
               <div className="mb-3 flex flex-wrap items-end gap-x-6 gap-y-2">
                 <div>
-                  <p className="text-xs text-muted-foreground">Pemasukan {trendPeriod} hari</p>
+                  <p className="text-xs text-muted-foreground">الإيرادات خلال {trendPeriod} يومًا</p>
                   <div className="flex items-center gap-2">
                     <p className="text-xl font-bold tabular-nums text-foreground sm:text-2xl">{daily ? fmtIDR(daily.totals.income) : '—'}</p>
                     {incomeChange !== null && (
@@ -458,15 +461,15 @@ export default function AdminDashboard() {
                       </StatusPill>
                     )}
                   </div>
-                  {incomeChange !== null && <p className="text-xs text-muted-foreground">dibanding {trendPeriod} hari sebelumnya</p>}
+                  {incomeChange !== null && <p className="text-xs text-muted-foreground">مقارنةً بـ {trendPeriod} يومًا السابقة</p>}
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">Pengeluaran {trendPeriod} hari</p>
+                  <p className="text-xs text-muted-foreground">المصروفات خلال {trendPeriod} يومًا</p>
                   <p className="text-base font-semibold tabular-nums text-foreground">{daily ? fmtIDR(daily.totals.expense) : '—'}</p>
                 </div>
               </div>
               {dailyTrendQuery.isError ? (
-                <EmptyState compact icon={<LineChartIcon />} title="Tren harian belum tersedia" description="Perbarui server agar data harian bisa dimuat." />
+                <EmptyState compact icon={<LineChartIcon />} title="الاتجاهات اليومية غير متاحة" description="تحقق من تحديث الخادم وتحميل البيانات اليومية." />
               ) : (
                 <RevenueTrendChart data={daily?.series ?? []} xKey="label" loading={dailyTrendQuery.isPending} height={250} />
               )}
@@ -474,28 +477,28 @@ export default function AdminDashboard() {
           )}
         </SectionCard>
 
-        <SectionCard title={t('dashboard.customerStatus')} description="Distribusi status layanan pelanggan" icon={<PieChartIcon />} tone="violet">
-          <StatusDonut data={statusData} loading={analyticsLoading && statusData.length === 0} height={168} centerLabel="Pelanggan" colors={statusColors} />
+        <SectionCard title={t('dashboard.customerStatus')} description="توزيع حالات اشتراكات المشتركين" icon={<PieChartIcon />} tone="violet">
+          <StatusDonut data={statusData} loading={analyticsLoading && statusData.length === 0} height={168} centerLabel="المشتركون" colors={statusColors} />
         </SectionCard>
       </div>
 
       {/* Network + payments + due soon */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3">
-        <SectionCard title="Ringkasan Jaringan" description="Kondisi layanan dari data sesi dan RADIUS" icon={<Network />} tone="sky">
+        <SectionCard title="ملخص الشبكة" description="حالة الخدمة من بيانات الجلسات وRADIUS" icon={<Network />} tone="sky">
           <ul className="divide-y divide-border">
             <li className="flex items-center gap-3 py-2.5 first:pt-0">
               <span className="ao-tone-sky ao-tone-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"><Activity className="h-4 w-4" /></span>
-              <span className="flex-1 text-sm font-medium text-foreground">Sesi PPPoE</span>
-              <span className="text-sm tabular-nums text-muted-foreground">{stats?.activeSessionsPPPoE.toLocaleString('id-ID') ?? '—'} online</span>
+              <span className="flex-1 text-sm font-medium text-foreground">جلسات PPPoE</span>
+              <span className="text-sm tabular-nums text-muted-foreground">{stats?.activeSessionsPPPoE.toLocaleString('id-ID') ?? '—'} متصل</span>
             </li>
             <li className="flex items-center gap-3 py-2.5">
               <span className="ao-tone-sky ao-tone-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"><Wifi className="h-4 w-4" /></span>
-              <span className="flex-1 text-sm font-medium text-foreground">Sesi Hotspot</span>
-              <span className="text-sm tabular-nums text-muted-foreground">{stats?.activeSessionsHotspot.toLocaleString('id-ID') ?? '—'} online</span>
+              <span className="flex-1 text-sm font-medium text-foreground">جلسات الهوتسبوت</span>
+              <span className="text-sm tabular-nums text-muted-foreground">{stats?.activeSessionsHotspot.toLocaleString('id-ID') ?? '—'} متصل</span>
             </li>
             <li className="flex items-center gap-3 py-2.5">
               <span className="ao-tone-amber ao-tone-icon flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"><ShieldBan className="h-4 w-4" /></span>
-              <span className="flex-1 text-sm font-medium text-foreground">Pelanggan terisolir</span>
+              <span className="flex-1 text-sm font-medium text-foreground">المشتركون المعزولون</span>
               <span className="text-sm tabular-nums text-muted-foreground">{stats?.isolatedCount.toLocaleString('id-ID') ?? '—'}</span>
             </li>
             {can('settings.view') && (
@@ -505,9 +508,9 @@ export default function AdminDashboard() {
                 {radiusQuery.isPending ? (
                   <span className="h-5 w-16 animate-pulse rounded-full bg-muted" />
                 ) : radius ? (
-                  <StatusPill tone={radius.running ? 'emerald' : 'red'}>{radius.running ? 'Berjalan' : 'Berhenti'}</StatusPill>
+                  <StatusPill tone={radius.running ? 'emerald' : 'red'}>{radius.running ? 'يعمل' : 'متوقف'}</StatusPill>
                 ) : (
-                  <StatusPill tone="slate">Tidak diketahui</StatusPill>
+                  <StatusPill tone="slate">غير معروف</StatusPill>
                 )}
               </li>
             )}
@@ -541,7 +544,7 @@ export default function AdminDashboard() {
                     <p className="truncate text-sm font-medium text-foreground">{activity.customerName}</p>
                     <p className="truncate text-xs text-muted-foreground">{methodLabel[activity.methodLabel]} · {activity.actorLabel}</p>
                   </div>
-                  <div className="shrink-0 text-right">
+                  <div className="shrink-0 text-end">
                     <p className="text-sm font-semibold tabular-nums text-foreground">{fmtIDR(activity.amount)}</p>
                     <p className="text-xs tabular-nums text-muted-foreground">{formatWIB(new Date(activity.paidAt), 'dd MMM, HH:mm')}</p>
                   </div>
@@ -553,24 +556,24 @@ export default function AdminDashboard() {
 
         <SectionCard
           className="lg:col-span-2 xl:col-span-1"
-          title="Perlu Tindakan"
-          description={stats?.upcomingInvoices?.length ? `${stats.upcomingInvoices.length} pelanggan (H-7 s/d jatuh tempo)` : 'Pelanggan dengan tagihan mendekati jatuh tempo'}
+          title="تحتاج إلى إجراء"
+          description={stats?.upcomingInvoices?.length ? `${stats.upcomingInvoices.length} مشتركًا (خلال 7 أيام حتى الاستحقاق)` : 'المشتركون الذين اقترب موعد استحقاق فواتيرهم'}
           icon={<CalendarClock />}
           tone="red"
-          action={<Link href="/admin/invoices" className="ao-focus rounded text-xs font-semibold text-primary hover:underline dark:text-[#a5b4fc]">Lihat semua</Link>}
+          action={<Link href="/admin/invoices" className="ao-focus rounded text-xs font-semibold text-primary hover:underline dark:text-brand-300">عرض الكل</Link>}
           bodyClassName="pt-2 sm:pt-2"
         >
           {!stats ? (
             <SkeletonRows rows={4} />
           ) : stats.upcomingInvoices.length === 0 ? (
-            <EmptyState compact icon={<CheckCircle2 />} title="Tidak ada tagihan mendekati jatuh tempo" />
+            <EmptyState compact icon={<CheckCircle2 />} title="لا توجد فواتير قريبة الاستحقاق" />
           ) : (
             <ul className="-mx-1 max-h-[296px] divide-y divide-border overflow-y-auto px-1">
               {stats.upcomingInvoices.map((inv) => {
                 const isOverdue = inv.status === 'OVERDUE';
                 const isUrgent = !isOverdue && inv.daysUntilDue <= 3;
                 const tone: Tone = isOverdue ? 'red' : isUrgent ? 'amber' : 'slate';
-                const labelText = isOverdue ? `Terlambat ${Math.abs(inv.daysUntilDue)} hari` : inv.daysUntilDue === 0 ? 'Hari ini' : `${inv.daysUntilDue} hari lagi`;
+                const labelText = isOverdue ? `متأخرة ${Math.abs(inv.daysUntilDue)} يومًا` : inv.daysUntilDue === 0 ? 'اليوم' : `متبقي ${inv.daysUntilDue} يومًا`;
                 return (
                   <li key={inv.invoiceNumber} className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
@@ -590,9 +593,9 @@ export default function AdminDashboard() {
       </div>
 
       {/* Quick actions */}
-        <SectionCard title="Aksi Cepat" description="Menu yang sering dipakai" icon={<Zap />} tone="amber">
+        <SectionCard title="إجراءات سريعة" description="الوظائف الأكثر استخدامًا" icon={<Zap />} tone="amber">
           {visibleActions.length === 0 ? (
-            <EmptyState compact icon={<Zap />} title="Belum ada aksi untuk akun ini" />
+            <EmptyState compact icon={<Zap />} title="لا توجد إجراءات متاحة لهذا الحساب" />
           ) : (
             <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 xl:grid-cols-8">
               {visibleActions.map((a) => <QuickActionCard key={a.href} label={a.label} href={a.href} icon={a.icon} tone={a.tone} />)}
@@ -620,8 +623,8 @@ export default function AdminDashboard() {
                   <li key={agent.agentId} className="flex items-center gap-3 py-2.5">
                     <span className="ao-gradient-primary flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-xs font-bold text-white">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{agent.agentName}</span>
-                    <span className="w-16 text-right text-sm tabular-nums text-muted-foreground">{agent.sold.toLocaleString('id-ID')}</span>
-                    <span className="w-28 text-right text-sm font-semibold tabular-nums text-foreground">{fmtIDR(agent.revenue)}</span>
+                    <span className="w-16 text-end text-sm tabular-nums text-muted-foreground">{agent.sold.toLocaleString('id-ID')}</span>
+                    <span className="w-28 text-end text-sm font-semibold tabular-nums text-foreground">{fmtIDR(agent.revenue)}</span>
                   </li>
                 ))}
               </ul>
@@ -647,10 +650,10 @@ export default function AdminDashboard() {
             <EmptyState compact icon={<UserPlus />} title={t('dashboard.noNewCustomers')} />
           ) : (
             <div className="overflow-x-auto">
-              <table className="ao-table w-full text-left">
+              <table className="ao-table w-full text-start">
                 <thead>
                   <tr className="border-y border-border">
-                    {[t('dashboard.customerName'), 'Username', t('dashboard.package'), 'Area', t('dashboard.registeredAt'), 'Status'].map((h) => (
+                    {[t('dashboard.customerName'), 'اسم المستخدم', t('dashboard.package'), 'المنطقة', t('dashboard.registeredAt'), 'الحالة'].map((h) => (
                       <th key={h} className="whitespace-nowrap px-4 py-2.5 sm:px-5">{h}</th>
                     ))}
                   </tr>

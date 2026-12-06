@@ -25,7 +25,8 @@ import { registerGlobalToast, registerGlobalConfirm } from '@/lib/sweetalert';
 import { formatInTimeZone } from 'date-fns-tz';
 import { getCurrentTimezone } from '@/lib/timezone';
 import { UpdateAvailableDialog } from '@/components/admin/UpdateAvailableDialog';
-import { id as localeId } from 'date-fns/locale';
+import { ar as localeId } from 'date-fns/locale';
+import { displayCompanyName } from '@/lib/hadramout-display-brand';
 
 interface MenuItem {
   titleKey: string;
@@ -1104,15 +1105,15 @@ function AdminLayoutContent({
           <div className={cn('flex-shrink-0 flex items-center gap-3 px-4 pt-4 pb-3', isCollapsed && 'lg:justify-center lg:px-2')}>
             {company.logo ? (
               <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-sidebar-border bg-white p-1">
-                <Image unoptimized src={company.logo} alt={company.name || 'شعار الشركة'} width={44} height={44} className="max-h-full max-w-full h-auto w-auto object-contain" />
+                <Image unoptimized src={company.logo} alt={displayCompanyName(company.name)} width={44} height={44} className="max-h-full max-w-full h-auto w-auto object-contain" />
               </div>
             ) : (
               <div className="ao-gradient-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-lg font-bold text-white shadow-sm">
-                {company.name?.charAt(0) || 'ح'}
+                {displayCompanyName(company.name).charAt(0)}
               </div>
             )}
             <div className={cn('min-w-0 flex-1', isCollapsed && 'lg:hidden')}>
-              <p className="truncate text-[15px] font-bold leading-tight text-foreground">{company.name || 'حضرموت رايدوس'}</p>
+              <p className="truncate text-[15px] font-bold leading-tight text-foreground">{displayCompanyName(company.name)}</p>
               <p className="truncate text-xs text-muted-foreground">{t('common.billingSystem')}</p>
             </div>
             <button
@@ -1200,7 +1201,7 @@ function AdminLayoutContent({
 
             {/* Breadcrumb (desktop) / company name (mobile) */}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-foreground sm:hidden">{company.name}</p>
+              <p className="truncate text-sm font-semibold text-foreground sm:hidden">{displayCompanyName(company.name)}</p>
               <nav aria-label="مسار التنقل" className="hidden min-w-0 sm:block">
                 <ol className="flex min-w-0 items-center gap-1.5 text-sm">
                   <li className="shrink-0"><Link href="/admin" className="ao-focus rounded text-muted-foreground hover:text-foreground">الإدارة</Link></li>
