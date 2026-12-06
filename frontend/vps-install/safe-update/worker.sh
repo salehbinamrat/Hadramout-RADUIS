@@ -126,11 +126,7 @@ as_app git -C "$APP" diff --quiet HEAD --
 as_app git -C "$APP" diff --cached --quiet
 LOCAL=$(as_app git -C "$APP" rev-parse HEAD)
 [[ "$LOCAL" =~ ^[a-f0-9]{40}$ ]] && [ "$LOCAL" != "$TARGET" ] || false
-origin=$(as_app git -C "$APP" remote get-url --all origin)
-case "$origin" in
-  https://github.com/salehbinamrat/Hadramout-RADUIS|https://github.com/salehbinamrat/Hadramout-RADUIS.git|git@github.com:salehbinamrat/Hadramout-RADUIS|git@github.com:salehbinamrat/Hadramout-RADUIS.git|ssh://git@github.com/salehbinamrat/Hadramout-RADUIS|ssh://git@github.com/salehbinamrat/Hadramout-RADUIS.git) ;;
-  *) false;;
-esac
+as_app bash "$LIB/check-origin.sh" "$APP"
 # Unsupported layouts fail closed. Preserve existing .env, ecosystem, and known persistent paths.
 DB=$(as_app node -e 'const fs=require("node:fs"),u=require("node:util");const e=u.parseEnv(fs.readFileSync(process.argv[1],"utf8"));const d=new URL(e.DATABASE_URL);if(d.protocol!=="mysql:"||!["localhost","127.0.0.1"].includes(d.hostname)||!["","3306"].includes(d.port)||d.searchParams.has("socket")||!/^\/[A-Za-z0-9_]+$/.test(d.pathname))process.exit(1);if(e.UPLOAD_DIR&&e.UPLOAD_DIR!=="/var/data/salfanet/uploads")process.exit(1);process.stdout.write(d.pathname.slice(1))' "$APP/.env")
 [[ "$DB" =~ ^[A-Za-z0-9_]+$ ]]

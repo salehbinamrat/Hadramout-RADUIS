@@ -113,6 +113,8 @@ test('admin and terminal use one supervisor; no unsafe reset or raw logs',()=>{
   assert.ok(worker.indexOf('health "$TARGET"')<worker.indexOf('status done complete'));
   assert.ok(worker.includes('diff --quiet "$LOCAL" "$TARGET" -- backend/prisma'));
   assert.ok(worker.includes('db-backup-verify.sh'));
+  assert.ok(worker.includes('as_app bash "$LIB/check-origin.sh" "$APP"'));
+  assert.ok(worker.indexOf('as_app bash "$LIB/check-origin.sh" "$APP"') < worker.indexOf('step verify'));
   assert.ok(worker.includes('swap.journal'));
   assert.ok(worker.includes('flock -n 8'));
   assert.ok(panel.includes('targetCommit:confirmed.commit,archiveSha256:confirmed.archiveSha256'));
