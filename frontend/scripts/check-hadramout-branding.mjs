@@ -126,14 +126,27 @@ for (const [path, expected] of [
 }
 
 
-test('Collector reuses the root variable font without a second Google font import', () => {
+test('Root and collector share bundled licensed typography without Google font compilation', () => {
   const root = read('frontend/src/app/layout.tsx');
   const collector = read('frontend/src/app/collector/(portal)/layout.tsx');
-  assert.match(root, /Plus_Jakarta_Sans\(\{[\s\S]*?weight: "variable"/);
+  const css = read('frontend/src/app/globals.css');
+  assert.ok(!root.includes('next/font/google'));
   assert.ok(!collector.includes('next/font/google'));
   assert.ok(collector.includes('className="font-sans"'));
   assert.ok(collector.includes('<CollectorPortalLayout>{children}</CollectorPortalLayout>'));
-  assert.ok(read('frontend/src/app/globals.css').includes('--font-sans: var(--font-jakarta)'));
+  assert.ok(root.includes('className="antialiased"'));
+  assert.ok(css.includes('--font-sans: var(--font-jakarta)'));
+  assert.ok(css.includes('src: url("./fonts/PlusJakartaSans-Variable.ttf") format("truetype");'));
+  assert.ok(css.includes('font-weight: 200 800;'));
+  assert.ok(css.includes('--font-geist-sans: Tahoma, Arial;'));
+  assert.ok(css.includes('--font-geist-mono: ui-monospace'));
+  assert.ok(!/fonts\.googleapis\.com|fonts\.gstatic\.com/.test(css));
+  const bytes = path => readFileSync(new URL('../../' + path, import.meta.url));
+  const bundled = bytes('frontend/src/app/fonts/PlusJakartaSans-Variable.ttf');
+  assert.ok(bundled.length > 10000);
+  assert.deepEqual(bundled, bytes('mobile/admin_app/assets/fonts/PlusJakartaSans-Variable.ttf'));
+  assert.deepEqual(bytes('frontend/src/app/fonts/OFL.txt'), bytes('mobile/admin_app/assets/fonts/OFL.txt'));
+  assert.match(read('frontend/src/app/fonts/OFL.txt'), /SIL OPEN FONT LICENSE/);
 });
 
  
