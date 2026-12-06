@@ -2,7 +2,7 @@
 
 export const dynamic = 'force-dynamic';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useToast } from '@/components/cyberpunk/CyberToast';
@@ -40,7 +40,9 @@ export default function TechnicianDashboardPage() {
   const [showMyTasks, setShowMyTasks] = useState(false);
   const [ticketsError, setTicketsError] = useState<string | null>(null);
 
+  const requestRef = useRef(0);
   const loadTickets = async () => {
+    const request = ++requestRef.current;
     setLoading(true);
     setTicketsError(null);
     try {
@@ -49,11 +51,13 @@ export default function TechnicianDashboardPage() {
       if (filterPriority) params.append('priority', filterPriority);
       if (showMyTasks) params.append('mine', 'true');
       const data = await apiAdmin<{ tickets: Ticket[] }>(`/api/technician/tickets?${params}`);
-      setTickets(data.tickets || []);
+      if (request !== requestRef.current) return;
+      if (!Array.isArray(data.tickets)) throw new Error('استجابة قائمة المهام غير صالحة');
+      setTickets(data.tickets);
     } catch (e: unknown) {
-      setTicketsError(e instanceof Error ? e.message : 'Gagal memuat daftar tugas');
+      if (request === requestRef.current) setTicketsError(e instanceof Error ? e.message : 'تعذر تحميل قائمة المهام');
     } finally {
-      setLoading(false);
+      if (request === requestRef.current) setLoading(false);
     }
   };
 
@@ -67,13 +71,13 @@ export default function TechnicianDashboardPage() {
         method: 'PATCH',
         body: JSON.stringify({ ticketId, action, status }),
       });
-      addToast({ type: 'success', title: 'Berhasil' });
+      addToast({ type: 'success', title: 'تم بنجاح' });
       loadTickets();
     } catch (error) {
       if (error instanceof ApiError) {
-        addToast({ type: 'error', title: error.message || 'Gagal melakukan aksi' });
+        addToast({ type: 'error', title: error.message || 'تعذر تنفيذ الإجراء' });
       } else {
-        addToast({ type: 'error', title: 'Gagal melakukan aksi' });
+        addToast({ type: 'error', title: 'تعذر تنفيذ الإجراء' });
       }
     } finally {
       setActionLoading(null);
@@ -100,13 +104,22 @@ export default function TechnicianDashboardPage() {
     }
   };
 
+  const getPriorityLabel = (p: string) => {
+    switch (p) {
+      case 'URGENT': return t('technician.priorityUrgent');
+      case 'HIGH': return t('technician.priorityHigh');
+      case 'MEDIUM': return t('technician.priorityMedium');
+      case 'LOW': return t('technician.priorityLow');
+      default: return p;
+    }
+  };
   const getStatusLabel = (s: string) => {
     switch (s) {
-      case 'RESOLVED': return 'Selesai';
-      case 'CLOSED': return 'Ditutup';
-      case 'IN_PROGRESS': return 'Dikerjakan';
-      case 'WAITING_CUSTOMER': return 'Menunggu Pelanggan';
-      case 'OPEN': return 'Terbuka';
+      case 'RESOLVED': return 'تم الحل';
+      case 'CLOSED': return 'مغلقة';
+      case 'IN_PROGRESS': return 'قيد المعالجة';
+      case 'WAITING_CUSTOMER': return 'بانتظار المشترك';
+      case 'OPEN': return 'مفتوحة';
       default: return s;
     }
   };
@@ -133,11 +146,11 @@ export default function TechnicianDashboardPage() {
         <Filter className="w-4 h-4 text-muted-foreground" />
         <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="min-h-10 px-3 py-2 bg-card border border-border rounded-[10px] text-sm text-foreground hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15">
           <option value="">{t('technician.allStatus')}</option>
-          <option value="OPEN">Terbuka</option>
-          <option value="IN_PROGRESS">Dikerjakan</option>
-          <option value="WAITING_CUSTOMER">Menunggu Pelanggan</option>
-          <option value="RESOLVED">Selesai</option>
-          <option value="CLOSED">Ditutup</option>
+          <option value="OPEN">مفتوحة</option>
+          <option value="IN_PROGRESS">قيد المعالجة</option>
+          <option value="WAITING_CUSTOMER">بانتظار المشترك</option>
+          <option value="RESOLVED">تم الحل</option>
+          <option value="CLOSED">مغلقة</option>
         </select>
         <select value={filterPriority} onChange={(e) => setFilterPriority(e.target.value)} className="min-h-10 px-3 py-2 bg-card border border-border rounded-[10px] text-sm text-foreground hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15">
           <option value="">{t('technician.allPriority')}</option>
@@ -150,7 +163,7 @@ export default function TechnicianDashboardPage() {
           <input type="checkbox" checked={showMyTasks} onChange={(e) => setShowMyTasks(e.target.checked)} className="w-4 h-4 rounded border-border bg-input text-brand-500 focus:ring-brand-500/50" />
           <span className="text-xs text-muted-foreground">{t('technician.myTasksOnly')}</span>
         </label>
-        <button onClick={loadTickets} className="ml-auto flex h-10 w-10 items-center justify-center bg-card border border-border text-muted-foreground rounded-xl hover:border-primary/40 hover:text-primary transition-colors" title="Perbarui Data" aria-label="Perbarui data">
+        <button onClick={loadTickets} className="ml-auto flex h-10 w-10 items-center justify-center bg-card border border-border text-muted-foreground rounded-xl hover:border-primary/40 hover:text-primary transition-colors" title="تحديث البيانات" aria-label="تحديث البيانات">
           <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
         </button>
       </div>
@@ -163,10 +176,10 @@ export default function TechnicianDashboardPage() {
       ) : ticketsError ? (
         <div className="text-center py-20 text-destructive">
           <AlertTriangle className="w-12 h-12 mx-auto mb-3 opacity-50" />
-          <h3 className="text-base font-bold mb-1">Gagal memuat tugas</h3>
+          <h3 className="text-base font-bold mb-1">تعذر تحميل المهام</h3>
           <p className="text-xs text-muted-foreground mb-4">{ticketsError}</p>
           <button onClick={loadTickets} className="px-4 py-2 rounded-xl bg-destructive text-white text-sm font-semibold hover:brightness-110">
-            Coba Lagi
+            إعادة المحاولة
           </button>
         </div>
       ) : tickets.length === 0 ? (
@@ -190,18 +203,18 @@ export default function TechnicianDashboardPage() {
                   <h3 className="text-sm font-bold text-foreground">{ticket.subject}</h3>
                   <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                     <User className="w-3 h-3" /> {ticket.customerName}
-                    <Phone className="w-3 h-3 ml-1" /> {ticket.customerPhone}
+                    <Phone className="w-3 h-3 ml-1" /> <bdi dir="ltr">{ticket.customerPhone}</bdi>
                   </p>
                 </div>
                 <div className="flex gap-1.5 flex-wrap">
-                  <span className={`px-2 py-0.5 text-[11px] font-bold rounded-lg border ${getPriorityColor(ticket.priority)}`}>{ticket.priority}</span>
+                  <span className={`px-2 py-0.5 text-[11px] font-bold rounded-lg border ${getPriorityColor(ticket.priority)}`}>{getPriorityLabel(ticket.priority)}</span>
                   <span className={`px-2 py-0.5 text-[11px] font-bold rounded-lg border ${getStatusColor(ticket.status)}`}>{getStatusLabel(ticket.status)}</span>
                 </div>
               </div>
 
               {ticket._count && ticket._count.messages > 0 && (
                 <p className="text-xs text-muted-foreground/70 mb-3 flex items-center gap-1">
-                  <MessageSquare className="w-3 h-3" /> {ticket._count.messages} pesan
+                  <MessageSquare className="w-3 h-3" /> الرسائل: {ticket._count.messages}
                 </p>
               )}
 
@@ -221,7 +234,7 @@ export default function TechnicianDashboardPage() {
                   className="flex items-center gap-1.5 px-3 py-2 bg-muted text-muted-foreground text-xs font-bold rounded-xl hover:bg-accent transition"
                 >
                   <MessageSquare className="w-3.5 h-3.5" />
-                  Buka Tiket
+                  فتح التذكرة
                 </Link>
               </div>
             </div>
