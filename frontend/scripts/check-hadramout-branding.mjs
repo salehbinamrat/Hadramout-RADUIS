@@ -1131,3 +1131,105 @@ test('Arabic GenieACS page guides retain structure and protocol identifiers', ()
   for (const term of ['TR-069', 'SSID', 'RX power', 'JSON', '_id', 'JavaScript', 'cwmp.realm', 'NBI API', '7557', 'Generate VP', 'Sync All']) assert.ok(block.includes(term), term);
   assert.ok(block.includes('لا تفتح منفذ NBI على الإنترنت دون تقييد الوصول'));
 });
+
+
+test('Arabic fiber infrastructure guides preserve structure and equipment identifiers', () => {
+  const source = read('frontend/src/lib/guides/admin-guides.ts');
+  for (const guide of [
+  {
+    "path": "/admin/network/unified-map",
+    "title": "خريطة الشبكة",
+    "steps": 4,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/infrastruktur",
+    "title": "البنية التحتية للشبكة",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/diagrams",
+    "title": "مخططات المقسمات الضوئية",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/trace",
+    "title": "تتبع مسار الشبكة",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/odcs",
+    "title": "خزائن التوزيع الضوئي (ODC)",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/odps",
+    "title": "نقاط التوزيع الضوئي (ODP)",
+    "steps": 3,
+    "notes": 1,
+    "labels": 1
+  },
+  {
+    "path": "/admin/network/customers",
+    "title": "ربط المشتركين بمنافذ ODP",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/fiber-cables",
+    "title": "كابلات الألياف الضوئية",
+    "steps": 3,
+    "notes": 1,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/fiber-cores",
+    "title": "أنوية الألياف الضوئية",
+    "steps": 2,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/splice-points",
+    "title": "نقاط لحام الألياف",
+    "steps": 3,
+    "notes": 0,
+    "labels": 0
+  },
+  {
+    "path": "/admin/network/fiber-joint-closures",
+    "title": "علب وصل الألياف (Joint Closure)",
+    "steps": 1,
+    "notes": 0,
+    "labels": 0
+  }
+]) {
+    const start = source.indexOf("    path: '" + guide.path + "',", source.indexOf('export const GUIDES:'));
+    assert.ok(start >= 0, guide.path);
+    const block = source.slice(start, source.indexOf('\n  },', start));
+    assert.ok(block.includes("title: '" + guide.title + "'"), guide.path);
+    for (const key of ['steps', 'notes']) {
+      const match = block.match(new RegExp(key + ':\\s*\\[([\\s\\S]*?)\\]'));
+      const values = match ? Array.from(match[1].matchAll(/'([^']*)'/g), m => m[1]) : [];
+      assert.equal(values.length, guide[key], guide.path + ' ' + key);
+      for (const value of values) assert.ok(/[\u0600-\u06ff]/.test(value), guide.path + ' ' + key);
+    }
+    assert.equal((block.match(/label: /g) || []).length, guide.labels, guide.path);
+  }
+  const start = source.indexOf("    path: '/admin/network/unified-map',");
+  const end = source.indexOf("    path: '/admin/tickets',", start);
+  const block = source.slice(start, end);
+  for (const term of ['OLT', 'OTB', 'ODC', 'ODP', 'JC', 'PON', '12', '144', 'Assign', 'Release', 'Reserve', 'pigtail']) assert.ok(block.includes(term), term);
+  assert.ok(block.includes('يؤدي حذف الكابل إلى حذف أنابيبه وأنويته أيضًا'));
+  assert.ok(block.includes('لا يمكن حذف ODP'));
+});
