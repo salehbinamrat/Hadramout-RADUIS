@@ -1789,3 +1789,14 @@ test('thermal voucher print supports Arabic RTL, both widths, literal codes and 
     else globalThis.window = previousWindow;
   }
 });
+
+
+test('Arabic agent support preserves ticket contracts, GPS consent and closed reply protection', () => {
+  const page = read('frontend/src/app/agent/tickets/page.tsx');
+  for (const term of ['تذاكر الشكاوى والأعطال', 'الموضوع والوصف مطلوبان.', 'بانتظار المشترك', 'إرسال التذكرة', 'إرسال الرد', 'statusLabel[ticket.status]', "priority: 'MEDIUM'", "params.append('status', status)", '/api/agent/tickets', '/api/tickets/categories', 'body: JSON.stringify({ ...form, description: finalDescription })', 'body: JSON.stringify({ message: msg })', 'navigator.geolocation.getCurrentPosition(', 'onClick={handleGetGPS}', 'pos.coords.latitude.toFixed(6)', 'pos.coords.longitude.toFixed(6)', 'enableHighAccuracy: true, timeout: 10000', 'https://maps.google.com/?q=${latitude},${longitude}', "ticket.status !== 'CLOSED'", "msg.senderType === 'CUSTOMER'", "msg.senderType === 'ADMIN'", "msg.senderType === 'TECHNICIAN'", 'dir="ltr">{latitude}, {longitude}', "OPEN: 'مفتوحة'", "URGENT: 'عاجلة'"]) assert.ok(page.includes(term), term);
+});
+test('agent tickets distinguishes fetch failure from empty results and ignores stale fetches', () => {
+  const page = read('frontend/src/app/agent/tickets/page.tsx');
+  for (const term of ['const request = ++ticketRequestRef.current', 'setLoadError(false)', 'request !== ticketRequestRef.current', 'data.success && Array.isArray(data.tickets)', 'setTickets(data.tickets)', 'if (request === ticketRequestRef.current) setLoadError(true)', 'if (request === ticketRequestRef.current) setLoading(false)', 'role="alert"', 'تعذر تحميل التذاكر', 'إعادة المحاولة', 'loadError && tickets.length === 0 ? null']) assert.ok(page.includes(term), term);
+  assert.ok(!page.includes('// silently ignore'));
+});

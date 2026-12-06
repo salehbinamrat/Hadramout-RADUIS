@@ -86,6 +86,8 @@ export default function AgentTicketsPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const ticketRequestRef = useRef(0);
   const [filterStatus, setFilterStatus] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [replyText, setReplyText] = useState<Record<string, string>>({});
@@ -111,18 +113,25 @@ export default function AgentTicketsPage() {
   }, [router]);
 
   const loadTickets = async (status = filterStatus) => {
+    const request = ++ticketRequestRef.current;
     setLoading(true);
+    setLoadError(false);
     try {
       const token = localStorage.getItem('agentToken');
       if (!token) { router.push('/agent'); return; }
       const params = new URLSearchParams();
       if (status) params.append('status', status);
       const data = await apiAgent<{ success: boolean; tickets: Ticket[] }>(`/api/agent/tickets?${params}`);
-      if (data.success) setTickets(data.tickets);
+      if (request !== ticketRequestRef.current) return;
+      if (data.success && Array.isArray(data.tickets)) {
+        setTickets(data.tickets);
+      } else {
+        setLoadError(true);
+      }
     } catch {
-      // silently ignore
+      if (request === ticketRequestRef.current) setLoadError(true);
     } finally {
-      setLoading(false);
+      if (request === ticketRequestRef.current) setLoading(false);
     }
   };
 
@@ -135,7 +144,7 @@ export default function AgentTicketsPage() {
 
   const handleGetGPS = () => {
     if (!navigator.geolocation) {
-      showError('Browser tidak mendukung GPS');
+      showError('المتصفح لا يدعم تحديد الموقع GPS');
       return;
     }
     setGpsLoading(true);
@@ -146,7 +155,7 @@ export default function AgentTicketsPage() {
         setGpsLoading(false);
       },
       () => {
-        showError('Gagal mendapatkan lokasi GPS. Pastikan izin lokasi diaktifkan.');
+        showError('تعذر تحديد الموقع. تأكد من السماح بالوصول إلى الموقع.');
         setGpsLoading(false);
       },
       { enableHighAccuracy: true, timeout: 10000 }
@@ -155,7 +164,7 @@ export default function AgentTicketsPage() {
 
   const handleCreate = async () => {
     if (!form.subject.trim() || !form.description.trim()) {
-      await showError('Subjek dan deskripsi wajib diisi.');
+      await showError('الموضوع والوصف مطلوبان.');
       return;
     }
     setCreating(true);
@@ -178,7 +187,7 @@ export default function AgentTicketsPage() {
         },
       );
       if (data.success) {
-        await showSuccess(`Tiket #${data.ticket.ticketNumber} berhasil dibuat!`);
+        await showSuccess(`تم إنشاء التذكرة رقم ${data.ticket.ticketNumber} بنجاح!`);
         setForm({ subject: '', description: '', priority: 'MEDIUM', categoryId: '' });
         setLocationTag('');
         setLatitude('');
@@ -186,13 +195,13 @@ export default function AgentTicketsPage() {
         setShowForm(false);
         loadTickets();
       } else {
-        await showError(data.error || 'Gagal membuat tiket.');
+        await showError(data.error || 'تعذر إنشاء التذكرة.');
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        await showError(error.message || 'Gagal membuat tiket.');
+        await showError(error.message || 'تعذر إنشاء التذكرة.');
       } else {
-        await showError('Gagal membuat tiket.');
+        await showError('تعذر إنشاء التذكرة.');
       }
     } finally {
       setCreating(false);
@@ -219,13 +228,13 @@ export default function AgentTicketsPage() {
         // Keep expanded
         setExpandedId(ticketId);
       } else {
-        await showError(data.error || 'Gagal mengirim balasan.');
+        await showError(data.error || 'تعذر إرسال الرد.');
       }
     } catch (error) {
       if (error instanceof ApiError) {
-        await showError(error.message || 'Gagal mengirim balasan.');
+        await showError(error.message || 'تعذر إرسال الرد.');
       } else {
-        await showError('Gagal mengirim balasan.');
+        await showError('تعذر إرسال الرد.');
       }
     } finally {
       setSendingReply(null);
@@ -238,15 +247,15 @@ export default function AgentTicketsPage() {
   };
 
   const statusLabel: Record<string, string> = {
-    '': 'Semua',
-    OPEN: 'Terbuka',
-    IN_PROGRESS: 'Diproses',
-    WAITING_CUSTOMER: 'Menunggu',
-    RESOLVED: 'Selesai',
-    CLOSED: 'Ditutup',
+    '': 'الكل',
+    OPEN: 'مفتوحة',
+    IN_PROGRESS: 'قيد المعالجة',
+    WAITING_CUSTOMER: 'بانتظار المشترك',
+    RESOLVED: 'تم الحل',
+    CLOSED: 'مغلقة',
   };
   const priorityLabel: Record<string, string> = {
-    LOW: 'Rendah', MEDIUM: 'Sedang', HIGH: 'Tinggi', URGENT: 'Mendesak',
+    LOW: 'منخفضة', MEDIUM: 'متوسطة', HIGH: 'عالية', URGENT: 'عاجلة',
   };
 
   return (
@@ -255,10 +264,10 @@ export default function AgentTicketsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-xl font-bold tracking-wide text-foreground">
-            Tiket Keluhan / Gangguan
+            تذاكر الشكاوى والأعطال
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Laporkan gangguan atau keluhan Anda kepada tim support
+            أبلغ فريق الدعم عن الأعطال أو الشكاوى.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -267,14 +276,14 @@ export default function AgentTicketsPage() {
             className="flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl bg-muted/50 hover:bg-slate-200 dark:hover:bg-slate-700 text-muted-foreground border border-border transition"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Refresh
+            تحديث
           </button>
           <button
             onClick={() => setShowForm(true)}
             className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-primary text-white shadow-sm hover:shadow-md transition"
           >
             <Plus className="w-3.5 h-3.5" />
-            Buat Tiket
+            إنشاء تذكرة
           </button>
         </div>
       </div>
@@ -284,27 +293,27 @@ export default function AgentTicketsPage() {
         <div className="rounded-2xl bg-card border border-border shadow-sm p-5 space-y-4">
           <h2 className="text-sm font-bold text-foreground flex items-center gap-2">
             <TicketPlus className="w-4 h-4 text-violet-600 dark:text-primary" />
-            Buat Tiket Baru
+            إنشاء تذكرة جديدة
           </h2>
 
           {/* Subject */}
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-muted-foreground">Subjek <span className="text-red-600 dark:text-red-400">*</span></label>
+            <label className="text-xs font-semibold text-muted-foreground">الموضوع <span className="text-red-600 dark:text-red-400">*</span></label>
             <input
               value={form.subject}
               onChange={e => setForm(f => ({ ...f, subject: e.target.value }))}
-              placeholder="Contoh: Internet mati sejak pagi"
+              placeholder="مثال: انقطاع الإنترنت منذ الصباح"
               className="w-full px-3 py-2 text-sm rounded-[10px] bg-card border border-border text-foreground placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-violet-500 dark:focus:border-violet-400 transition hover:border-primary/40"
             />
           </div>
 
           {/* Description */}
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-muted-foreground">Deskripsi <span className="text-red-600 dark:text-red-400">*</span></label>
+            <label className="text-xs font-semibold text-muted-foreground">الوصف <span className="text-red-600 dark:text-red-400">*</span></label>
             <textarea
               value={form.description}
               onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-              placeholder="Jelaskan masalah secara detail..."
+              placeholder="اشرح المشكلة بالتفصيل..."
               rows={4}
               className="w-full px-3 py-2 text-sm rounded-[10px] bg-card border border-border text-foreground placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-violet-500 dark:focus:border-violet-400 transition resize-none hover:border-primary/40"
             />
@@ -313,7 +322,7 @@ export default function AgentTicketsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {/* Priority */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground">Prioritas</label>
+              <label className="text-xs font-semibold text-muted-foreground">الأولوية</label>
               <select
                 value={form.priority}
                 onChange={e => setForm(f => ({ ...f, priority: e.target.value }))}
@@ -327,13 +336,13 @@ export default function AgentTicketsPage() {
 
             {/* Category */}
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-muted-foreground">Kategori</label>
+              <label className="text-xs font-semibold text-muted-foreground">التصنيف</label>
               <select
                 value={form.categoryId}
                 onChange={e => setForm(f => ({ ...f, categoryId: e.target.value }))}
                 className="w-full px-3 py-2 text-sm rounded-[10px] bg-card border border-border text-foreground focus:outline-none focus:border-violet-500 dark:focus:border-violet-400 transition appearance-none cursor-pointer hover:border-primary/40"
               >
-                <option value="">-- Pilih Kategori --</option>
+                <option value="">-- اختر التصنيف --</option>
                 {categories.map(c => (
                   <option key={c.id} value={c.id}>{c.name}</option>
                 ))}
@@ -345,22 +354,22 @@ export default function AgentTicketsPage() {
           <div className="space-y-1">
             <label className="text-xs font-semibold text-muted-foreground">
               <MapPin className="w-3.5 h-3.5 inline mr-1 text-rose-500" />
-              Tag Lokasi <span className="font-normal text-slate-400">(opsional)</span>
+              وصف الموقع <span className="font-normal text-slate-400"> (اختياري)</span>
             </label>
             <input
               value={locationTag}
               onChange={e => setLocationTag(e.target.value)}
-              placeholder="Contoh: RT 05/RW 02, Desa Sukamaju"
+              placeholder="مثال: الحي، الشارع أو أقرب معلم"
               className="w-full px-3 py-2 text-sm rounded-[10px] bg-card border border-border text-foreground placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-violet-500 dark:focus:border-violet-400 transition hover:border-primary/40"
             />
           </div>
 
           {/* GPS Coordinates */}
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-muted-foreground">Koordinat GPS</label>
+            <label className="text-xs font-semibold text-muted-foreground">إحداثيات GPS</label>
             <div className="flex gap-2">
               <div className="flex-1 px-3 py-2 text-sm rounded-xl bg-input border border-border text-muted-foreground">
-                {latitude && longitude ? `${latitude}, ${longitude}` : 'Belum ada koordinat'}
+                {latitude && longitude ? <bdi dir="ltr">{latitude}, {longitude}</bdi> : 'لم تُحدد الإحداثيات بعد'}
               </div>
               <button
                 type="button"
@@ -380,7 +389,7 @@ export default function AgentTicketsPage() {
                 className="text-[11px] text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 mt-1"
               >
                 <MapPin className="w-3 h-3" />
-                Lihat di Google Maps
+                عرض على خرائط Google
               </a>
             )}
           </div>
@@ -390,7 +399,7 @@ export default function AgentTicketsPage() {
               onClick={() => { setShowForm(false); setForm({ subject: '', description: '', priority: 'MEDIUM', categoryId: '' }); setLocationTag(''); setLatitude(''); setLongitude(''); }}
               className="flex-1 py-2 text-xs font-bold rounded-xl bg-muted/50 hover:bg-slate-200 dark:hover:bg-slate-700 text-muted-foreground border border-border transition"
             >
-              Batal
+              إلغاء
             </button>
             <button
               onClick={handleCreate}
@@ -398,7 +407,7 @@ export default function AgentTicketsPage() {
               className="flex-1 flex items-center justify-center gap-2 py-2 text-xs font-bold rounded-xl bg-primary text-white disabled:opacity-60 shadow-sm transition"
             >
               {creating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-              {creating ? 'Mengirim...' : 'Kirim Tiket'}
+              {creating ? 'جارٍ الإرسال...' : 'إرسال التذكرة'}
             </button>
           </div>
         </div>
@@ -421,18 +430,25 @@ export default function AgentTicketsPage() {
         ))}
       </div>
 
+      {loadError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+          <span className="text-destructive">تعذر تحميل التذاكر. قد تكون القائمة المعروضة قديمة.</span>
+          <button type="button" onClick={() => loadTickets()} className="font-semibold text-primary hover:underline">إعادة المحاولة</button>
+        </div>
+      )}
+
       {/* Ticket List */}
       {loading ? (
         <div className="flex justify-center items-center py-16">
           <Loader2 className="w-6 h-6 text-violet-600 dark:text-primary animate-spin" />
         </div>
-      ) : tickets.length === 0 ? (
+      ) : loadError && tickets.length === 0 ? null : tickets.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 gap-3 text-center">
           <div className="p-5 rounded-2xl bg-violet-50 dark:bg-primary/10 border border-violet-200 dark:border-border">
             <MessageSquare className="w-10 h-10 text-primary dark:text-primary" />
           </div>
-          <p className="text-sm font-bold text-muted-foreground">Belum ada tiket</p>
-          <p className="text-xs text-muted-foreground/70">Buat tiket baru untuk melaporkan gangguan</p>
+          <p className="text-sm font-bold text-muted-foreground">لا توجد تذاكر</p>
+          <p className="text-xs text-muted-foreground/70">أنشئ تذكرة جديدة للإبلاغ عن عطل.</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -444,7 +460,7 @@ export default function AgentTicketsPage() {
               {/* Ticket Header */}
               <button
                 onClick={() => setExpandedId(expandedId === ticket.id ? null : ticket.id)}
-                className="w-full text-left px-4 py-3.5 flex items-start justify-between gap-3 hover:bg-slate-50 dark:hover:bg-white/5 transition"
+                className="w-full text-start px-4 py-3.5 flex items-start justify-between gap-3 hover:bg-slate-50 dark:hover:bg-white/5 transition"
               >
                 <div className="flex-1 min-w-0 space-y-1.5">
                   <div className="flex items-center gap-2 flex-wrap">
@@ -453,7 +469,7 @@ export default function AgentTicketsPage() {
                     </span>
                     <span className={`flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md border ${STATUS_COLORS[ticket.status] || STATUS_COLORS.OPEN}`}>
                       {STATUS_ICON[ticket.status]}
-                      {ticket.status.replace('_', ' ')}
+                      {statusLabel[ticket.status] || ticket.status.replace('_', ' ')}
                     </span>
                     <span className={`text-[11px] font-bold px-2 py-0.5 rounded-md border ${PRIORITY_COLORS[ticket.priority] || PRIORITY_COLORS.MEDIUM}`}>
                       {priorityLabel[ticket.priority] || ticket.priority}
@@ -473,7 +489,7 @@ export default function AgentTicketsPage() {
                     </span>
                     <span className="flex items-center gap-1">
                       <MessageSquare className="w-3 h-3" />
-                      {ticket._count?.messages || ticket.messages.length} pesan
+                      الرسائل: {ticket._count?.messages || ticket.messages.length}
                     </span>
                   </div>
                 </div>
@@ -507,7 +523,7 @@ export default function AgentTicketsPage() {
                               {msg.message}
                             </div>
                             <div className={`text-[11px] text-muted-foreground/70 px-1 ${isAgent ? 'text-right' : 'text-left'}`}>
-                              {msg.senderType === 'ADMIN' ? '\uD83D\uDC64 Admin' : msg.senderType === 'TECHNICIAN' ? '\uD83D\uDD27 Teknisi' : msg.senderName} · {fmtDate(msg.createdAt)}
+                              {msg.senderType === 'ADMIN' ? '\uD83D\uDC64 الإدارة' : msg.senderType === 'TECHNICIAN' ? '\uD83D\uDD27 الفني' : msg.senderName} · {fmtDate(msg.createdAt)}
                             </div>
                           </div>
                         </div>
@@ -522,11 +538,12 @@ export default function AgentTicketsPage() {
                         value={replyText[ticket.id] || ''}
                         onChange={e => setReplyText(prev => ({ ...prev, [ticket.id]: e.target.value }))}
                         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleReply(ticket.id); } }}
-                        placeholder="Tulis balasan..."
+                        placeholder="اكتب الرد..."
                         className="flex-1 px-3 py-2 text-xs rounded-[10px] bg-card border border-border text-foreground placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-violet-500 dark:focus:border-violet-400 transition hover:border-primary/40"
                       />
                       <button
                         onClick={() => handleReply(ticket.id)}
+                        aria-label="إرسال الرد"
                         disabled={sendingReply === ticket.id || !replyText[ticket.id]?.trim()}
                         className="flex items-center gap-1 px-3 py-2 text-xs font-bold rounded-xl bg-primary text-white disabled:opacity-50 transition"
                       >
