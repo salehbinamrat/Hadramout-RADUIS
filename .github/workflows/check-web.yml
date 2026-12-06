@@ -59,6 +59,15 @@ jobs:
         run: npm install --global pm2@6.0.8 --no-audit --no-fund
       - name: Build candidate and exercise actual services with synthetic database
         run: bash frontend/vps-install/safe-update/debian-runtime-test.sh
+  systemd-request-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Exercise real systemd request and pre-switch interruption
+        run: sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash frontend/vps-install/safe-update/systemd-request-test.sh
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
