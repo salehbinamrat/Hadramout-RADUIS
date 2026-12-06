@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { parseHotspotSpeed, hotspotRateReply, hotspotRateCommand, hotspotVoucherGroup } from '../../backend/src/lib/hotspot-speed.ts';
 import { APK_ROLES, APK_ROLE_LABELS, isApkBuildStatus, apkBuildActionAllowed } from '../src/lib/apk-build-status.ts';
 import { displayCompanyName, displayCompanyFooter, arabicDashboardDate } from '../src/lib/hadramout-display-brand.ts';
 import { runInNewContext } from 'node:vm';
@@ -2167,4 +2168,31 @@ test('APK center resumes server builds, distinguishes errors and retains all ori
   const page = read('frontend/src/app/admin/download-apk/page.tsx');
   assert.equal((page.match(/key: 'collector'/g) || []).length, 1);
   for (const term of ['APK_ROLES.forEach', 'checking.current.has(role)', 'triggering.current.has(role)', "if (data.status === 'building') next.add(role)", 'isApkBuildStatus(data)', 'apkBuildActionAllowed(', 'envQuery.isError ? null', 'تعذر فحص بيئة البناء', 'تعذر التحقق من الحالة الحالية', 'await fetchStatus(role)', 'id="apk-build"', 'id="apk-release"', 'id="apk-push"', '/api/admin/apk/trigger', '/api/admin/apk/status', '/api/admin/apk/file', '/api/admin/apk/release', '/api/admin/apk/source', '/api/admin/push-config', '/api/admin/download-apk']) assert.ok(page.includes(term), term);
+});
+
+
+test('explicit open speed removes rate attributes and clears RouterOS limit without changing other replies', () => {
+  assert.equal(parseHotspotSpeed('open', ''), '');
+  assert.equal(parseHotspotSpeed('open', undefined), '');
+  assert.equal(parseHotspotSpeed('open', '50M/20M'), null);
+  assert.equal(parseHotspotSpeed(undefined, ''), null);
+  assert.equal(parseHotspotSpeed('limited', ''), null);
+  assert.equal(parseHotspotSpeed('limited', '0M/20M'), null);
+  assert.equal(parseHotspotSpeed('limited', '50M/20M 100M/40M 40M/10M 8'), '50M/20M 100M/40M 40M/10M 8');
+  assert.equal(parseHotspotSpeed(undefined, '50M/20M'), '50M/20M');
+  assert.deepEqual(hotspotRateReply('group', ''), []);
+  assert.deepEqual(hotspotRateReply('group', '50M/20M'), [{ groupname: 'group', attribute: 'Mikrotik-Rate-Limit', op: ':=', value: '50M/20M' }]);
+  assert.equal(hotspotRateCommand(''), '=rate-limit=');
+  assert.equal(hotspotRateCommand('50M/20M'), '=rate-limit=50M/20M');
+  assert.equal(hotspotVoucherGroup('Plan 1', 'abc'), 'hotspot-plan1-abc');
+});
+test('hotspot rate policy is wired through profile save, existing vouchers, bulk creation and router updates', () => {
+  const api = read('backend/src/app/api/hotspot/profiles/route.ts');
+  for (const term of ['parseHotspotSpeed(speedMode, requestedSpeed)', 'speed === null', 'syncExistingHotspotVoucherRates(profile.id, previous.name)', 'syncWarnings', "requirePermission('hotspot.manage')"]) assert.ok(api.includes(term), term);
+  const radius = read('backend/src/server/services/radius/hotspot-sync.service.ts');
+  for (const term of ['hotspotRateReply(groupName, profile.speed)', 'hotspotRateReply(uniqueGroupName, voucher.profile.speed)', 'if (otherHotspot || otherPppoe)', "attribute: 'Mikrotik-Rate-Limit'", 'foreign.has(group)', 'current.speed !== profile.speed', 'hotspotRateReply(group, current.speed)', 'Session-Timeout', 'Cleartext-Password']) assert.ok(radius.includes(term), term);
+  assert.ok(read('backend/src/server/services/hotspot.service.ts').includes('...hotspotRateReply(uniqueGroup, profile.speed)'));
+  assert.equal((read('backend/src/server/services/mikrotik/hotspot-profile.service.ts').match(/hotspotRateCommand\(params.speed\)/g) || []).length, 3);
+  const page = read('frontend/src/app/admin/hotspot/profile/page.tsx');
+  for (const term of ["if (speedMode === 'open') return ''", "speedMode === 'limited' &&", 'سرعة مفتوحة', 'سرعة محددة', 'speed: buildHotspotSpeed()', 'usageQuota: usageQuotaBytes', 'usageDuration: usageDurationMinutes', 'syncWarnings', "profile.speed.trim() || 'مفتوحة'"]) assert.ok(page.includes(term), term);
 });
