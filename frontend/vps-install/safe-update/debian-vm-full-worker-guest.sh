@@ -1,0 +1,96 @@
+#!/bin/bash
+# Disposable Debian VM ONLY. All production supervisor phases execute unchanged.
+# Sole substitution: local root-owned fixture approval instead of GitHub release.
+set -Eeuo pipefail
+umask 077
+[ "$(id -u)" = 0 ] && [ "$(hostname)" = hadramout-reboot-lab ] && [ -f /opt/hadramout-reboot-fixture/isolated-guest ] || exit 2
+[ -f /etc/debian_version ] && [ "$(ps -p 1 -o comm=)" = systemd ] || exit 2
+tool=/opt/hadramout-reboot-fixture
+state=/var/lib/hadramout-update
+private=$state/private
+lib=/usr/local/lib/hadramout-update
+app=/var/www/salfanet-radius
+user=labapp
+baseline=8a584e36ebdcd21c3385ce6058f5dbab0950b7d5
+target=44e86965c5b95971086913b28f897bf9bc97226d
+expected_tree=29401699b6bbbc1706847c483779b676860a7196
+as_app(){ runuser -u "$user" -- env -i HOME=/home/labapp USER=labapp LOGNAME=labapp PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=https:file "$@"; }
+source "$lib/http-health.sh"
+[ ! -e "$private/swap.journal" ] && grep -q '"errorCode":"recovered"' "$state/status.json"
+[ "$(as_app git -C "$app" rev-parse HEAD)" = "$baseline" ]
+[ "$(as_app git -C "$app" rev-parse "$target^{tree}")" = "$expected_tree" ]
+as_app git -C "$app" merge-base --is-ancestor "$baseline" "$target"
+as_app git -C "$app" diff --quiet "$baseline" "$target" -- backend/prisma frontend/prisma deploy/freeradius
+# The repository is public. Use its real canonical HTTPS origin, never a mock
+# clone, or credential-bearing CI remote. No pushing, no releasing.
+as_app git -C "$app" remote set-url origin https://github.com/salehbinamrat/Hadramout-RADUIS.git
+as_app git -C "$app" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
+as_app git -C "$app" merge-base --is-ancestor "$target" refs/remotes/origin/main
+digest=$(as_app git -C "$app" archive --format=tar "$target" | sha256sum | cut -d' ' -f1)
+[[ "$digest" =~ ^[a-f0-9]{64}$ ]]
+# Install root-owned copies of reviewed helpers. Worker itself is unchanged.
+for f in db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh;do install -m 755 "$tool/$f" "$lib/$f";done
+as_app git -C "$app" show "$target:backend/src/server/server-update-policy.ts" >"$lib/server-update-policy.ts"
+chmod 644 "$lib/server-update-policy.ts"
+install -m 644 "$tool/lab-approval-verifier.mjs" "$lib/verify-approval.mjs"
+printf '{"repository":"salehbinamrat/Hadramout-RADUIS","branch":"main","commit":"%s","tree":"%s","archiveSha256":"%s","schemaPolicy":"unchanged","labAccepted":true}\n' "$target" "$expected_tree" "$digest" >"$private/lab-approval.json"
+# Enable a bounded diagnostic log only in the fixture: do not modify worker.
+# The worker deliberately suppresses stdout; its public status identifies phases.
+# Check every expected phase and ensure wrong digest is rejected before staging.
+node --experimental-strip-types --no-warnings "$lib/verify-approval.mjs" "$target" "$digest" | grep -Fx "$expected_tree"
+wrong=$(printf '%064d' 0)
+[ "$wrong" != "$digest" ]
+if node --experimental-strip-types --no-warnings "$lib/verify-approval.mjs" "$target" "$wrong";then exit 1;fi
+verify_proxy_health "$baseline" http://127.0.0.1
+wait_terminal(){
+  local last="" current="" phase=""
+  for _ in $(seq 1 1800);do
+    current=$(cat "$state/status.json")
+    phase=$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).phase)' "$current")
+    if [ "$current" != "$last" ];then
+      node -e 'const v=JSON.parse(process.argv[1]);console.log("worker status:",v.phase,v.step,v.errorCode||"")' "$current"
+      last=$current
+    fi
+    case "$phase" in done|error)
+      case "$(systemctl show -p ActiveState --value hadramout-update.service)" in inactive|failed) return 0;;esac;;
+    esac
+    sleep 3
+  done
+  return 1
+}
+trap 'echo "Full worker fixture failure at line $LINENO" >&2; cat "$state/status.json" >&2 || true; systemctl status hadramout-update.service --no-pager >&2 || true' ERR
+/usr/local/sbin/hadramout-update-request "$target" "$wrong"
+wait_terminal
+grep -q '"phase":"error"' "$state/status.json"
+grep -q '"errorCode":"verify"' "$state/status.json"
+[ "$(as_app git -C "$app" rev-parse HEAD)" = "$baseline" ]
+[ ! -e "$private/swap.journal" ]
+echo 'PASS: actual worker refuses wrong digest before staging, old runtime unchanged.'
+systemctl reset-failed hadramout-update.service || true
+# Valid fixture request uses the complete real worker and service.
+# Seed both a RADIUS row and shared upload marker; assert no data loss.
+mariadb -uroot hadramout_vm -e "INSERT INTO radreply (username,attribute,op,value) VALUES ('ci_vm_card','Reply-Message','=','full-worker-fixture')"
+printf 'vm-shared-fixture\n' >/var/data/salfanet/uploads/ci-worker-marker.txt
+chown "$user:$user" /var/data/salfanet/uploads/ci-worker-marker.txt
+/usr/local/sbin/hadramout-update-request "$target" "$digest"
+wait_terminal
+grep -q '"phase":"done"' "$state/status.json"
+grep -q '"step":"complete"' "$state/status.json"
+grep -q "\"newCommit\":\"$target\"" "$state/status.json"
+[ ! -e "$private/swap.journal" ]
+[ "$(as_app git -C "$app" rev-parse HEAD)" = "$target" ]
+verify_proxy_health "$target" http://127.0.0.1
+curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:3000/api/hadramout-health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).commit!==process.argv[1])process.exit(1)})' "$target"
+[ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radcheck WHERE username='ci_vm_card' AND value='vm-fixture-only'")" = 1 ]
+[ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radreply WHERE username='ci_vm_card' AND value='full-worker-fixture'")" = 1 ]
+[ "$(cat /var/data/salfanet/uploads/ci-worker-marker.txt)" = vm-shared-fixture ]
+result=$(timeout 10 radtest -t pap hadramout_vm vm-radius-only 127.0.0.1 0 testing123 2>&1 || true)
+grep -q Access-Accept <<<"$result"
+shopt -s nullglob
+backups=("$private"/backup-"$baseline"-*)
+previous=("/var/www/.hadramout-previous-$baseline-"*)
+[ "${#backups[@]}" = 1 ] && [ "${#previous[@]}" = 1 ]
+(cd "${backups[0]}";sha256sum -c database.sha256;sha256sum -c files.sha256;[ -s database-restored-tables ])
+[ "$(as_app git -C "${previous[0]}" rev-parse HEAD)" = "$baseline" ]
+echo 'PASS: real full worker staged canonical main target, verified backup and restore, switched and health-checked services, retained old release and fixture data.'
+echo 'Approval transport is synthetic, not a published release; no real panel request yet.'

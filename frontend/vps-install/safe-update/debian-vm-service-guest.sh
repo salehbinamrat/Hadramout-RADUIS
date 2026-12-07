@@ -53,7 +53,7 @@ setup)
   mv -T "${old[2]}" "$archive/new-tree"
   for f in fixture-meta swap.journal request armed-boot consumer-boot;do mv "$private/$f" "$archive/$f";done
   mv "$state/status.json" "$archive/status.json"
-  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl xz-utils openssl mariadb-server mariadb-client nginx freeradius freeradius-utils
+  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl xz-utils openssl mariadb-server mariadb-client nginx freeradius freeradius-utils rsync
   tmp=$(mktemp -d)
   version=v24.22.3
   filename=node-$version-linux-x64.tar.xz
@@ -81,7 +81,8 @@ setup)
   install -m 644 /home/laboperator/source.bundle /home/labapp/source.bundle
   install -d -o "$user" -g "$user" "$app" /var/data/salfanet/baileys_auth /var/data/salfanet/uploads
   git_app clone --no-checkout /home/labapp/source.bundle "$app"
-  local_sha=$(git_app -C "$app" rev-parse HEAD)
+  local_sha=8a584e36ebdcd21c3385ce6058f5dbab0950b7d5
+  git_app -C "$app" cat-file -e "$local_sha^{commit}"
   [[ "$local_sha" =~ ^[a-f0-9]{40}$ ]]
   git_app -C "$app" checkout --detach "$local_sha"
   systemctl enable --now mariadb nginx freeradius
