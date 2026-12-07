@@ -69,12 +69,32 @@ PY
     fi
   fi
 fi
+launch_vm(){
+  qemu-system-x86_64 "${accel[@]}" -m 6144 -smp "$vcpus" -display none -serial "file:$dir/serial.log" \
+    -drive "file=$dir/guest.qcow2,if=virtio,format=qcow2" \
+    -drive "file=$dir/seed.img,media=cdrom,readonly=on,format=raw" \
+    -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:22227-:22 \
+    -daemonize -pidfile "$dir/qemu.pid"
+}
+echo "VM accelerator_attempt=$mode vcpus=$vcpus host_cpus=$(nproc)"
+if ! launch_vm 2>"$dir/qemu-launch.log";then
+  cat "$dir/qemu-launch.log" >&2
+  # KVM_CREATE_VM alone does not prove QEMU can initialize KVM.
+  # Only fall back on an explicit KVM initialization failure, before any boot.
+  [ "$mode" = kvm ] && grep -Ei 'failed to initialize kvm|could not access KVM kernel module' "$dir/qemu-launch.log" >/dev/null || exit 1
+  [ ! -s "$dir/qemu.pid" ] && [ ! -s "$dir/serial.log" ] || exit 1
+  echo 'KVM launch refused; falling back to TCG before guest boot.'
+  rm -f "$dir/guest.qcow2" "$dir/qemu.pid" "$dir/serial.log"
+  qemu-img create -f qcow2 -F qcow2 -b "$dir/$image" "$dir/guest.qcow2"
+  qemu-img resize "$dir/guest.qcow2" 64G
+  accel=(-accel tcg,thread=multi -cpu max)
+  mode=tcg
+  vcpus=2
+  launch_vm
+fi
+[ -s "$dir/qemu.pid" ]
+kill -0 "$(cat "$dir/qemu.pid")"
 echo "VM accelerator=$mode vcpus=$vcpus host_cpus=$(nproc)"
-qemu-system-x86_64 "${accel[@]}" -m 6144 -smp "$vcpus" -display none -serial "file:$dir/serial.log" \
-  -drive "file=$dir/guest.qcow2,if=virtio,format=qcow2" \
-  -drive "file=$dir/seed.img,media=cdrom,readonly=on,format=raw" \
-  -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:22227-:22 \
-  -daemonize -pidfile "$dir/qemu.pid"
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/ssh-key")
 remote=laboperator@127.0.0.1
 guest() { ssh "${ssh_opts[@]}" -p 22227 "$remote" "$@"; }
@@ -91,7 +111,7 @@ first=$(wait_boot "")
 echo "TIMING initial_boot_seconds=$SECONDS"
 guest 'sudo cloud-init status --wait && sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git'
 # Transfer only the reviewed fixture and exact production helpers, no credentials.
-tar -C "$tool" -cf fixture.tar debian-vm-full-worker-guest.sh lab-approval-verifier.mjs debian-vm-panel-update-guest.sh lab-panel-approval.cjs lab-panel-client.mjs db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
+tar -C "$tool" -cf fixture.tar debian-vm-full-worker-guest.sh lab-approval-verifier.mjs debian-vm-panel-update-guest.sh lab-panel-approval.cjs lab-panel-client.mjs business-data-fixture.sh db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
 scp "${ssh_opts[@]}" -P 22227 fixture.tar "$remote:fixture.tar"
 guest 'sudo mkdir -m 700 /opt/hadramout-reboot-fixture && sudo tar -xf fixture.tar -C /opt/hadramout-reboot-fixture && sudo touch /opt/hadramout-reboot-fixture/isolated-guest && rm fixture.tar'
 run_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-reboot-guest.sh $1"; }
@@ -122,20 +142,24 @@ scp "${ssh_opts[@]}" -P 22227 "$dir/source.bundle" "$remote:source.bundle"
 service_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-service-guest.sh $1"; }
 phase_start=$SECONDS
 service_guest setup
+guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh seed'
 echo "TIMING runtime_setup_seconds=$((SECONDS-phase_start))"
 service_guest arm
 guest 'sudo systemctl reboot' || true
 fourth=$(wait_boot "$third")
 [ "$fourth" != "$third" ]
 service_guest verify
+guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING recovered_runtime_total_seconds=$SECONDS"
 echo "PASS: actual app/service recovery after third Debian VM reboot ($fourth)."
 
 # Exact real main commits, no production release or approval publication.
 phase_start=$SECONDS
 guest 'sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh'
+guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING full_worker_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
 
 phase_start=$SECONDS
 guest 'sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh'
+guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING subsequent_panel_update_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
