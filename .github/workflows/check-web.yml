@@ -29,6 +29,8 @@ jobs:
           node-version: '24'
       - name: Test independent update policies
         run: node --test backend/tests/hadramout-update-source.test.mjs
+      - name: Test settlement date and response integrity before build
+        run: node --test frontend/scripts/collector-settlements.test.mjs
       - name: Validate read-only host readiness checks
         run: bash frontend/vps-install/safe-update/host-readiness-test.sh
   debian-update-lab:

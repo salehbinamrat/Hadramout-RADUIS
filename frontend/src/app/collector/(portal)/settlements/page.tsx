@@ -189,7 +189,7 @@ export default function CollectorSettlementsPage() {
           <div className="flex gap-2 items-end mb-4">
             <div className="flex-1 sm:flex-none sm:w-56">
               <label htmlFor="day" className="text-xs text-muted-foreground block mb-1">التاريخ</label>
-              <input id="day" type="date" value={date} onChange={(e) => { dailyGate.invalidate(); setDaily(null); setDailyFailure(null); setLoading(true); setDate(e.target.value); }} className={ui.input} />
+              <input id="day" type="date" value={date} onChange={(e) => { if (e.target.value === date) return; dailyGate.invalidate(); setDaily(null); setDailyFailure(null); setLoading(true); setDate(e.target.value); }} className={ui.input} />
             </div>
             <button type="button" onClick={() => fetchDaily(date)} aria-label="إعادة التحميل" className={ui.iconBtn}>
               <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
@@ -219,11 +219,11 @@ export default function CollectorSettlementsPage() {
           <div className="grid grid-cols-2 sm:flex gap-2 items-end mb-4">
             <div className="sm:w-48">
               <label htmlFor="from" className="text-xs text-muted-foreground block mb-1">من</label>
-              <input id="from" type="date" value={dateFrom} onChange={(e) => { changeRange(); setDateFrom(e.target.value); }} className={ui.input} />
+              <input id="from" type="date" value={dateFrom} onChange={(e) => { if (e.target.value === dateFrom) return; changeRange(); setDateFrom(e.target.value); }} className={ui.input} />
             </div>
             <div className="sm:w-48">
               <label htmlFor="to" className="text-xs text-muted-foreground block mb-1">إلى</label>
-              <input id="to" type="date" value={dateTo} onChange={(e) => { changeRange(); setDateTo(e.target.value); }} className={ui.input} />
+              <input id="to" type="date" value={dateTo} onChange={(e) => { if (e.target.value === dateTo) return; changeRange(); setDateTo(e.target.value); }} className={ui.input} />
             </div>
             <button type="button" onClick={fetchRange} className={cn(ui.btnPrimary, 'col-span-2')}>
               <CalendarRange className="w-4 h-4" /> عرض

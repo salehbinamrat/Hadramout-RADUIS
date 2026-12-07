@@ -12,18 +12,22 @@ function summary(v:unknown,discount:boolean):boolean {
     ['total_amount','cash_amount','transfer_amount',...(discount?['discount_amount']:[])].every(k=>number(v[k]));
 }
 function payment(v:unknown):boolean {
-  return record(v)&&typeof v.id==='string'&&typeof v.invoiceNumber==='string'&&number(v.amount)&&
+  return record(v)&&typeof v.id==='string'&&v.id.length>0&&typeof v.invoiceNumber==='string'&&number(v.amount)&&
     ['customerName','customerUsername','paymentMethod','paidAt'].every(k=>textOrNull(v[k]));
 }
+function validConfirmation(by:unknown,at:unknown):boolean {
+  return typeof by==='string'&&by.trim().length>0&&typeof at==='string'&&Number.isFinite(Date.parse(at));
+}
 export function validSettlementDay(v:unknown,day:string):boolean {
-  return validCalendarDay(day)&&record(v)&&v.date===day&&summary(v.summary,true)&&Array.isArray(v.invoices)&&v.invoices.every(payment)&&
-    (v.confirmation===null||(record(v.confirmation)&&typeof v.confirmation.confirmed_by==='string'&&typeof v.confirmation.confirmed_at==='string'));
+  if(!validCalendarDay(day)||!record(v)||v.date!==day||!record(v.summary)||!summary(v.summary,true)||!Array.isArray(v.invoices)||v.summary.invoice_count!==v.invoices.length||!v.invoices.every(payment))return false;
+  if(new Set(v.invoices.map(r=>r.id)).size!==v.invoices.length)return false;
+  return v.confirmation===null||(record(v.confirmation)&&validConfirmation(v.confirmation.confirmed_by,v.confirmation.confirmed_at));
 }
 export function validSettlementRange(v:unknown,from:string,to:string):boolean {
   if(!validCalendarDay(from)||!validCalendarDay(to)||from>to||!record(v)||!Array.isArray(v.rows))return false;
   const seen=new Set<string>();
   return v.rows.every(r=>{
-    if(!record(r)||!validCalendarDay(r.date)||r.date<from||r.date>to||seen.has(r.date)||!summary(r,false)||!textOrNull(r.confirmed_by)||!textOrNull(r.confirmed_at))return false;
+    if(!record(r)||!validCalendarDay(r.date)||r.date<from||r.date>to||seen.has(r.date)||!summary(r,false)||!((r.confirmed_by===null&&r.confirmed_at===null)||validConfirmation(r.confirmed_by,r.confirmed_at)))return false;
     seen.add(r.date);return true;
   });
 }
