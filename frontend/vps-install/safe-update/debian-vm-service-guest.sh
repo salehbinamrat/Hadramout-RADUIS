@@ -80,6 +80,7 @@ setup)
   # pm2 --version starts its daemon; use its package metadata instead.
   [ "$(as_app node -p 'require("/usr/local/lib/node_modules/pm2/package.json").version')" = 6.0.8 ]
   echo 'PASS: pinned Node, pnpm and PM2 are accessible to labapp before build.'
+  trap 'rc=$?; echo "Legacy runtime setup failed at line $LINENO (exit $rc)" >&2; bash /opt/hadramout-reboot-fixture/lab-build-diagnostics.sh report >&2 || true; exit "$rc"' ERR
   bash /opt/hadramout-reboot-fixture/lab-build-diagnostics.sh setup
   install -m 644 /home/laboperator/source.bundle /home/labapp/source.bundle
   install -d -o "$user" -g "$user" "$app" /var/data/salfanet/baileys_auth /var/data/salfanet/uploads
@@ -104,7 +105,11 @@ UPLOAD_DIR=/var/data/salfanet/uploads
 EOF
   chown "$user:$user" "$app/.env";chmod 600 "$app/.env"
   for part in frontend backend;do ln -s ../.env "$app/$part/.env";chown -h "$user:$user" "$app/$part/.env";done
-  as_app bash -c 'cd "$1"; set -e;pnpm install --frozen-lockfile;pnpm --filter @salfanet/shared-types build;pnpm --filter @salfanet/backend exec prisma generate;pnpm --filter @salfanet/backend exec prisma db push --skip-generate' bash "$app"
+  # Separate initial preparation commands so diagnostics identify exact failure.
+  as_app bash -ec 'cd "$1";pnpm install --frozen-lockfile' bash "$app"
+  as_app bash -ec 'cd "$1";pnpm --filter @salfanet/shared-types build' bash "$app"
+  as_app bash -ec 'cd "$1";pnpm --filter @salfanet/backend exec prisma generate' bash "$app"
+  as_app bash -ec 'cd "$1";pnpm --filter @salfanet/backend exec prisma db push --skip-generate' bash "$app"
   as_app env NEXT_PUBLIC_HADRAMOUT_BUILD_COMMIT="$local_sha" DATABASE_URL=mysql://build:build@127.0.0.1:1/build NEXT_TELEMETRY_DISABLED=1 bash -c 'cd "$1";set -e;pnpm --filter @salfanet/backend build;pnpm --filter @salfanet/frontend build' bash "$app"
   as_app bash -c 'set -e;cd "$1";for part in backend frontend;do out="$part/.next/standalone/$part";test -f "$out/server.js";if [ -d "$part/public" ];then mkdir -p "$out/public";cp -a "$part/public/." "$out/public/";fi;mkdir -p "$out/.next";cp -a "$part/.next/static" "$out/.next/";cp -L "$part/.env" "$out/.env";done;cp deploy/ecosystem.config.js ecosystem.config.js;mkdir -p logs' bash "$app"
   mariadb -uroot hadramout_vm -e "INSERT INTO radcheck (username,attribute,op,value) VALUES ('ci_vm_card','Cleartext-Password',':=','vm-fixture-only')"

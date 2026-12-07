@@ -40,6 +40,13 @@ try{
   assert.equal(accepted.code,202,'actual API did not accept: '+(accepted.data.error||''));
   assert.equal(accepted.data.success,true);
   assert.equal(accepted.data.status.targetCommit,target);
+  // A browser/proxy may deliver the same POST again after a lost response.
+  const duplicate=await call('POST','',{action:'update',targetCommit:target,archiveSha256:digest});
+  assert.equal(duplicate.code,409,'duplicate running update must be rejected by the real API');
+  const current=await call('GET','?action=status');
+  assert.equal(current.data.status.phase,'running');
+  assert.equal(current.data.status.targetCommit,target);
+  console.log('PASS: real admin API rejects duplicate POST while original worker remains active.');
   console.log('PASS: real authenticated GET offer, wrong digest rejected and valid POST returned HTTP 202.');
  }else{
   assert.equal(mode,'verify');

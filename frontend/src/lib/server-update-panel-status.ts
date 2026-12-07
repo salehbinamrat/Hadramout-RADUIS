@@ -5,10 +5,28 @@ export function validUpdatePanelStatus(value: unknown): value is UpdatePanelStat
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
   if (v.phase === 'idle') return true;
+  for (const key of ['step','stepLabel','error']) if (v[key] !== undefined && typeof v[key] !== 'string') return false;
   if (!['running','done','error'].includes(String(v.phase)) || typeof v.targetCommit !== 'string' || !sha.test(v.targetCommit)) return false;
   return v.phase !== 'done' || (v.step === 'complete' && v.newCommit === v.targetCommit);
 }
 export function canConfirmUpdate(input: { fresh: boolean; phase?: UpdatePhase; checking: boolean; pending: boolean; ready?: boolean; hasUpdate?: boolean; target?: string; installed?: string }): boolean {
-  return input.fresh && input.phase !== 'running' && !input.checking && !input.pending && !!input.ready && !!input.hasUpdate &&
+  return input.fresh && (input.phase === 'idle' || input.phase === 'done' || input.phase === 'error') && !input.checking && !input.pending && !!input.ready && !!input.hasUpdate &&
     typeof input.target === 'string' && sha.test(input.target) && input.target !== input.installed;
+}
+
+export function validUpdateOffer(value: unknown): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  if (typeof v.ready !== 'boolean' || typeof v.hasUpdate !== 'boolean' || !Array.isArray(v.commits)) return false;
+  if (v.reason !== undefined && typeof v.reason !== 'string') return false;
+  for (const key of ['localCommit','remoteCommit','mainCommit']) {
+    const s = v[key];
+    if (typeof s !== 'string' || (s !== 'unknown' && !sha.test(s))) return false;
+  }
+  if (!v.commits.every(c => c && typeof c === 'object' && typeof c.hash === 'string' && typeof c.subject === 'string')) return false;
+  if (!v.hasUpdate) return v.approval === null;
+  if (!v.approval || typeof v.approval !== 'object') return false;
+  const a = v.approval as Record<string, unknown>;
+  return typeof a.commit === 'string' && sha.test(a.commit) && a.commit === v.remoteCommit &&
+    a.commit !== v.localCommit && typeof a.archiveSha256 === 'string' && /^[a-f0-9]{64}$/.test(a.archiveSha256);
 }

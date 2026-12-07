@@ -22,9 +22,24 @@ log=$(mktemp "$dir/$scope-$label-XXXXXXXX.log") || exit 1
 printf '%s %s %s start\n' "$(date -u +%FT%TZ)" "$scope" "$label" >>"$dir/summary"
 # Preserve the actual exit code; output is retained only on the disposable guest.
 # Do not dump raw dependency output from the privileged update service into CI.
+# Use the verified Node distribution's headers instead of downloading them
+# again during native addon builds. The actual Node version is pinned by setup.
+if [ "$label" = install ] && [ -f /usr/local/include/node/node.h ];then
+  export npm_config_nodedir=/usr/local
+fi
 "$real" "$@" >"$log" 2>&1
 rc=$?
+# Only retry a dependency install once for an explicitly transient network
+# failure; never retry integrity, schema, compile or health failures.
+if [ "$rc" != 0 ] && [ "$label" = install ] && grep -Eiq 'ETIMEDOUT|ECONNRESET|EAI_AGAIN|ERR_PNPM_FETCH_(429|502|503|504)' "$log" &&
+   ! grep -Eiq 'ERR_PNPM_TARBALL_INTEGRITY|ERR_PNPM_LOCKFILE|ERR_PNPM_OUTDATED_LOCKFILE|ENOSPC|EACCES|heap out of memory' "$log";then
+  printf '%s %s %s transient-network-retry exit=%s\n' "$(date -u +%FT%TZ)" "$scope" "$label" "$rc" >>"$dir/summary"
+  sleep 5
+  "$real" "$@" >>"$log" 2>&1
+  rc=$?
+fi
 printf '%s %s %s exit=%s\n' "$(date -u +%FT%TZ)" "$scope" "$label" "$rc" >>"$dir/summary"
 if [ "$rc" = 0 ];then rm -f "$log";else printf '%s\n' "$rc" >"$log.exit";fi
+printf 'LAB pnpm %s %s exit=%s\n' "$scope" "$label" "$rc"
 # Normal initial fixture build may show output as before, but no raw staged logs.
 exit "$rc"
