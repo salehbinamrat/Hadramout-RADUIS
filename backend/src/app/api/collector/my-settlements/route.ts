@@ -1,19 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
 import { verifyCollector } from '@/server/auth/collector-auth';
+import { validSettlementCalendarDay, readSettlementDay } from '@/server/collector-settlement-dates';
+
+const noStore = { 'Cache-Control': 'private, no-store' };
 import { startOfDayWIBtoUTC, endOfDayWIBtoUTC, refreshTimezoneFromDB, todayWIBStr } from '@/lib/timezone';
 
 export async function GET(req: NextRequest) {
   const collector = await verifyCollector(req);
   if (!collector) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: noStore });
   }
 
   const { searchParams } = new URL(req.url);
-  const date = searchParams.get('date') || todayWIBStr();
+  const requested = readSettlementDay(searchParams);
+  if (!requested.ok) return NextResponse.json({ error: 'تاريخ التسوية غير صالح' }, { status: 400, headers: noStore });
 
   try {
     await refreshTimezoneFromDB();
+    // Resolve the omitted day only after loading the company's timezone.
+    const date = requested.day ?? todayWIBStr();
+    if (!validSettlementCalendarDay(date)) return NextResponse.json({ error: 'تعذر تحديد تاريخ التسوية' }, { status: 503, headers: noStore });
     // Company-time day, the same boundaries the admin's Setoran Kolektor uses.
     const startDate = startOfDayWIBtoUTC(date);
     const endDate = endOfDayWIBtoUTC(date);
@@ -119,9 +126,9 @@ export async function GET(req: NextRequest) {
       confirmation: confirmation
         ? { confirmed_by: confirmedByName, confirmed_at: confirmation.confirmedAt }
         : null,
-    });
+    }, { headers: noStore });
   } catch (error) {
     console.error('My settlements error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'تعذر تحميل التسوية اليومية' }, { status: 500, headers: noStore });
   }
 }

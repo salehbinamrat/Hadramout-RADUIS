@@ -2317,3 +2317,27 @@ test('collector settlements validate exact date and period without recalculating
  for(const term of ['dailyGate.current(request)','rangeGate.current(request)','detailGate.current(request)','daily?.key === date','range?.key === rangeKey','detail?.key === detailKey','resetDetail()','todayWIBStr()',"cache: 'no-store'",'validSettlementDay(res, d)','validSettlementRange(res, dateFrom, dateTo)','dir="rtl"'])assert.ok(page.includes(term),term);
  assert.ok(!page.includes('detailCache'));
 });
+
+test('collector settlement API rejects malformed, repeated and reversed dates before querying', async () => {
+  const {validSettlementCalendarDay,readSettlementDay,readSettlementRange}=await import('../../backend/src/server/collector-settlement-dates.ts');
+  const {validCalendarDay}=await import('../src/lib/collector-settlements-display.ts');
+  for (const value of ['2024-02-29','2026-02-29','2026-12-07','2026-12-32','2026-1-1','2026-12-07T00:00:00Z','',null,42]) {
+    assert.equal(validSettlementCalendarDay(value),validCalendarDay(value));
+  }
+  const q=s=>new URLSearchParams(s);
+  assert.deepEqual(readSettlementDay(q('')),{ok:true,day:null});
+  assert.deepEqual(readSettlementDay(q('date=2026-12-07')),{ok:true,day:'2026-12-07'});
+  for (const bad of ['date=','date=2026-02-29','date=2026-12-07&date=2026-12-08','date=2026-12-07T00%3A00%3A00Z']) assert.deepEqual(readSettlementDay(q(bad)),{ok:false});
+  assert.deepEqual(readSettlementRange(q('date_from=2026-12-07&date_to=2026-12-07')),{dateFrom:'2026-12-07',dateTo:'2026-12-07'});
+  for (const bad of ['','date_from=2026-12-07','date_from=2026-12-08&date_to=2026-12-07','date_from=2026-12-07&date_from=2026-12-08&date_to=2026-12-09','date_from=2026-02-29&date_to=2026-03-01']) assert.equal(readSettlementRange(q(bad)),null);
+  const day=read('backend/src/app/api/collector/my-settlements/route.ts');
+  const range=read('backend/src/app/api/collector/my-settlements/range/route.ts');
+  for(const route of [day,range]) {
+    assert.ok(route.indexOf('await verifyCollector(req)')<route.indexOf('await prisma.invoice.findMany'));
+    assert.ok(route.includes('paidById: collector.id'));
+    assert.ok(route.includes("'Cache-Control': 'private, no-store'"));
+  }
+  assert.ok(day.indexOf('if (!requested.ok)')<day.indexOf('await prisma.invoice.findMany'));
+  assert.ok(day.indexOf('await refreshTimezoneFromDB()')<day.indexOf('requested.day ?? todayWIBStr()'));
+  assert.ok(range.indexOf('if (!period)')<range.indexOf('await prisma.invoice.findMany'));
+});
