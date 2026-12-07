@@ -11,8 +11,8 @@ private=$state/private
 lib=/usr/local/lib/hadramout-update
 app=/var/www/salfanet-radius
 baseline=44e86965c5b95971086913b28f897bf9bc97226d
-target=c15e879c81bd271ca31f522ac0a3b9af97473213
-tree=5384c045edbb4744e36ee3618f77f45acfb55e6f
+target=2c24ca2490471ad76e6a59f80472c0f14aaafd84
+tree=aea2eeafa9b83c00b16394891dee5a1e9ebb1e97
 as_app(){ runuser -u labapp -- env -i HOME=/home/labapp USER=labapp LOGNAME=labapp PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 "$@"; }
 source "$lib/http-health.sh"
 [ ! -e "$private/swap.journal" ] && grep -q '"phase":"done"' "$state/status.json"
@@ -22,6 +22,12 @@ as_app git -C "$app" merge-base --is-ancestor "$target" refs/remotes/origin/main
 as_app git -C "$app" merge-base --is-ancestor "$baseline" "$target"
 [ "$(as_app git -C "$app" rev-parse "$target^{tree}")" = "$tree" ]
 as_app git -C "$app" diff --quiet "$baseline" "$target" -- backend/prisma frontend/prisma deploy/freeradius
+# The actual root supervisor was installed from baseline by bootstrap; ensure
+# the final release has exactly the same privileged supervisor sources.
+for f in bootstrap.sh worker.sh request.sh db-backup-verify.sh swap-dirs.sh verify-approval.mjs verify-bootstrap.mjs copy-install-config.sh check-install-tree.sh verify-recovery.sh check-origin.sh http-health.sh failure-recover.sh hadramout-update.service hadramout-update-failure-recover.service hadramout-update-recover.service hadramout-update-verify@.service;do
+  as_app git -C "$app" diff --quiet "$baseline" "$target" -- "frontend/vps-install/safe-update/$f"
+done
+as_app git -C "$app" diff --quiet "$baseline" "$target" -- backend/src/server/server-update-policy.ts
 digest=$(as_app git -C "$app" archive --format=tar "$target" | sha256sum | cut -d' ' -f1)
 [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
 # Root worker and separate real backend see identical fixture approval bytes.
@@ -95,3 +101,7 @@ as_app node "$lib/lab-panel-client.mjs" verify "$target" "$digest"
 [ "$(cat /var/data/salfanet/uploads/ci-worker-marker.txt)" = vm-shared-fixture ]
 echo 'PASS: subsequent update triggered by real authenticated admin API, not terminal request; worker completed and normal backend reported success.'
 echo 'Lab-only approval transport and separate requesting backend; no browser UI click or published production approval.'
+
+# Host verifies this identity again after the independent business-data check.
+# This file intentionally is NOT a production approval manifest.
+printf '{"format":"hadramout-vm-evidence-v1","testedCommit":"%s","tree":"%s","archiveSha256":"%s","productionApproved":false,"approvalTransport":"fixture"}\n' "$target" "$tree" "$digest" >"$private/release-candidate-evidence.json"

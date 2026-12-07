@@ -111,7 +111,7 @@ first=$(wait_boot "")
 echo "TIMING initial_boot_seconds=$SECONDS"
 guest 'sudo cloud-init status --wait && sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git'
 # Transfer only the reviewed fixture and exact production helpers, no credentials.
-tar -C "$tool" -cf fixture.tar debian-vm-full-worker-guest.sh lab-approval-verifier.mjs lab-bootstrap-approval.cjs lab-build-diagnostics.sh lab-pnpm-wrapper.sh debian-vm-panel-update-guest.sh lab-panel-approval.cjs lab-panel-client.mjs business-data-fixture.sh db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
+tar -C "$tool" -cf fixture.tar debian-vm-full-worker-guest.sh lab-approval-verifier.mjs lab-bootstrap-approval.cjs lab-build-diagnostics.sh lab-pnpm-wrapper.sh debian-vm-panel-update-guest.sh lab-panel-approval.cjs lab-panel-client.mjs business-data-fixture.sh host-readiness.sh db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
 scp "${ssh_opts[@]}" -P 22227 fixture.tar "$remote:fixture.tar"
 guest 'sudo mkdir -m 700 /opt/hadramout-reboot-fixture && sudo tar -xf fixture.tar -C /opt/hadramout-reboot-fixture && sudo touch /opt/hadramout-reboot-fixture/isolated-guest && rm fixture.tar'
 run_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-reboot-guest.sh $1"; }
@@ -163,3 +163,11 @@ phase_start=$SECONDS
 guest 'sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh'
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING subsequent_panel_update_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
+
+# Export only non-sensitive exact source identity, after every VM assertion.
+# Not an approval manifest. Final job waits for the other seven CI jobs.
+[ -n "${RUNNER_TEMP:-}" ] && [ -d "$RUNNER_TEMP" ]
+evidence="$RUNNER_TEMP/hadramout-vm-evidence.json"
+guest 'sudo cat /var/lib/hadramout-update/private/release-candidate-evidence.json' >"$evidence"
+node -e 'const v=JSON.parse(require("node:fs").readFileSync(process.argv[1],"utf8"));if(v.format!=="hadramout-vm-evidence-v1"||v.productionApproved!==false||v.approvalTransport!=="fixture"||!/^[a-f0-9]{40}$/.test(v.testedCommit)||!/^[a-f0-9]{40}$/.test(v.tree)||!/^[a-f0-9]{64}$/.test(v.archiveSha256))process.exit(1)' "$evidence"
+echo 'PASS: exported non-approval VM evidence after all data checks.'
