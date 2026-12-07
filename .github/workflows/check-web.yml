@@ -83,6 +83,12 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
       - name: Verify VM reboot recovery, staged worker and subsequent admin API update
         run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadramout-vm-evidence
+          path: ${{ runner.temp }}/hadramout-vm-evidence.json
+          if-no-files-found: error
+          retention-days: 14
   update-panel-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -130,3 +136,28 @@ jobs:
         run: pnpm --filter @salfanet/backend exec prisma generate
       - name: Build backend
         run: pnpm --filter @salfanet/backend build
+
+  release-candidate-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, update-panel-browser, build, backend-build]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: hadramout-vm-evidence
+          path: evidence
+      - name: Verify exact accepted main candidate and produce non-approval report
+        run: node frontend/scripts/verify-release-candidate-evidence.mjs evidence/hadramout-vm-evidence.json evidence/release-candidate-report.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadramout-release-candidate-report
+          path: evidence/release-candidate-report.json
+          if-no-files-found: error
+          retention-days: 30

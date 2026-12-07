@@ -52,7 +52,7 @@ main() {
   local dir app_user app_home sha db app_kb data_kb db_kb need free backup_free cmd service
   [ "$(id -u)" = 0 ] && [ "$#" = 0 ] || { echo 'Run the reviewed diagnostic as root without arguments.' >&2;return 2; }
   dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P) || return 2
-  report REPORT_VERSION 1
+  report REPORT_VERSION 2
   check DEBIAN test -f /etc/debian_version
   check SYSTEMD test "$(ps -p 1 -o comm=)" = systemd
   for cmd in sudo visudo git node pnpm pm2 mariadb mariadb-dump mariadb-install-db mariadbd mariadb-check curl rsync tar sha256sum freeradius nginx flock; do
@@ -69,11 +69,15 @@ main() {
   app_home=$(getent passwd "$app_user" | cut -d: -f6)
   if [ ! -d "$app_home" ]; then hold APP_HOME;report RESULT HOLD;return 1;fi
   report APP_HOME PASS
+  # Check tools in the actual account PATH, not only root. No build or install.
+  for cmd in node pnpm pm2 gcc g++ make python3;do
+    check "APP_COMMAND_${cmd//+/_}" as_app bash -c 'command -v "$1"' bash "$cmd"
+  done
   check PARENT_ROOT test "$(stat -c %u "$parent")" = 0
   if as_app test -w "$parent"; then hold PARENT_NOT_WRITABLE;else report PARENT_NOT_WRITABLE PASS;fi
   # Git runs without root or index refresh. Never fetch or print origin URLs.
-  check APPROVED_ORIGIN as_app bash "$dir/check-origin.sh" "$app"
-  check CLEAN_SOURCE as_app bash "$dir/check-install-tree.sh" "$app"
+  check APPROVED_ORIGIN as_app bash -s -- "$app" <"$dir/check-origin.sh"
+  check CLEAN_SOURCE as_app bash -s -- "$app" <"$dir/check-install-tree.sh"
   sha=$(as_app git -C "$app" rev-parse HEAD 2>/dev/null) || sha=
   if [[ "$sha" =~ ^[a-f0-9]{40}$ ]];then report INSTALLED_COMMIT "$sha";else hold INSTALLED_COMMIT;fi
   check PM2_UNIT systemctl is-active --quiet "pm2-$app_user.service"
