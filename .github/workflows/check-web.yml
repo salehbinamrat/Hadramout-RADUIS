@@ -80,7 +80,7 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - name: Install isolated virtual machine tools
-        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
       - name: Verify VM reboot recovery and actual staged update worker
         run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh
   build:
