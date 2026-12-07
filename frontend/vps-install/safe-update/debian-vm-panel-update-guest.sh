@@ -30,11 +30,11 @@ install -m 644 "$private/lab-approval.json" "$lib/lab-panel-approval.json"
 install -m 644 "$tool/lab-panel-approval.cjs" "$lib/lab-panel-approval.cjs"
 install -m 644 "$tool/lab-panel-client.mjs" "$lib/lab-panel-client.mjs"
 # Same narrowly scoped sudo permission as production bootstrap. No general sudo.
-rule=/etc/sudoers.d/hadramout-update-lab
-[ ! -e "$rule" ]
-printf 'labapp ALL=(root) NOPASSWD: /usr/local/sbin/hadramout-update-request\n' >"$rule"
-chmod 440 "$rule"
+rule=/etc/sudoers.d/hadramout-update
+[ "$(stat -c '%u:%a' "$rule")" = 0:440 ]
 visudo -cf "$rule" >/dev/null
+grep -Fx 'labapp ALL=(root) NOPASSWD: /usr/local/sbin/hadramout-update-request' "$rule"
+# Use the real installed bootstrap rule; do not add a lab sudo grant.
 # Keep real PM2 services unchanged and network-confined. An extra real Next.js
 # backend instance uses the lab-only preload and can fetch public Git history.
 # Both the synthetic approval and test API listener are restricted to the VM.
@@ -50,11 +50,11 @@ nginx -t
 systemctl reload nginx
 cleanup(){
   systemctl stop hadramout-panel-lab.service >/dev/null 2>&1 || true
-  rm -f /etc/nginx/conf.d/hadramout-panel-lab.conf "$rule" "$lib/lab-panel-approval.json" "$lib/lab-panel-approval.cjs"
+  rm -f /etc/nginx/conf.d/hadramout-panel-lab.conf "$lib/lab-panel-approval.json" "$lib/lab-panel-approval.cjs"
   nginx -t >/dev/null 2>&1 && systemctl reload nginx || true
 }
 trap cleanup EXIT
-trap 'echo "Panel fixture failure at line $LINENO" >&2; cat "$state/status.json" >&2 || true;systemctl status hadramout-panel-lab.service --no-pager >&2 || true' ERR
+trap 'echo "Panel fixture failure at line $LINENO" >&2; cat "$state/status.json" >&2 || true;systemctl status hadramout-panel-lab.service --no-pager >&2 || true; bash "$tool/lab-build-diagnostics.sh" report >&2 || true' ERR
 out="$app/backend/.next/standalone/backend"
 systemd-run --unit=hadramout-panel-lab --uid=labapp --gid=labapp \
   --property="WorkingDirectory=$out" --setenv=HOME=/home/labapp --setenv=PATH=/usr/local/bin:/usr/bin:/bin \
