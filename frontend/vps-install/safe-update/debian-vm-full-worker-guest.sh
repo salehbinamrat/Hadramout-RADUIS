@@ -11,7 +11,7 @@ private=$state/private
 lib=/usr/local/lib/hadramout-update
 app=/var/www/salfanet-radius
 user=labapp
-baseline=8a584e36ebdcd21c3385ce6058f5dbab0950b7d5
+baseline=6a8104a611262669222a7cf8bb647d1cf0716038
 target=44e86965c5b95971086913b28f897bf9bc97226d
 expected_tree=29401699b6bbbc1706847c483779b676860a7196
 as_app(){ runuser -u "$user" -- env -i HOME=/home/labapp USER=labapp LOGNAME=labapp PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=https:file "$@"; }
@@ -28,20 +28,52 @@ as_app git -C "$app" fetch --quiet origin refs/heads/main:refs/remotes/origin/ma
 as_app git -C "$app" merge-base --is-ancestor "$target" refs/remotes/origin/main
 digest=$(as_app git -C "$app" archive --format=tar "$target" | sha256sum | cut -d' ' -f1)
 [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
-# Install root-owned copies of reviewed helpers. Worker itself is unchanged.
-for f in db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh;do install -m 755 "$tool/$f" "$lib/$f";done
-as_app git -C "$app" show "$target:backend/src/server/server-update-policy.ts" >"$lib/server-update-policy.ts"
-chmod 644 "$lib/server-update-policy.ts"
-install -m 644 "$tool/lab-approval-verifier.mjs" "$lib/verify-approval.mjs"
+# Install the exact production supervisor through its real bootstrap, from a
+# separate root-owned canonical checkout of the approved target. No app-user
+# writable source is executed as root. Approval transport alone is synthetic.
 printf '{"repository":"salehbinamrat/Hadramout-RADUIS","branch":"main","commit":"%s","tree":"%s","archiveSha256":"%s","schemaPolicy":"unchanged","labAccepted":true}\n' "$target" "$expected_tree" "$digest" >"$private/lab-approval.json"
+checkout=$(mktemp -d /root/hadramout-approved-lab-XXXXXX)
+git -c http.followRedirects=false clone --no-checkout --single-branch --branch main https://github.com/salehbinamrat/Hadramout-RADUIS.git "$checkout"
+git -C "$checkout" fsck --full --strict
+git -C "$checkout" merge-base --is-ancestor "$target" refs/remotes/origin/main
+[ "$(git -C "$checkout" rev-parse "$target^{tree}")" = "$expected_tree" ]
+[ "$(git -C "$checkout" archive --format=tar "$target" | sha256sum | cut -d' ' -f1)" = "$digest" ]
+git -C "$checkout" -c core.hooksPath=/dev/null checkout --detach "$target"
+if as_app test -w "$checkout";then exit 1;fi
+bootstrap="$checkout/frontend/vps-install/safe-update/bootstrap.sh"
+[ ! -e /etc/sudoers.d/hadramout-update ]
+if env NODE_OPTIONS="--require=$tool/lab-bootstrap-approval.cjs" bash "$bootstrap" "$user" "$target" "$(printf '%064d' 0)";then exit 1;fi
+[ ! -e /etc/sudoers.d/hadramout-update ]
+env NODE_OPTIONS="--require=$tool/lab-bootstrap-approval.cjs" bash "$bootstrap" "$user" "$target" "$digest"
+[ "$(as_app git -C "$app" rev-parse HEAD)" = "$baseline" ]
+[ ! -e "$private/swap.journal" ]
+grep -q '"errorCode":"recovered"' "$state/status.json"
+for f in worker.sh db-backup-verify.sh swap-dirs.sh verify-approval.mjs copy-install-config.sh check-install-tree.sh verify-recovery.sh check-origin.sh http-health.sh failure-recover.sh;do
+  cmp -s "$lib/$f" "$checkout/frontend/vps-install/safe-update/$f"
+  [ "$(stat -c '%u:%a' "$lib/$f")" = 0:755 ]
+  if as_app test -w "$lib/$f";then exit 1;fi
+done
+cmp -s /usr/local/sbin/hadramout-update-request "$checkout/frontend/vps-install/safe-update/request.sh"
+[ "$(stat -c '%u:%a' /etc/sudoers.d/hadramout-update)" = 0:440 ]
+visudo -cf /etc/sudoers.d/hadramout-update >/dev/null
+systemctl cat "pm2-$user.service" | grep -F 'Wants=hadramout-update-verify@labapp.service'
+if as_app sudo -n /usr/bin/id >/dev/null 2>&1;then exit 1;fi
+if as_app sudo -n /usr/local/sbin/hadramout-update-request invalid invalid;then exit 1;fi
+[ "$(as_app git -C "$app" rev-parse HEAD)" = "$baseline" ]
+echo 'PASS: actual bootstrap rejected wrong digest, installed exact root-owned supervisor and restricted sudo rule without changing legacy application or starting update.'
+# Keep the real release-verification code, and inject fixture transport only
+# for the isolated service. The actual bootstrap installed verify-approval.mjs.
+mkdir -p /etc/systemd/system/hadramout-update.service.d
+printf '[Service]\nEnvironment=NODE_OPTIONS=--require=%s/lab-bootstrap-approval.cjs\n' "$tool" >/etc/systemd/system/hadramout-update.service.d/lab-approval.conf
+systemctl daemon-reload
 # Enable a bounded diagnostic log only in the fixture: do not modify worker.
 # The worker deliberately suppresses stdout; its public status identifies phases.
 # Check every expected phase and ensure wrong digest is rejected before staging.
-node --experimental-strip-types --no-warnings "$lib/verify-approval.mjs" "$target" "$digest" | grep -Fx "$expected_tree"
+env NODE_OPTIONS="--require=$tool/lab-bootstrap-approval.cjs" node --experimental-strip-types --no-warnings "$lib/verify-approval.mjs" "$target" "$digest" | grep -Fx "$expected_tree"
 wrong=$(printf '%064d' 0)
 [ "$wrong" != "$digest" ]
-if node --experimental-strip-types --no-warnings "$lib/verify-approval.mjs" "$target" "$wrong";then exit 1;fi
-verify_proxy_health "$baseline" http://127.0.0.1
+if env NODE_OPTIONS="--require=$tool/lab-bootstrap-approval.cjs" node --experimental-strip-types --no-warnings "$lib/verify-approval.mjs" "$target" "$wrong";then exit 1;fi
+verify_proxy_health "" http://127.0.0.1
 wait_terminal(){
   local last="" current="" phase=""
   for _ in $(seq 1 1800);do

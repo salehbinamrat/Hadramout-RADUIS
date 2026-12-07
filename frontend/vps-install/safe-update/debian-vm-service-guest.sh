@@ -23,10 +23,12 @@ online(){
   as_app pm2 jlist | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const p=JSON.parse(s);for(const n of ["salfanet-frontend","salfanet-backend","salfanet-cron","salfanet-wa"])if(!p.some(x=>x.name===n&&x.pm2_env.status==="online"))process.exit(1)})'
 }
 health(){
-  verify_proxy_health "$local_sha" http://127.0.0.1 &&
+  # This exact legacy baseline predates the build-SHA health API.
+  [ "$(git_app -C "$app" rev-parse HEAD)" = "$local_sha" ] &&
+  verify_proxy_health "" http://127.0.0.1 &&
   online &&
-  curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:3000/api/hadramout-health |
-  node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).commit!==process.argv[1])process.exit(1)})' "$local_sha"
+  curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1/api/health |
+  node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const v=JSON.parse(s);if(v.status!=="ok"||"commit" in v)process.exit(1)})'
 }
 wait_health(){
   for _ in $(seq 1 90);do if health;then return 0;fi;sleep 2;done
@@ -81,7 +83,7 @@ setup)
   install -m 644 /home/laboperator/source.bundle /home/labapp/source.bundle
   install -d -o "$user" -g "$user" "$app" /var/data/salfanet/baileys_auth /var/data/salfanet/uploads
   git_app clone --no-checkout /home/labapp/source.bundle "$app"
-  local_sha=8a584e36ebdcd21c3385ce6058f5dbab0950b7d5
+  local_sha=6a8104a611262669222a7cf8bb647d1cf0716038
   git_app -C "$app" cat-file -e "$local_sha^{commit}"
   [[ "$local_sha" =~ ^[a-f0-9]{40}$ ]]
   git_app -C "$app" checkout --detach "$local_sha"
