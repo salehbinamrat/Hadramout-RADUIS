@@ -20,7 +20,7 @@ wait_cloud_init_ready() {
   local attempt
   for ((attempt=1;attempt<=180;attempt++));do
     # Read-only readiness; do not retry any mutating operation.
-    if guest 'set -o pipefail; sudo -n cloud-init status --format json | python3 -c '"'"'import json,sys;sys.exit(json.load(sys.stdin).get("status") != "done")'"'"' && systemctl is-active --quiet ssh.service' >/dev/null 2>&1;then return 0;fi
+    if guest 'set -o pipefail; sudo -n cloud-init status | grep -Fx "status: done" && systemctl is-active --quiet ssh.service' >/dev/null 2>&1;then return 0;fi
     sleep 2
   done
   return 1
