@@ -31,6 +31,8 @@ jobs:
         run: node --test backend/tests/hadramout-update-source.test.mjs
       - name: Test settlement date and response integrity before build
         run: node --test frontend/scripts/collector-settlements.test.mjs
+      - name: Test isolated VM SSH readiness before starting the VM
+        run: bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
       - name: Validate read-only host readiness checks
         run: bash frontend/vps-install/safe-update/host-readiness-test.sh
   debian-update-lab:
@@ -75,7 +77,7 @@ jobs:
         run: sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" RUNNER_ENVIRONMENT="$RUNNER_ENVIRONMENT" GITHUB_WORKSPACE="$GITHUB_WORKSPACE" bash frontend/vps-install/safe-update/systemd-request-test.sh
   debian-vm-reboot-lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 200
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v4
         with:
