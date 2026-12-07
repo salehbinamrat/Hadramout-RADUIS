@@ -3,6 +3,7 @@
 import { formatWIB } from '@/lib/timezone';
 import { StatusPill, ui, fmtRp, type Tone } from './ui';
 import { cn } from '@/lib/utils';
+import { collectionPaymentMethod } from '@/lib/collector-history-display';
 
 export interface PaymentRow {
   id: string;
@@ -17,13 +18,7 @@ export interface PaymentRow {
   paymentMethod?: string | null;
 }
 
-const METHOD: Record<string, { label: string; tone: Tone }> = {
-  cash: { label: 'Tunai', tone: 'slate' },
-  transfer: { label: 'Transfer', tone: 'blue' },
-  online: { label: 'Transfer', tone: 'blue' },
-  discount: { label: 'Diskon', tone: 'amber' },
-};
-export const paymentMethod = (m?: string | null) => METHOD[m || 'cash'] || { label: m || '-', tone: 'slate' as Tone };
+export const paymentMethod = (m?: string | null): { label: string; tone: Tone } => collectionPaymentMethod(m);
 
 const fmtTime = (d?: string | null) => (d ? formatWIB(d, 'dd MMM yyyy HH:mm') : '-');
 
@@ -36,16 +31,16 @@ export function PaymentList({ rows }: { rows: PaymentRow[] }) {
   return (
     <>
       <div className={cn(ui.card, 'hidden md:block overflow-x-auto')}>
-        <table className="ao-table w-full text-[13px]">
+        <table dir="rtl" className="ao-table w-full text-[13px]">
           <thead className="border-b border-border bg-muted/50 text-[13px] text-muted-foreground">
             <tr>
-              <th scope="col" className="px-3 py-2.5 text-left font-medium">Waktu bayar</th>
-              <th scope="col" className="px-3 py-2.5 text-left font-medium">Pelanggan</th>
-              <th scope="col" className="px-3 py-2.5 text-left font-medium hidden lg:table-cell">Paket</th>
-              <th scope="col" className="px-3 py-2.5 text-left font-medium hidden lg:table-cell">Area</th>
-              {showInvoice && <th scope="col" className="px-3 py-2.5 text-left font-medium hidden xl:table-cell">No. Invoice</th>}
-              <th scope="col" className="px-3 py-2.5 text-left font-medium">Metode</th>
-              <th scope="col" className="px-3 py-2.5 text-right font-medium">Jumlah</th>
+              <th scope="col" className="px-3 py-2.5 text-start font-medium">وقت السداد</th>
+              <th scope="col" className="px-3 py-2.5 text-start font-medium">المشترك</th>
+              <th scope="col" className="px-3 py-2.5 text-start font-medium hidden lg:table-cell">الباقة</th>
+              <th scope="col" className="px-3 py-2.5 text-start font-medium hidden lg:table-cell">المنطقة</th>
+              {showInvoice && <th scope="col" className="px-3 py-2.5 text-start font-medium hidden xl:table-cell">رقم الفاتورة</th>}
+              <th scope="col" className="px-3 py-2.5 text-start font-medium">طريقة السداد</th>
+              <th scope="col" className="px-3 py-2.5 text-end font-medium">المبلغ</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -62,7 +57,7 @@ export function PaymentList({ rows }: { rows: PaymentRow[] }) {
                   <td className="px-3 py-3 hidden lg:table-cell text-muted-foreground">{r.areaName || '-'}</td>
                   {showInvoice && <td className="px-3 py-3 hidden xl:table-cell text-muted-foreground tabular-nums">{r.invoiceNumber || '-'}</td>}
                   <td className="px-3 py-3"><StatusPill tone={m.tone}>{m.label}</StatusPill></td>
-                  <td className="px-3 py-3 text-right font-semibold text-foreground whitespace-nowrap tabular-nums">{fmtRp(r.amount)}</td>
+                  <td className="px-3 py-3 text-end font-semibold text-foreground whitespace-nowrap tabular-nums">{fmtRp(r.amount)}</td>
                 </tr>
               );
             })}
@@ -70,7 +65,7 @@ export function PaymentList({ rows }: { rows: PaymentRow[] }) {
         </table>
       </div>
 
-      <ul className={cn(ui.card, 'md:hidden divide-y divide-border')}>
+      <ul dir="rtl" className={cn(ui.card, 'md:hidden divide-y divide-border')}>
         {rows.map((r) => {
           const m = paymentMethod(r.paymentMethod);
           return (
@@ -82,7 +77,7 @@ export function PaymentList({ rows }: { rows: PaymentRow[] }) {
                 </p>
                 <p className="text-xs text-muted-foreground">{[r.invoiceNumber && `#${r.invoiceNumber}`, fmtTime(r.paidAt)].filter(Boolean).join(' · ')}</p>
               </div>
-              <div className="text-right shrink-0">
+              <div className="text-end shrink-0">
                 <p className="text-sm font-semibold text-foreground">{fmtRp(r.amount)}</p>
                 <StatusPill tone={m.tone}>{m.label}</StatusPill>
               </div>

@@ -2266,3 +2266,31 @@ test('hotspot rate policy is wired through profile save, existing vouchers, bulk
   const page = read('frontend/src/app/admin/hotspot/profile/page.tsx');
   for (const term of ["if (speedMode === 'open') return ''", "speedMode === 'limited' &&", 'سرعة مفتوحة', 'سرعة محددة', 'speed: buildHotspotSpeed()', 'usageQuota: usageQuotaBytes', 'usageDuration: usageDurationMinutes', 'syncWarnings', "profile.speed.trim() || 'مفتوحة'"]) assert.ok(page.includes(term), term);
 });
+
+test('collector history and proofs retain API meanings and reject stale or malformed data', async () => {
+ const {formatCollectionMonth,collectionPaymentMethod,proofStatusDisplay,validCollectionHistory,validCollectorProofs}=await import('../src/lib/collector-history-display.ts');
+ assert.equal(formatCollectionMonth('2026-12'),'ديسمبر 2026');
+ for(const bad of ['2026-00','2026-13','unknown','garbage'])assert.equal(formatCollectionMonth(bad),'—');
+ assert.equal(collectionPaymentMethod(null).label,'نقدًا');
+ assert.equal(collectionPaymentMethod('online').label,'تحويل');
+ assert.equal(collectionPaymentMethod('discount').label,'خصم');
+ assert.equal(collectionPaymentMethod('__proto__').label,'طريقة أخرى');
+ assert.equal(proofStatusDisplay('other').tone,'slate');
+ const monthly={month:'2026-12',total_count:1,total_amount:100,cash_amount:100,transfer_amount:0};
+ const row={id:'r',invoiceNumber:'INV',amount:100,paymentMethod:null,paidAt:null,customerName:null,customerUsername:'u',customerId:'',phone:'',profileName:'',areaName:'',address:''};
+ const history={total_count:1,total_amount:100,monthly:[monthly],recent:[row]};
+ assert.equal(validCollectionHistory(history),true);
+ for(const bad of [null,{...history,total_amount:'100'},{...history,monthly:[{...monthly,cash_amount:NaN}]},{...history,recent:[{...row,amount:'100'}]}])assert.equal(validCollectionHistory(bad),false);
+ const proof={id:'p',invoice_id:'r',invoice_number:'INV',amount:100,status:'pending',reject_reason:null,reviewed_at:null,proof_image:'/uploads/example.png',submitted_at:'2026-12-07',fullname:'Fixture',username:'u',phone:'',customerId:'',profileName:'',profilePrice:0,areaName:'',address:'',is_my_upload:true};
+ assert.equal(validCollectorProofs([proof],'pending'),true);
+ assert.equal(validCollectorProofs([proof],'approved'),false);
+ assert.equal(validCollectorProofs([{...proof,proof_image:null}],'pending'),false);
+ for(const path of ['my-collections','proofs']){
+   const page=read('frontend/src/app/collector/(portal)/'+path+'/page.tsx');
+   for(const term of ['gate.current(request)','gate.finish(request)','gate.invalidate()', "cache: 'no-store'",'dir="rtl"'])assert.ok(page.includes(term),term);
+ }
+ const page=read('frontend/src/app/collector/(portal)/proofs/page.tsx');
+ for(const term of ['result?.filter === filter','failure?.filter === filter','setViewImage(null)','validCollectorProofs(data.proofs, filter)','/api/collector/proofs?filter='])assert.ok(page.includes(term),term);
+ const payment=read('frontend/src/components/collector/PaymentList.tsx');
+ assert.ok(payment.includes('collectionPaymentMethod(m)'));
+});
