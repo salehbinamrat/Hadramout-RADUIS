@@ -90,7 +90,7 @@ wait_terminal(){
   done
   return 1
 }
-trap 'echo "Full worker fixture failure at line $LINENO" >&2; cat "$state/status.json" >&2 || true; systemctl status hadramout-update.service --no-pager >&2 || true' ERR
+trap 'echo "Full worker fixture failure at line $LINENO" >&2; cat "$state/status.json" >&2 || true; systemctl status hadramout-update.service --no-pager >&2 || true; bash "$tool/lab-build-diagnostics.sh" report >&2 || true' ERR
 /usr/local/sbin/hadramout-update-request "$target" "$wrong"
 wait_terminal
 grep -q '"phase":"error"' "$state/status.json"

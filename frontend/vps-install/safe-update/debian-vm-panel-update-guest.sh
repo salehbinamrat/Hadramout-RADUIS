@@ -54,7 +54,7 @@ cleanup(){
   nginx -t >/dev/null 2>&1 && systemctl reload nginx || true
 }
 trap cleanup EXIT
-trap 'echo "Panel fixture failure at line $LINENO" >&2; cat "$state/status.json" >&2 || true;systemctl status hadramout-panel-lab.service --no-pager >&2 || true' ERR
+trap 'echo "Panel fixture failure at line $LINENO" >&2; cat "$state/status.json" >&2 || true;systemctl status hadramout-panel-lab.service --no-pager >&2 || true; bash "$tool/lab-build-diagnostics.sh" report >&2 || true' ERR
 out="$app/backend/.next/standalone/backend"
 systemd-run --unit=hadramout-panel-lab --uid=labapp --gid=labapp \
   --property="WorkingDirectory=$out" --setenv=HOME=/home/labapp --setenv=PATH=/usr/local/bin:/usr/bin:/bin \

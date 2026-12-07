@@ -55,7 +55,7 @@ setup)
   mv -T "${old[2]}" "$archive/new-tree"
   for f in fixture-meta swap.journal request armed-boot consumer-boot;do mv "$private/$f" "$archive/$f";done
   mv "$state/status.json" "$archive/status.json"
-  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl xz-utils openssl mariadb-server mariadb-client nginx freeradius freeradius-utils rsync
+  DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl xz-utils openssl mariadb-server mariadb-client nginx freeradius freeradius-utils rsync build-essential python3 pkg-config
   tmp=$(mktemp -d)
   version=v24.22.3
   filename=node-$version-linux-x64.tar.xz
@@ -80,6 +80,7 @@ setup)
   # pm2 --version starts its daemon; use its package metadata instead.
   [ "$(as_app node -p 'require("/usr/local/lib/node_modules/pm2/package.json").version')" = 6.0.8 ]
   echo 'PASS: pinned Node, pnpm and PM2 are accessible to labapp before build.'
+  bash /opt/hadramout-reboot-fixture/lab-build-diagnostics.sh setup
   install -m 644 /home/laboperator/source.bundle /home/labapp/source.bundle
   install -d -o "$user" -g "$user" "$app" /var/data/salfanet/baileys_auth /var/data/salfanet/uploads
   git_app clone --no-checkout /home/labapp/source.bundle "$app"
