@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { apiAdmin } from '@/lib/api';
-import { validUpdatePanelStatus, canConfirmUpdate, type UpdatePanelStatus as Status } from '@/lib/server-update-panel-status';
+import { validUpdatePanelStatus, canConfirmUpdate, validUpdateOffer, type UpdatePanelStatus as Status } from '@/lib/server-update-panel-status';
 
 type Approval = { commit:string; archiveSha256:string };
 type Changelog = { hasUpdate:boolean; ready:boolean; reason?:string; localCommit:string; remoteCommit:string; mainCommit:string; approval:Approval|null; commits:{hash:string;date:string;author:string;subject:string}[] };
@@ -18,7 +18,7 @@ export function ServerUpdatePanel() {
   const [confirmed,setConfirmed]=useState<Approval|null>(null);
   const pollLock=useRef(false),actionLock=useRef(false),checkLock=useRef(false);
   const poll=useCallback(async()=>{
-    if(pollLock.current||actionLock.current)return;
+    if(pollLock.current||actionLock.current||checkLock.current)return;
     pollLock.current=true;
     const request=generation.current;
     try {
@@ -35,12 +35,12 @@ export function ServerUpdatePanel() {
   },[]);
   const check=useCallback(async()=>{
     if(checkLock.current||actionLock.current)return;
-    checkLock.current=true;setChecking(true);setConfirmed(null);setOffer(null);setError('');
-    try{setOffer(await apiAdmin<Changelog>('/api/admin/system/changelog',{cache:'no-store'}));}
+    checkLock.current=true;++generation.current;setFresh(false);setChecking(true);setConfirmed(null);setOffer(null);setError('');
+    try{const next=await apiAdmin<Changelog>('/api/admin/system/changelog',{cache:'no-store'});if(!validUpdateOffer(next))throw new Error('Invalid update offer');setOffer(next);}
     catch{setError('تعذر التحقق من الإصدار المعتمد.');}
-    finally{checkLock.current=false;setChecking(false);}
-  },[]);
-  useEffect(()=>{void check();void poll();const id=setInterval(poll,3000);return()=>clearInterval(id);},[check,poll]);
+    finally{checkLock.current=false;setChecking(false);void poll();}
+  },[poll]);
+  useEffect(()=>{void check();const id=setInterval(poll,3000);return()=>clearInterval(id);},[check,poll]);
   const allowed=canConfirmUpdate({fresh,phase:status?.phase,checking,pending,ready:offer?.ready,hasUpdate:offer?.hasUpdate,target:offer?.approval?.commit,installed:status?.phase==='done'?status.newCommit:offer?.localCommit});
   const start=async()=>{
     if(!confirmed||!allowed||actionLock.current||!offer?.approval||offer.approval.commit!==confirmed.commit||offer.approval.archiveSha256!==confirmed.archiveSha256)return;
@@ -67,6 +67,7 @@ export function ServerUpdatePanel() {
     {status&&status.phase!=='idle'&&<div role="status" aria-live="polite" className="rounded-xl border border-border p-3 text-sm space-y-1">
       <p className="font-bold">{status.phase==='done'?'اكتمل التحديث وفحص الصحة':status.phase==='error'?'لم يكتمل التحديث':'التحديث جارٍ على الخادم'}</p>
       <p>{status.stepLabel||status.step}</p><p>الإصدار المستهدف: <bdi dir="ltr">{short(status.targetCommit)}</bdi></p>
+      {!fresh&&<p className="text-muted-foreground">آخر حالة مؤكدة؛ لم يُتحقق من الحالة الحالية بعد.</p>}
       {status.error&&<p className="text-destructive">{status.error}</p>}
       {status.phase==='running'&&<p>يمكنك إغلاق الصفحة والعودة إليها لمتابعة الحالة.</p>}
       {status.phase==='done'&&<button type="button" onClick={()=>window.location.reload()} className={button}>إعادة تحميل الصفحة</button>}
