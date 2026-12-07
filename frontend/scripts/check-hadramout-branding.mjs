@@ -2294,3 +2294,26 @@ test('collector history and proofs retain API meanings and reject stale or malfo
  const payment=read('frontend/src/components/collector/PaymentList.tsx');
  assert.ok(payment.includes('collectionPaymentMethod(m)'));
 });
+
+test('collector settlements validate exact date and period without recalculating amounts', async () => {
+ const {validCalendarDay,validSettlementDay,validSettlementRange,formatSettlementDay,formatSettlementInstant}=await import('../src/lib/collector-settlements-display.ts');
+ assert.equal(validCalendarDay('2024-02-29'),true);
+ for(const d of ['2026-02-29','2026-13-01','2026-12-32','','2026-1-1'])assert.equal(validCalendarDay(d),false);
+ const summary={invoice_count:1,total_amount:100,cash_amount:0,transfer_amount:0,discount_amount:100};
+ const invoice={id:'i',invoiceNumber:'INV',amount:100,paymentMethod:'discount',customerName:null,customerUsername:'u',paidAt:'2026-12-07T21:01:00Z'};
+ const daily={date:'2026-12-08',summary,invoices:[invoice],confirmation:null};
+ assert.equal(validSettlementDay(daily,'2026-12-08'),true);
+ assert.equal(validSettlementDay(daily,'2026-12-07'),false);
+ assert.equal(validSettlementDay({...daily,summary:{...summary,total_amount:'100'}},daily.date),false);
+ assert.equal(validSettlementDay({...daily,invoices:[{...invoice,amount:NaN}]},daily.date),false);
+ const row={date:daily.date,invoice_count:1,total_amount:100,cash_amount:0,transfer_amount:0,confirmed_by:null,confirmed_at:null};
+ assert.equal(validSettlementRange({rows:[row]},'2026-12-01','2026-12-08'),true);
+ assert.equal(validSettlementRange({rows:[row,row]},'2026-12-01','2026-12-08'),false);
+ assert.equal(validSettlementRange({rows:[row]},'2026-12-01','2026-12-07'),false);
+ assert.equal(validSettlementRange({rows:[]},'2026-12-08','2026-12-01'),false);
+ assert.match(formatSettlementDay('2026-12-08'),/8/);
+ assert.match(formatSettlementInstant(invoice.paidAt,'Asia/Aden'),/8/);
+ const page=read('frontend/src/app/collector/(portal)/settlements/page.tsx');
+ for(const term of ['dailyGate.current(request)','rangeGate.current(request)','detailGate.current(request)','daily?.key === date','range?.key === rangeKey','detail?.key === detailKey','resetDetail()','todayWIBStr()',"cache: 'no-store'",'validSettlementDay(res, d)','validSettlementRange(res, dateFrom, dateTo)','dir="rtl"'])assert.ok(page.includes(term),term);
+ assert.ok(!page.includes('detailCache'));
+});

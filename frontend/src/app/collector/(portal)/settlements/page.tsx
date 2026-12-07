@@ -1,30 +1,32 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { apiAdmin } from '@/lib/api/client';
-import { formatWIB } from '@/lib/timezone';
+import { todayWIBStr, getCurrentTimezone } from '@/lib/timezone';
+import { createMonitorRequestGate } from '@/lib/monitor-request-gate';
+import { validSettlementDay, validSettlementRange, validCalendarDay, formatSettlementDay, formatSettlementInstant } from '@/lib/collector-settlements-display';
 import { ChevronDown, RefreshCw, Wallet, CalendarRange } from 'lucide-react';
 import { PageHeader, StatusPill, LoadingState, ErrorState, EmptyState, chipClass, ui, fmtRp } from '@/components/collector/ui';
 import { PaymentList } from '@/components/collector/PaymentList';
 import { cn } from '@/lib/utils';
 
-const fmtDate = (d: string) => d ? formatWIB(d, 'EEEE, dd MMMM yyyy') : '-';
+const fmtDate = formatSettlementDay;
 
 function Confirmation({ by, at }: { by?: string; at?: string }) {
   return by
-    ? <StatusPill tone="green">Diterima admin{at ? ` ${formatWIB(at, 'dd MMM')}` : ''}</StatusPill>
-    : <StatusPill tone="amber">Belum diterima admin</StatusPill>;
+    ? <StatusPill tone="green">استلمتها الإدارة{at ? ` ${formatSettlementInstant(at, getCurrentTimezone())}` : ''}</StatusPill>
+    : <StatusPill tone="amber">لم تستلمها الإدارة بعد</StatusPill>;
 }
 
 function Summary({ summary }: { summary: any }) {
   const rows = [
-    { label: 'Tunai', value: summary?.cash_amount },
-    { label: 'Transfer', value: summary?.transfer_amount },
-    { label: 'Diskon', value: summary?.discount_amount },
+    { label: 'نقدًا', value: summary?.cash_amount },
+    { label: 'تحويل', value: summary?.transfer_amount },
+    { label: 'خصم', value: summary?.discount_amount },
   ];
   return (
     <div className={cn(ui.card, 'p-4 mb-3 lg:mb-0')}>
-      <p className="text-xs text-muted-foreground">Total setoran · {summary?.invoice_count || 0} tagihan</p>
+      <p className="text-xs text-muted-foreground">إجمالي التسويات · {summary?.invoice_count || 0} فاتورة</p>
       <p className="text-2xl font-extrabold tracking-tight text-foreground">{fmtRp(summary?.total_amount)}</p>
       <dl className="mt-3 grid grid-cols-3 gap-2 border-t border-border pt-3">
         {rows.map((r) => (
@@ -40,80 +42,143 @@ function Summary({ summary }: { summary: any }) {
 
 function Payments({ invoices = [] }: { invoices?: any[] }) {
   if (!invoices.length) {
-    return <EmptyState icon={<Wallet className="w-5 h-5" />} title="Belum ada pembayaran" hint="Tagihan yang Anda tandai lunas di tanggal ini akan muncul di sini." />;
+    return <EmptyState icon={<Wallet className="w-5 h-5" />} title="لا توجد مدفوعات" hint="تظهر هنا الفواتير التي سجلت سدادها في هذا اليوم." />;
   }
   return <PaymentList rows={invoices} />;
 }
 
 export default function CollectorSettlementsPage() {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayWIBStr();
+  const dailyGate = useRef(createMonitorRequestGate()).current;
+  const rangeGate = useRef(createMonitorRequestGate()).current;
+  const detailGate = useRef(createMonitorRequestGate()).current;
   const [mode, setMode] = useState<'daily' | 'range'>('daily');
   const [date, setDate] = useState(today);
   const [dateFrom, setDateFrom] = useState(today.slice(0, 7) + '-01');
   const [dateTo, setDateTo] = useState(today);
-  const [loading, setLoading] = useState(false);
-  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [daily, setDaily] = useState<{ key: string; value: any } | null>(null);
   const [rangeLoading, setRangeLoading] = useState(false);
-  const [rangeData, setRangeData] = useState<any>(null);
+  const [range, setRange] = useState<{ key: string; value: any } | null>(null);
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
-  const [detailCache, setDetailCache] = useState<Record<string, any>>({});
-  const [dailyError, setDailyError] = useState<string | null>(null);
-  const [rangeError, setRangeError] = useState<string | null>(null);
-  const [detailError, setDetailError] = useState<string | null>(null);
+  const [detail, setDetail] = useState<{ key: string; value: any } | null>(null);
+  const [dailyFailure, setDailyFailure] = useState<{ key: string; message: string } | null>(null);
+  const [rangeFailure, setRangeFailure] = useState<{ key: string; message: string } | null>(null);
+  const [detailFailure, setDetailFailure] = useState<{ key: string; message: string } | null>(null);
+  const rangeKey = JSON.stringify([dateFrom, dateTo]);
+  const data = daily?.key === date ? daily.value : null;
+  const rangeData = range?.key === rangeKey ? range.value : null;
+  const dailyError = dailyFailure?.key === date ? dailyFailure.message : null;
+  const rangeError = rangeFailure?.key === rangeKey ? rangeFailure.message : null;
+  const detailKey = JSON.stringify([rangeKey, expandedRow]);
+  const detailError = detailFailure?.key === detailKey ? detailFailure.message : null;
+
+  const resetDetail = useCallback(() => {
+    detailGate.invalidate();
+    setExpandedRow(null);
+    setDetail(null);
+    setDetailFailure(null);
+  }, [detailGate]);
 
   const fetchDaily = useCallback(async (d: string) => {
+    const request = dailyGate.begin();
+    if (request === null) return;
     setLoading(true);
-    setDailyError(null);
+    setDaily(null);
+    setDailyFailure(null);
     try {
-      setData(await apiAdmin<any>(`/api/collector/my-settlements?date=${d}`));
-    } catch (e: unknown) {
-      setDailyError(e instanceof Error ? e.message : 'Setoran harian gagal dimuat');
+      if (!validCalendarDay(d)) throw new Error('Invalid day');
+      const res = await apiAdmin<any>(`/api/collector/my-settlements?date=${encodeURIComponent(d)}`, { cache: 'no-store' });
+      if (!dailyGate.current(request)) return;
+      if (!validSettlementDay(res, d)) throw new Error('Invalid daily settlement');
+      setDaily({ key: d, value: res });
+    } catch {
+      if (dailyGate.current(request)) setDailyFailure({ key: d, message: 'تعذر تحميل التسوية اليومية. تحقق من التاريخ وأعد المحاولة.' });
     } finally {
-      setLoading(false);
+      if (dailyGate.finish(request)) setLoading(false);
     }
-  }, []);
+  }, [dailyGate]);
 
   const fetchRange = useCallback(async () => {
-    if (!dateFrom || !dateTo) return;
+    resetDetail();
+    const request = rangeGate.begin();
+    if (request === null) return;
     setRangeLoading(true);
-    setRangeError(null);
+    setRange(null);
+    setRangeFailure(null);
     try {
-      setRangeData(await apiAdmin<any>(`/api/collector/my-settlements/range?date_from=${dateFrom}&date_to=${dateTo}`));
-    } catch (e: unknown) {
-      setRangeError(e instanceof Error ? e.message : 'Rekap rentang tanggal gagal dimuat');
+      if (!validCalendarDay(dateFrom) || !validCalendarDay(dateTo) || dateFrom > dateTo) {
+        setRangeFailure({ key: rangeKey, message: 'حدد تاريخ بداية ونهاية صالحين، بحيث لا يسبق تاريخ النهاية تاريخ البداية.' });
+        return;
+      }
+      const res = await apiAdmin<any>(`/api/collector/my-settlements/range?date_from=${encodeURIComponent(dateFrom)}&date_to=${encodeURIComponent(dateTo)}`, { cache: 'no-store' });
+      if (!rangeGate.current(request)) return;
+      if (!validSettlementRange(res, dateFrom, dateTo)) throw new Error('Invalid settlement range');
+      setRange({ key: rangeKey, value: res });
+    } catch {
+      if (rangeGate.current(request)) setRangeFailure({ key: rangeKey, message: 'تعذر تحميل التسويات للفترة المحددة.' });
     } finally {
-      setRangeLoading(false);
+      if (rangeGate.finish(request)) setRangeLoading(false);
     }
-  }, [dateFrom, dateTo]);
+  }, [dateFrom, dateTo, rangeKey, rangeGate, resetDetail]);
 
   const loadDetail = async (d: string) => {
-    setDetailError(null);
+    const request = detailGate.begin();
+    if (request === null) return;
+    const key = JSON.stringify([rangeKey, d]);
+    setDetail(null);
+    setDetailFailure(null);
     try {
-      const res = await apiAdmin<any>(`/api/collector/my-settlements?date=${d}`);
-      setDetailCache((c) => ({ ...c, [d]: res }));
-    } catch (e: unknown) {
-      setDetailError(e instanceof Error ? e.message : `Rincian ${d} gagal dimuat`);
+      const res = await apiAdmin<any>(`/api/collector/my-settlements?date=${encodeURIComponent(d)}`, { cache: 'no-store' });
+      if (!detailGate.current(request)) return;
+      if (!validSettlementDay(res, d)) throw new Error('Invalid settlement detail');
+      setDetail({ key, value: res });
+    } catch {
+      if (detailGate.current(request)) setDetailFailure({ key, message: 'تعذر تحميل تفاصيل اليوم المحدد.' });
+    } finally {
+      detailGate.finish(request);
     }
   };
 
   const toggleDay = (d: string) => {
-    if (expandedRow === d) { setExpandedRow(null); return; }
+    resetDetail();
+    if (expandedRow === d) return;
     setExpandedRow(d);
-    if (!detailCache[d]) loadDetail(d);
+    void loadDetail(d);
+  };
+  const changeRange = () => {
+    rangeGate.invalidate();
+    setRangeLoading(false);
+    setRange(null);
+    setRangeFailure(null);
+    resetDetail();
+  };
+  const changeMode = (next: 'daily' | 'range') => {
+    if (next === mode) return;
+    dailyGate.invalidate();
+    setDaily(null);
+    setDailyFailure(null);
+    changeRange();
+    setMode(next);
   };
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- first load only; later loads follow the date picker
-  useEffect(() => { fetchDaily(date); }, []);
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- load the range once when switching to it
-  useEffect(() => { if (mode === 'range') fetchRange(); }, [mode]);
+  useEffect(() => {
+    if (mode === 'daily') void fetchDaily(date);
+    return () => dailyGate.invalidate();
+  }, [mode, date, fetchDaily, dailyGate]);
+
+  // Keep the existing explicit range-search button. Load on entry only.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (mode === 'range') void fetchRange(); }, [mode]);
+  useEffect(() => () => { rangeGate.invalidate(); detailGate.invalidate(); }, [rangeGate, detailGate]);
 
   return (
-    <div>
-      <PageHeader title="Setoran Saya" description="Tagihan yang Anda tandai lunas, per hari atau per rentang tanggal" />
+    <div dir="rtl">
+      <PageHeader title="تسوياتي" description="الفواتير التي سجلت سدادها حسب اليوم أو الفترة" />
 
-      <div className="flex gap-2 mb-4" role="group" aria-label="Tampilan">
-        {[{ key: 'daily', label: 'Per hari' }, { key: 'range', label: 'Rentang tanggal' }].map((m) => (
-          <button key={m.key} type="button" aria-pressed={mode === m.key} onClick={() => setMode(m.key as 'daily' | 'range')} className={chipClass(mode === m.key)}>
+      <div className="flex gap-2 mb-4" role="group" aria-label="طريقة العرض">
+        {[{ key: 'daily', label: 'حسب اليوم' }, { key: 'range', label: 'فترة محددة' }].map((m) => (
+          <button key={m.key} type="button" aria-pressed={mode === m.key} onClick={() => changeMode(m.key as 'daily' | 'range')} className={chipClass(mode === m.key)}>
             {m.label}
           </button>
         ))}
@@ -123,16 +188,16 @@ export default function CollectorSettlementsPage() {
         <div>
           <div className="flex gap-2 items-end mb-4">
             <div className="flex-1 sm:flex-none sm:w-56">
-              <label htmlFor="day" className="text-xs text-muted-foreground block mb-1">Tanggal</label>
-              <input id="day" type="date" value={date} onChange={(e) => { setDate(e.target.value); fetchDaily(e.target.value); }} className={ui.input} />
+              <label htmlFor="day" className="text-xs text-muted-foreground block mb-1">التاريخ</label>
+              <input id="day" type="date" value={date} onChange={(e) => { dailyGate.invalidate(); setDaily(null); setDailyFailure(null); setLoading(true); setDate(e.target.value); }} className={ui.input} />
             </div>
-            <button type="button" onClick={() => fetchDaily(date)} aria-label="Muat ulang" className={ui.iconBtn}>
+            <button type="button" onClick={() => fetchDaily(date)} aria-label="إعادة التحميل" className={ui.iconBtn}>
               <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
             </button>
           </div>
 
-          {loading && !data ? (
-            <LoadingState label="Memuat setoran..." />
+          {(loading || (!data && !dailyError)) ? (
+            <LoadingState label="جارٍ تحميل التسويات..." />
           ) : dailyError ? (
             <ErrorState message={dailyError} onRetry={() => fetchDaily(date)} />
           ) : data ? (
@@ -153,25 +218,25 @@ export default function CollectorSettlementsPage() {
         <div>
           <div className="grid grid-cols-2 sm:flex gap-2 items-end mb-4">
             <div className="sm:w-48">
-              <label htmlFor="from" className="text-xs text-muted-foreground block mb-1">Dari</label>
-              <input id="from" type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={ui.input} />
+              <label htmlFor="from" className="text-xs text-muted-foreground block mb-1">من</label>
+              <input id="from" type="date" value={dateFrom} onChange={(e) => { changeRange(); setDateFrom(e.target.value); }} className={ui.input} />
             </div>
             <div className="sm:w-48">
-              <label htmlFor="to" className="text-xs text-muted-foreground block mb-1">Sampai</label>
-              <input id="to" type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={ui.input} />
+              <label htmlFor="to" className="text-xs text-muted-foreground block mb-1">إلى</label>
+              <input id="to" type="date" value={dateTo} onChange={(e) => { changeRange(); setDateTo(e.target.value); }} className={ui.input} />
             </div>
             <button type="button" onClick={fetchRange} className={cn(ui.btnPrimary, 'col-span-2')}>
-              <CalendarRange className="w-4 h-4" /> Tampilkan
+              <CalendarRange className="w-4 h-4" /> عرض
             </button>
           </div>
 
           {rangeLoading ? (
-            <LoadingState label="Memuat rekap..." />
+            <LoadingState label="جارٍ تحميل ملخص التسويات..." />
           ) : rangeError ? (
             <ErrorState message={rangeError} onRetry={fetchRange} />
           ) : rangeData ? (
             rangeData.rows.length === 0 ? (
-              <EmptyState icon={<CalendarRange className="w-5 h-5" />} title="Tidak ada setoran di rentang ini" hint="Pilih rentang tanggal lain." />
+              <EmptyState icon={<CalendarRange className="w-5 h-5" />} title="لا توجد تسويات خلال هذه الفترة" hint="اختر فترة أخرى." />
             ) : (
               <ul className="space-y-2">
                 {rangeData.rows.map((row: any) => {
@@ -182,12 +247,12 @@ export default function CollectorSettlementsPage() {
                         type="button"
                         onClick={() => toggleDay(row.date)}
                         aria-expanded={open}
-                        className="w-full text-left p-4 flex items-start gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
+                        className="w-full text-start p-4 flex items-start gap-3 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-600"
                       >
                         <div className="min-w-0 flex-1">
-                          <p className="font-semibold text-foreground">{formatWIB(row.date, 'EEE, dd MMM yyyy')}</p>
+                          <p className="font-semibold text-foreground">{formatSettlementDay(row.date)}</p>
                           <p className="text-xs text-muted-foreground mt-0.5">
-                            {row.invoice_count} tagihan · tunai {fmtRp(row.cash_amount)} · transfer {fmtRp(row.transfer_amount)}
+                            {row.invoice_count} فاتورة · نقدًا {fmtRp(row.cash_amount)} · تحويل {fmtRp(row.transfer_amount)}
                           </p>
                           <div className="mt-2"><Confirmation by={row.confirmed_by} at={row.confirmed_at} /></div>
                         </div>
@@ -196,12 +261,12 @@ export default function CollectorSettlementsPage() {
                       </button>
                       {open && (
                         <div className="border-t border-border p-3">
-                          {detailCache[row.date] ? (
-                            <Payments invoices={detailCache[row.date].invoices} />
+                          {detail?.key === detailKey ? (
+                            <Payments invoices={detail.value.invoices} />
                           ) : detailError ? (
                             <ErrorState message={detailError} onRetry={() => loadDetail(row.date)} />
                           ) : (
-                            <LoadingState label="Memuat rincian..." />
+                            <LoadingState label="جارٍ تحميل التفاصيل..." />
                           )}
                         </div>
                       )}
