@@ -10,10 +10,9 @@ const frontend=path.join(root,'frontend');
 const tmp=path.dirname(fileURLToPath(import.meta.url));
 const bundle=await build({
  stdin:{contents:"import React from 'react';import {createRoot} from 'react-dom/client';import {ServerUpdatePanel} from './src/components/admin/ServerUpdatePanel';createRoot(document.getElementById('root')).render(<ServerUpdatePanel/>);",resolveDir:frontend,loader:'tsx'},
- bundle:true,write:false,jsx:'automatic',platform:'browser',format:'iife',nodePaths:[path.join(tmp,'node_modules')],
+ bundle:true,write:false,jsx:'automatic',platform:'browser',format:'iife',define:{'process.env.NEXT_PUBLIC_API_URL':'""'},nodePaths:[path.join(tmp,'node_modules')],
  plugins:[{name:'lab-api-only',setup(b){
-  b.onResolve({filter:/^@\/lib\/api$/},()=>({path:'api',namespace:'lab'}));
-  b.onLoad({filter:/.*/,namespace:'lab'},()=>({loader:'ts',contents:"export async function apiAdmin<T>(url:string,opts?:RequestInit):Promise<T>{const r=await fetch(url,opts);if(!r.ok)throw Error('HTTP '+r.status);return r.json();}"}));
+  b.onResolve({filter:/^@\/lib\/api$/},()=>({path:path.join(frontend,'src/lib/api/client.ts')}));
   b.onResolve({filter:/^@\/lib\/server-update-panel-status$/},()=>({path:path.join(frontend,'src/lib/server-update-panel-status.ts')}));
  }}]
 });
@@ -31,7 +30,16 @@ const server=createServer(async(req,res)=>{
  if(req.url==='/api/admin/system/changelog'&&req.method==='POST'){
   posts++;let raw='';for await(const c of req)raw+=c;received.push(JSON.parse(raw));
   status={phase:'running',step:'switch',targetCommit:b,stepLabel:'تبديل الإصدار'};
-  if(dropPost){offline=true;req.socket.destroy();return;}
+  if(dropPost){
+   // Deliver acceptance headers before truncating the body. Cutting a reused
+   // socket before headers permits Chromium transport-level replay; that is
+   // covered separately by the real admin API duplicate-request fixture.
+   offline=true;
+   res.writeHead(202,{'Content-Type':'application/json','Content-Length':'1024','Connection':'close'});
+   res.write('{"status":');res.flushHeaders();
+   setTimeout(()=>res.destroy(),100);
+   return;
+  }
   return send(202,{status});
  }
  send(404,{});
@@ -54,7 +62,7 @@ try{
  // POST may be accepted on server even if browser never receives the response.
  dropPost=true;await button('نعم، حدّث الآن').click();
  await visible('لم يؤكد الخادم قبول الطلب');await enabled('تحديث الآن',false);
- assert.equal(posts,1);assert.deepEqual(received[0],{action:'update',targetCommit:b,archiveSha256:digest});
+ assert.equal(posts,1,'one logical request after truncated acceptance');assert.deepEqual(received[0],{action:'update',targetCommit:b,archiveSha256:digest});
  offline=false;await button('إعادة فحص الحالة').click();await visible('التحديث جارٍ على الخادم');
  await enabled('تحديث الآن',false);assert.equal(posts,1);
  await page.reload();await visible('التحديث جارٍ على الخادم');await enabled('تحديث الآن',false);
