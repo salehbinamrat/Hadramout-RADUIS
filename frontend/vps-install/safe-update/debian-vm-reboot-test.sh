@@ -22,7 +22,7 @@ awk -v n="$image" '$2==n || $2=="*"n {print}' SHA512SUMS > selected.sha512
 sha512sum -c selected.sha512
 cat selected.sha512
 qemu-img create -f qcow2 -F qcow2 -b "$dir/$image" "$dir/guest.qcow2"
-qemu-img resize "$dir/guest.qcow2" 32G
+qemu-img resize "$dir/guest.qcow2" 48G
 ssh-keygen -q -t ed25519 -N '' -f "$dir/ssh-key"
 cat >user-data <<EOF
 #cloud-config
@@ -61,7 +61,7 @@ wait_boot() {
 first=$(wait_boot "")
 guest 'sudo cloud-init status --wait && sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git'
 # Transfer only the reviewed fixture and exact production helpers, no credentials.
-tar -C "$tool" -cf fixture.tar debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
+tar -C "$tool" -cf fixture.tar debian-vm-full-worker-guest.sh lab-approval-verifier.mjs db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
 scp "${ssh_opts[@]}" -P 22227 fixture.tar "$remote:fixture.tar"
 guest 'sudo mkdir -m 700 /opt/hadramout-reboot-fixture && sudo tar -xf fixture.tar -C /opt/hadramout-reboot-fixture && sudo touch /opt/hadramout-reboot-fixture/isolated-guest && rm fixture.tar'
 run_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-reboot-guest.sh $1"; }
@@ -97,3 +97,6 @@ fourth=$(wait_boot "$third")
 [ "$fourth" != "$third" ]
 service_guest verify
 echo "PASS: actual app/service recovery after third Debian VM reboot ($fourth)."
+
+# Exact real main commits, no production release or approval publication.
+guest 'sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh'
