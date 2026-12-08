@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show hadramoutServerConfigured;
 import '../../core/api/api_client.dart';
 import '../../core/storage/secure_storage.dart';
 import '../../core/push/push_service.dart';
@@ -17,6 +18,11 @@ class AuthProvider extends ChangeNotifier {
   String? pendingPhone;
 
   Future<void> bootstrap() async {
+    if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) {
+      status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return;
+    }
     final token = await SecureStorage.instance.readToken();
     if (token == null) {
       status = AuthStatus.unauthenticated;
@@ -57,7 +63,7 @@ class AuthProvider extends ChangeNotifier {
       }
 
       final token = res['token']?.toString();
-      if (token == null) throw ApiException('Login gagal, token tidak diterima.');
+      if (token == null) throw ApiException('فشل تسجيل الدخول؛ لم يصل رمز الجلسة.');
       await SecureStorage.instance.saveToken(token);
       customer = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
       status = AuthStatus.authenticated;
@@ -84,7 +90,7 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> verifyOtp(String otpCode) async {
-    if (pendingPhone == null) throw ApiException('Sesi login tidak valid, ulangi login.');
+    if (pendingPhone == null) throw ApiException('جلسة تسجيل الدخول غير صالحة. أعد تسجيل الدخول.');
     loading = true;
     error = null;
     notifyListeners();
@@ -94,7 +100,7 @@ class AuthProvider extends ChangeNotifier {
         data: {'phone': pendingPhone, 'otpCode': otpCode},
       );
       final token = res['token']?.toString();
-      if (token == null) throw ApiException('Verifikasi gagal, token tidak diterima.');
+      if (token == null) throw ApiException('فشل التحقق؛ لم يصل رمز الجلسة.');
       await SecureStorage.instance.saveToken(token);
       customer = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
       pendingPhone = null;
