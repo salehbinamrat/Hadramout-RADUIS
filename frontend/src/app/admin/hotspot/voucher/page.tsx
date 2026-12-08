@@ -671,11 +671,31 @@ export default function HotspotVoucherPage() {
         </div>
       )}
       <div dir="rtl" className="relative z-10 space-y-4 min-w-0">
+      {/* Stats */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="bg-card rounded-xl border border-border p-3  hover:border-border transition relative">
+          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">إجمالي كروت الهوتسبوت</p><p className="text-lg sm:text-2xl font-bold text-foreground drop-shadow-none mt-1">{stats.total}</p></div><Ticket className="h-6 w-6 text-brand-500" /></div>
+          {isSSEConnected && <div className="absolute top-2 end-2" title="التحديث المباشر متصل"><Wifi className="h-3 w-3 text-green-600 dark:text-green-400 animate-pulse" /></div>}
+        </div>
+        <div className="ao-card p-3">
+          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">الكروت غير المستخدمة</p><p className="text-lg sm:text-2xl font-bold text-foreground drop-shadow-none mt-1">{stats.waiting}</p></div><Ticket className="h-6 w-6 text-amber-400" /></div>
+        </div>
+        <div className="ao-card p-3">
+          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">الكروت النشطة</p><p className="text-lg sm:text-2xl font-bold text-foreground drop-shadow-none mt-1">{stats.active}</p></div><Ticket className="h-6 w-6 text-green-600 dark:text-green-400" /></div>
+        </div>
+        <div className="ao-card p-3">
+          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">الكروت المنتهية</p><p className="text-lg sm:text-2xl font-bold text-foreground drop-shadow-none mt-1">{stats.expired}</p></div><Ticket className="h-6 w-6 text-red-600 dark:text-red-400 drop-shadow-md " /></div>
+        </div>
+        <div className="bg-card rounded-xl border border-border p-3  hover:border-border transition col-span-2 lg:col-span-1">
+          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">{t('common.total')} {t('common.price')}</p><p className="text-xl font-bold text-foreground drop-shadow-none mt-1">{formatCurrency(stats.totalValue)}</p></div><Ticket className="h-6 w-6 text-pink-500" /></div>
+        </div>
+      </div>
+
       {/* Header */}
       <div className="ao-card p-4 flex flex-col gap-3">
         <div>
           <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">إدارة المستخدمين والكروت</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">البحث والتصفية وإدارة كروت الهوتسبوت
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">البحث والتصفية وإدارة كروت الهوتسبوت</p>
         </div>
         <nav aria-label="إدارة الهوتسبوت" className="flex flex-wrap gap-2 text-sm">
           <span aria-current="page" className="rounded-lg bg-primary px-3 py-2 text-primary-foreground">المستخدمون والكروت</span>
@@ -687,7 +707,7 @@ export default function HotspotVoucherPage() {
           <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-7 text-[11px] px-2 border-success text-success hover:bg-success/10"><Download className="h-3 w-3 mr-1" />Excel</Button>
           <Button variant="outline" size="sm" onClick={handleExportPDFList} className="h-7 text-[11px] px-2 border-destructive text-destructive hover:bg-destructive/10"><Download className="h-3 w-3 mr-1" />PDF</Button>
           <Button variant="outline" size="sm" onClick={handleExportVoucherCards} className="h-7 text-[11px] px-2 border-primary text-primary hover:bg-primary/10"><Printer className="h-3 w-3 mr-1" />طباعة الكروت</Button>
-          <Button variant="outline" size="sm" onClick={() => setIsImportDialogOpen(true)} className="h-7 text-[11px] px-2"><Upload className="h-3 w-3 mr-1" />{t('common.import')}</Button>
+          <Button variant="outline" size="sm" onClick={() => setIsImportDialogOpen(true)} className="h-7 text-[11px] px-2"><Upload className="h-3 w-3 mr-1" />استيراد CSV</Button>
           <Button variant="outline" size="sm" onClick={() => { setFormData(prev => ({...prev, quantity: '1'})); setIsGenerateDialogOpen(true); }} className="h-7 text-[11px] px-2"><Plus className="h-3 w-3 me-1" />إضافة مستخدم واحد</Button>
           <Dialog open={isGenerateDialogOpen} onOpenChange={setIsGenerateDialogOpen} modal={false}>
             <DialogTrigger asChild><Button size="sm" className="h-7 text-[11px] px-2"><Plus className="h-3 w-3 mr-1" />إضافة مجموعة</Button></DialogTrigger>
@@ -895,38 +915,18 @@ export default function HotspotVoucherPage() {
         </div>
       </div>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div className="bg-card rounded-xl border border-border p-3  hover:border-border transition relative">
-          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">{t('common.total')}</p><p className="text-lg sm:text-2xl font-bold text-foreground drop-shadow-none mt-1">{stats.total}</p></div><Ticket className="h-6 w-6 text-brand-500" /></div>
-          {isSSEConnected && <div className="absolute top-2 right-2" title="Real-time updates active"><Wifi className="h-3 w-3 text-green-600 dark:text-green-400 animate-pulse" /></div>}
-        </div>
-        <div className="ao-card p-3">
-          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">{t('hotspot.waiting')}</p><p className="text-lg sm:text-2xl font-bold text-foreground drop-shadow-none mt-1">{stats.waiting}</p></div><Ticket className="h-6 w-6 text-amber-400" /></div>
-        </div>
-        <div className="ao-card p-3">
-          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">{t('hotspot.active')}</p><p className="text-lg sm:text-2xl font-bold text-foreground drop-shadow-none mt-1">{stats.active}</p></div><Ticket className="h-6 w-6 text-green-600 dark:text-green-400" /></div>
-        </div>
-        <div className="ao-card p-3">
-          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">{t('hotspot.expired')}</p><p className="text-lg sm:text-2xl font-bold text-foreground drop-shadow-none mt-1">{stats.expired}</p></div><Ticket className="h-6 w-6 text-red-600 dark:text-red-400 drop-shadow-md " /></div>
-        </div>
-        <div className="bg-card rounded-xl border border-border p-3  hover:border-border transition col-span-2 sm:col-span-1">
-          <div className="flex items-center justify-between"><div><p className="text-[13px] font-medium text-muted-foreground">{t('common.total')} {t('common.price')}</p><p className="text-xl font-bold text-foreground drop-shadow-none mt-1">{formatCurrency(stats.totalValue)}</p></div><Ticket className="h-6 w-6 text-pink-500" /></div>
-        </div>
-      </div>
-
       {/* Filters */}
       <div className="ao-card p-3">
         <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
           <div className="relative col-span-2 sm:col-span-1">
-            <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <input type="text" placeholder={t('common.search')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-7 pr-6 py-1.5 text-xs bg-card border border-border rounded focus:outline-none focus:ring-4 focus:ring-primary/15 hover:border-primary/40" />
-            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="إغلاق"><X className="h-3 w-3" /></button>}
+            <Search className="absolute start-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+            <input type="text" placeholder={t('common.search')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full ps-7 pe-6 py-1.5 text-xs bg-card border border-border rounded focus:outline-none focus:ring-4 focus:ring-primary/15 hover:border-primary/40" />
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute end-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="إغلاق"><X className="h-3 w-3" /></button>}
           </div>
           <select value={filterProfile} onChange={(e) => setFilterProfile(e.target.value)} className="px-2 py-1.5 text-xs bg-muted border border-border rounded"><option value="">{t('common.all')} {t('nav.profiles')}</option><option value="all">{t('common.all')} {t('nav.profiles')}</option>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <select value={filterRouter} onChange={(e) => setFilterRouter(e.target.value)} className="px-2 py-1.5 text-xs bg-muted border border-border rounded"><option value="">{t('common.all')} {t('nav.routers')}</option><option value="all">{t('common.all')} {t('nav.routers')}</option>{routers.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
           <select value={filterAgent} onChange={(e) => setFilterAgent(e.target.value)} className="px-2 py-1.5 text-xs bg-muted border border-border rounded"><option value="">{t('common.all')} {t('nav.agent')}</option><option value="all">{t('common.all')} {t('nav.agent')}</option>{agents.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
-          <select value={filterBatch} onChange={(e) => setFilterBatch(e.target.value)} className="px-2 py-1.5 text-xs bg-muted border border-border rounded"><option value="">{t('common.all')} Batch</option><option value="all">{t('common.all')} Batch</option>{batches.map(b => <option key={b} value={b}>{b}</option>)}</select>
+          <select value={filterBatch} onChange={(e) => setFilterBatch(e.target.value)} className="px-2 py-1.5 text-xs bg-muted border border-border rounded"><option value="">جميع الدفعات</option><option value="all">جميع الدفعات</option>{batches.map(b => <option key={b} value={b}>{b}</option>)}</select>
           <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="px-2 py-1.5 text-xs bg-muted border border-border rounded"><option value="">{t('common.all')} {t('common.status')}</option><option value="all">{t('common.all')} {t('common.status')}</option><option value="ACTIVE">{t('hotspot.active')}</option><option value="EXPIRED">{t('hotspot.expired')}</option><option value="WAITING">{t('hotspot.waiting')}</option></select>
         </div>
       </div>
@@ -939,8 +939,8 @@ export default function HotspotVoucherPage() {
             {selectedVouchers.length > 0 && (
               <>
                 <button onClick={handleDeleteSelected} disabled={deletingVouchers} className="px-2 py-1 text-[11px] bg-destructive text-destructive-foreground rounded flex items-center gap-0.5">{deletingVouchers ? <Loader2 className="h-2.5 w-2.5 animate-spin" /> : <Trash2 className="h-2.5 w-2.5" />}{t('common.delete')} ({selectedVouchers.length})</button>
-                <button onClick={openEditBatch} className="px-2 py-1 text-[11px] ao-gradient-primary text-white rounded flex items-center gap-0.5"><Pencil className="h-2.5 w-2.5" />Edit ({selectedVouchers.length})</button>
-                <button onClick={handleSendWhatsApp} className="px-2 py-1 text-[11px] bg-success text-success-foreground rounded flex items-center gap-0.5"><MessageCircle className="h-2.5 w-2.5" />WA ({selectedVouchers.length})</button>
+                <button onClick={openEditBatch} className="px-2 py-1 text-[11px] ao-gradient-primary text-white rounded flex items-center gap-0.5"><Pencil className="h-2.5 w-2.5" />تعديل ({selectedVouchers.length})</button>
+                <button onClick={handleSendWhatsApp} className="px-2 py-1 text-[11px] bg-success text-success-foreground rounded flex items-center gap-0.5"><MessageCircle className="h-2.5 w-2.5" />واتساب ({selectedVouchers.length})</button>
                 <button onClick={handlePrintSelected} className="px-2 py-1 text-[11px] ao-gradient-primary text-white rounded flex items-center gap-0.5"><Printer className="h-2.5 w-2.5" />{t('common.print')} ({selectedVouchers.length})</button>
               </>
             )}
@@ -993,7 +993,7 @@ export default function HotspotVoucherPage() {
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[11px] text-muted-foreground">{t('nav.router')}</span>
-                    <span>{v.router ? <Badge variant="outline" className="text-[11px] px-1 mt-0.5">{v.router.shortname || v.router.name}</Badge> : <span className="text-xs text-muted-foreground">Global</span>}</span>
+                    <span>{v.router ? <Badge variant="outline" className="text-[11px] px-1 mt-0.5">{v.router.shortname || v.router.name}</Badge> : <span className="text-xs text-muted-foreground">عام</span>}</span>
                   </div>
                   <div className="flex flex-col">
                     <span className="text-[11px] text-muted-foreground">{t('nav.agent')}</span>
@@ -1039,7 +1039,7 @@ export default function HotspotVoucherPage() {
                 <TableHead className="text-[11px] py-2">#</TableHead>
                 <TableHead className="text-[11px] py-2">المستخدم</TableHead>
                 <TableHead className="text-[11px] py-2">المرور</TableHead>
-                <TableHead className="text-[11px] py-2">{t('hotspot.profile')}</TableHead>
+                <TableHead className="text-[11px] py-2">الباقة</TableHead>
                 <TableHead className="text-[11px] py-2">{t('nav.router')}</TableHead>
                 <TableHead className="text-[11px] py-2">{t('nav.agent')}</TableHead>
                 <TableHead className="text-[11px] py-2">{t('hotspot.batch')}</TableHead>
@@ -1062,7 +1062,7 @@ export default function HotspotVoucherPage() {
                     <TableCell className="py-1.5 font-mono font-bold text-xs"><bdi>{v.code}</bdi></TableCell>
                     <TableCell className="py-1.5 font-mono text-xs"><bdi>{v.password && v.voucherType === 'different' ? v.password : '—'}</bdi></TableCell>
                     <TableCell className="py-1.5 text-xs">{v.profile.name}</TableCell>
-                    <TableCell className="py-1.5">{v.router ? <Badge variant="outline" className="text-[11px] px-1">{v.router.shortname || v.router.name}</Badge> : <span className="text-[11px] text-muted-foreground">Global</span>}</TableCell>
+                    <TableCell className="py-1.5">{v.router ? <Badge variant="outline" className="text-[11px] px-1">{v.router.shortname || v.router.name}</Badge> : <span className="text-[11px] text-muted-foreground">عام</span>}</TableCell>
                     <TableCell className="py-1.5">{v.agent ? <Badge variant="secondary" className="text-[11px] px-1">{v.agent.name}</Badge> : <span className="text-[11px] text-muted-foreground">-</span>}</TableCell>
                     <TableCell className="py-1.5"><span className="text-[11px] font-mono text-muted-foreground">{v.batchCode || 'N/A'}</span></TableCell>
                     <TableCell className="py-1.5 text-xs font-medium">{formatCurrency(v.profile.sellingPrice)}</TableCell>

@@ -2408,3 +2408,19 @@ test('reference hotspot pages keep existing actions and expose mobile table/card
  const mode=read('frontend/src/components/hotspot/HotspotDisplayMode.tsx');assert.ok(mode.includes('aria-pressed'));assert.ok(mode.includes('بطاقات'));assert.ok(mode.includes('جدول'));
  const agent=read('frontend/src/app/admin/hotspot/agent/page.tsx');assert.ok(agent.includes('إدارة الموزعين'));assert.ok(agent.includes('/admin/hotspot/agent-report'));
 });
+
+
+test('reference layout uses real card statistics and primary package columns in matching order',()=>{
+ const v=read('frontend/src/app/admin/hotspot/voucher/page.tsx');
+ assert.ok(v.includes('البحث والتصفية وإدارة كروت الهوتسبوت</p>'));
+ assert.ok(v.indexOf('{/* Stats */}')<v.indexOf('إدارة المستخدمين والكروت'));
+ assert.ok(v.includes('إجمالي كروت الهوتسبوت'));assert.ok(v.includes('استيراد CSV'));
+ const p=read('frontend/src/app/admin/hotspot/profile/page.tsx');
+ const header=p.slice(p.indexOf('<thead'),p.indexOf('</thead>'));
+ const columns=['السعر',"t('hotspot.validity')",'الوقت الكلي المسموح','حصة البيانات',"t('hotspot.speed')"];
+ assert.ok(columns.every((c,i)=>header.includes(c)&&(!i||header.indexOf(c)>header.indexOf(columns[i-1]))));
+ const table=p.slice(p.indexOf('<tbody'),p.indexOf('</tbody>'));
+ const fields=['formatCurrency(profile.sellingPrice)','formatValidity(profile.validityValue','formatDuration(profile.usageDuration','formatQuota(profile.usageQuota)','profile.speed.trim()'];
+ assert.ok(fields.every((c,i)=>table.includes(c)&&(!i||table.indexOf(c)>table.indexOf(fields[i-1]))));
+ assert.ok(read('.github/workflows/check-web.yml').includes('node frontend/scripts/check-source-syntax.mjs'));
+});

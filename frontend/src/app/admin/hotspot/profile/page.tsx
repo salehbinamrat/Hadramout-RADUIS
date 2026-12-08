@@ -503,10 +503,10 @@ export default function HotspotProfilePage() {
                 <tr>
                   <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.profile')}</th>
                   <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">السعر</th>
-                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.speed')}</th>
                   <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.validity')}</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">الوقت الكلي المسموح</th>
                   <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">حصة البيانات</th>
-                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">مدة الاستخدام</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.speed')}</th>
                   <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.costPrice')}</th>
                   <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('common.status')}</th>
                   <th className="px-3 py-2 text-end text-[11px] font-semibold text-muted-foreground">{t('common.actions')}</th>
@@ -529,10 +529,10 @@ export default function HotspotProfilePage() {
                         )}
                       </td>
                       <td className="px-3 py-2 text-xs font-medium text-success">{formatCurrency(profile.sellingPrice)}</td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{profile.speed.trim() || 'مفتوحة'}</td>
                       <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatValidity(profile.validityValue, profile.validityUnit)}</td>
-                      <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatQuota(profile.usageQuota)}</td>
                       <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatDuration(profile.usageDuration, profile.usageDurationUnit)}</td>
+                      <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatQuota(profile.usageQuota)}</td>
+                      <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{profile.speed.trim() || 'مفتوحة'}</td>
                       <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatCurrency(profile.costPrice)}</td>
                       <td className="px-3 py-2">
                         <span className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${profile.isActive
