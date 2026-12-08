@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { cronJobName, cronJobDescription, cronScheduleLabel } from '@/lib/cron-display-ar';
 import { useTranslation } from '@/hooks/useTranslation';
 import { Clock, Play, RefreshCw, CheckCircle, XCircle, Loader2, Activity, Settings2, RotateCcw, Pencil, X, Zap } from 'lucide-react';
 import { useToast } from '@/components/cyberpunk/CyberToast';
@@ -126,57 +127,57 @@ function ScheduleEditor({ config, onSave, onClose }: {
           <div>
             <h3 className="font-semibold text-foreground flex items-center gap-2">
               <Settings2 className="w-4 h-4 text-primary" />
-              Edit Schedule
+              تعديل الجدول
             </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">{config.name}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{cronJobName(config.jobType, config.name)}</p>
           </div>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground" aria-label="Tutup"><X className="w-4 h-4" /></button>
+          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-muted text-muted-foreground" aria-label="إغلاق"><X className="w-4 h-4" /></button>
         </div>
 
         <div className="space-y-3">
           {/* Enabled toggle */}
           <div className="flex items-center gap-3 cursor-pointer" onClick={() => setEnabled(!enabled)}>
             <Toggle checked={enabled} onChange={setEnabled} />
-            <span className="text-sm font-medium text-foreground">Job Enabled</span>
+            <span className="text-sm font-medium text-foreground">تفعيل المهمة</span>
           </div>
 
           {isDynamic ? (
             <div className="p-3 bg-muted/50 rounded-lg text-xs text-muted-foreground">
-              Schedule untuk job ini dikelola dari pengaturan khusus (Telegram Settings). Hanya status enabled/disabled yang bisa diubah di sini.
+              يُدار جدول هذه المهمة من الإعدادات الخاصة بها (إعدادات Telegram). يمكن تغيير حالة التفعيل أو التعطيل فقط هنا.
             </div>
           ) : (
             <>
               <div>
-                <label className="text-xs font-medium text-muted-foreground">Preset Schedule</label>
+                <label className="text-xs font-medium text-muted-foreground">جدول جاهز</label>
                 <select
                   className="mt-1 w-full px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   value={selectedPreset}
                   onChange={e => handlePresetChange(e.target.value)}
                 >
                   {SCHEDULE_PRESETS.map(p => (
-                    <option key={p.value} value={p.value}>{p.label}</option>
+                    <option key={p.value} value={p.value}>{p.value === 'custom' ? 'مخصص…' : cronScheduleLabel(p.label)}</option>
                   ))}
                 </select>
               </div>
 
               {selectedPreset === 'custom' && (
                 <div>
-                  <label className="text-xs font-medium text-muted-foreground">Custom Cron Expression</label>
+                  <label className="text-xs font-medium text-muted-foreground">تعبير Cron مخصص</label>
                   <input
                     type="text"
                     className="mt-1 w-full px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-mono"
-                    placeholder="*/5 * * * *"
+                    dir="ltr" placeholder="*/5 * * * *"
                     value={customValue}
                     onChange={e => setCustomValue(e.target.value)}
                   />
-                  <p className="text-xs text-muted-foreground mt-1">Format: minute hour day month weekday</p>
+                  <p className="text-xs text-muted-foreground mt-1">الترتيب: الدقيقة، الساعة، يوم الشهر، الشهر، يوم الأسبوع</p>
                 </div>
               )}
 
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <span>Default:</span>
-                <code className="bg-muted px-1.5 py-0.5 rounded font-mono">{config.defaultSchedule}</code>
-                <span className="text-muted-foreground/60">({config.defaultScheduleLabel})</span>
+                <span>الافتراضي:</span>
+                <code dir="ltr" className="bg-muted px-1.5 py-0.5 rounded font-mono">{config.defaultSchedule}</code>
+                <span className="text-muted-foreground/60">({cronScheduleLabel(config.defaultScheduleLabel)})</span>
               </div>
             </>
           )}
@@ -184,14 +185,14 @@ function ScheduleEditor({ config, onSave, onClose }: {
 
         <div className="flex gap-2 pt-2">
           <button onClick={onClose} className="flex-1 px-4 py-2 text-sm font-medium text-muted-foreground border border-border rounded-lg hover:bg-muted transition-colors">
-            Cancel
+            إلغاء
           </button>
           <button
             onClick={handleSave}
             disabled={saving || (selectedPreset === 'custom' && !customValue.trim())}
             className="flex-1 px-4 py-2 text-sm font-medium ao-gradient-primary text-white rounded-xl hover:brightness-110 disabled:opacity-50 transition-colors"
           >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'Save Schedule'}
+            {saving ? <Loader2 className="w-4 h-4 animate-spin mx-auto" /> : 'حفظ الجدول'}
           </button>
         </div>
       </div>
@@ -240,7 +241,7 @@ export default function CronSettingsPage() {
         body: JSON.stringify({ type: jobType, ...(jobType === 'invoice_generate' ? { force: true } : {}) })
       });
       if (data.success) {
-        addToast({ type: 'success', title: t('common.success'), description: data.message || 'Job triggered successfully', duration: data.message?.includes(': ') ? 9000 : 2000 });
+        addToast({ type: 'success', title: t('common.success'), description: data.message || 'تم طلب تشغيل المهمة بنجاح', duration: data.message?.includes(': ') ? 9000 : 2000 });
       } else {
         addToast({ type: 'error', title: t('common.error'), description: data.error || t('common.failed') });
       }
@@ -259,13 +260,13 @@ export default function CronSettingsPage() {
         body: JSON.stringify({ jobType, schedule, enabled }),
       });
       if (data.success) {
-        addToast({ type: 'success', title: 'Schedule updated', description: `${jobType} schedule saved. Restart cron runner to apply.`, duration: 4000 });
+        addToast({ type: 'success', title: 'تم تحديث الجدول', description: 'تم حفظ الجدول. أعد تشغيل مجدول المهام لتطبيقه.', duration: 4000 });
         loadData();
       } else {
         addToast({ type: 'error', title: t('common.error'), description: data.error });
       }
     } catch (error: unknown) {
-      addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'Failed to save schedule' });
+      addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'تعذر حفظ الجدول' });
     }
   };
 
@@ -277,13 +278,13 @@ export default function CronSettingsPage() {
         body: JSON.stringify({ services: 'cron', delay: 1000 }),
       });
       if (data.success) {
-        addToast({ type: 'success', title: 'Cron Restarted', description: 'salfanet-cron berhasil di-restart. Jadwal baru segera diterapkan.', duration: 4000 });
+        addToast({ type: 'success', title: 'طلب إعادة تشغيل المجدول', description: 'تم قبول طلب إعادة التشغيل. راجع حالة المهام للتأكد من تطبيق الجدول.', duration: 4000 });
         setTimeout(() => loadData(), 3000);
       } else {
-        addToast({ type: 'error', title: t('common.error'), description: data.error || 'Failed to restart cron' });
+        addToast({ type: 'error', title: t('common.error'), description: data.error || 'تعذرت إعادة تشغيل المجدول' });
       }
     } catch (error: unknown) {
-      addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'Failed to restart cron' });
+      addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'تعذرت إعادة تشغيل المجدول' });
     } finally {
       setRestartingCron(false);
     }
@@ -292,19 +293,19 @@ export default function CronSettingsPage() {
   const resetSchedule = async (jobType: string) => {
     try {
       await apiAdmin(`/api/cron/schedules?jobType=${encodeURIComponent(jobType)}`, { method: 'DELETE' });
-      addToast({ type: 'success', title: 'Reset to default', description: `${jobType} reverted to default schedule.`, duration: 3000 });
+      addToast({ type: 'success', title: 'استعادة الإعداد الافتراضي', description: 'تم استرجاع الجدول الافتراضي. أعد تشغيل المجدول لتطبيقه.', duration: 3000 });
       loadData();
     } catch (error: unknown) {
-      addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'Failed to reset schedule' });
+      addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'تعذر استرجاع الجدول' });
     }
   };
 
   const getHealthBadge = (health: string, enabled: boolean) => {
     if (!enabled) return <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground rounded">{t('settings.disabled')}</span>;
     switch (health) {
-      case 'healthy': return <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-success/10 text-success rounded">Active</span>;
-      case 'degraded': return <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-warning/20 text-warning rounded">Degraded</span>;
-      case 'error': return <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-destructive/10 text-destructive rounded">Error</span>;
+      case 'healthy': return <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-success/10 text-success rounded">نشطة</span>;
+      case 'degraded': return <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-warning/20 text-warning rounded">أداء متدهور</span>;
+      case 'error': return <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-destructive/10 text-destructive rounded">خطأ</span>;
       default: return <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground rounded">-</span>;
     }
   };
@@ -320,7 +321,7 @@ export default function CronSettingsPage() {
 
   // Names come from the server's job list, so a newly added job never shows
   // up as its raw type (radius_sync_retry, acs_alert, ...).
-  const typeLabels: Record<string, string> = Object.fromEntries(jobs.map((j) => [j.type, j.name]));
+  const typeLabels: Record<string, string> = Object.fromEntries(jobs.map((j) => [j.type, cronJobName(j.type, j.name)]));
 
   if (loading) {
     return (
@@ -333,7 +334,7 @@ export default function CronSettingsPage() {
   const filteredHistory = selectedType === 'all' ? history : history.filter(h => h.type === selectedType);
 
   return (
-    <div className="bg-background relative">
+    <div dir="rtl" className="bg-background relative">
       <div className="relative z-10 space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">
@@ -351,11 +352,11 @@ export default function CronSettingsPage() {
         </div>
 
         {/* Tabs */}
-        <div className="flex gap-1 bg-muted/50 p-1 rounded-lg w-fit">
+        <div className="flex flex-wrap gap-1 bg-muted/50 p-1 rounded-lg w-fit max-w-full">
           {([
-            { key: 'jobs', label: 'Status & Trigger', icon: Activity },
-            { key: 'schedules', label: 'Jadwal Cron', icon: Settings2 },
-            { key: 'history', label: 'Riwayat Eksekusi', icon: Clock },
+            { key: 'jobs', label: 'الحالة والتشغيل', icon: Activity },
+            { key: 'schedules', label: 'جدولة المهام', icon: Settings2 },
+            { key: 'history', label: 'سجل التنفيذ', icon: Clock },
           ] as const).map(({ key, label, icon: Icon }) => (
             <button
               key={key}
@@ -377,14 +378,14 @@ export default function CronSettingsPage() {
                   <div>
                     <div className="flex items-center gap-2 mb-1">
                       <Clock className="w-4 h-4 text-muted-foreground" />
-                      <h3 className="font-semibold text-sm text-foreground leading-tight">{job.name}</h3>
+                      <h3 className="font-semibold text-sm text-foreground leading-tight">{cronJobName(job.type, job.name)}</h3>
                     </div>
-                    <p className="text-xs text-muted-foreground">{job.description}</p>
+                    <p className="text-xs text-muted-foreground">{cronJobDescription(job.type, job.description)}</p>
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div>
                       <span className="text-muted-foreground">{t('settings.schedule')}:</span>
-                      <div className="font-medium text-foreground">{job.scheduleLabel}</div>
+                      <div className="font-medium text-foreground">{cronScheduleLabel(job.scheduleLabel)}</div>
                     </div>
                     <div>
                       <span className="text-muted-foreground">{t('common.status')}:</span>
@@ -403,7 +404,7 @@ export default function CronSettingsPage() {
                     {job.lastRun?.duration && (
                       <div>
                         <span className="text-muted-foreground">{t('settings.duration')}:</span>
-                        <div className="font-medium text-foreground">{(job.lastRun.duration / 1000).toFixed(2)}s</div>
+                        <div className="font-medium text-foreground">{(job.lastRun.duration / 1000).toFixed(2)} ثانية</div>
                       </div>
                     )}
                   </div>
@@ -426,17 +427,17 @@ export default function CronSettingsPage() {
             <div className="px-6 py-4 border-b border-border">
               <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
                 <Settings2 className="w-5 h-5" />
-                Manajemen Jadwal Cron
+                إدارة جدولة المهام
               </h2>
               <p className="text-xs text-muted-foreground mt-0.5">
-                Atur kapan setiap cron job dijalankan. Perubahan aktif setelah cron runner di-restart.
+                حدد موعد تشغيل كل مهمة. تسري التغييرات بعد إعادة تشغيل المجدول.
               </p>
             </div>
 
             <div className="p-2 bg-amber-50 dark:bg-amber-900/20 border-b border-amber-200 dark:border-amber-800 text-xs text-amber-700 dark:text-amber-400 flex items-center justify-between gap-2 min-w-0 px-6 py-2.5">
               <div className="flex items-center gap-2">
-                <span className="font-semibold">Catatan:</span>
-                Perubahan jadwal disimpan ke database. Cron runner membaca jadwal saat startup.
+                <span className="font-semibold">ملاحظة:</span>
+                تُحفظ التغييرات في قاعدة البيانات ويقرأ المجدول الجدول عند بدء التشغيل.
               </div>
               <button
                 onClick={restartCron}
@@ -444,7 +445,7 @@ export default function CronSettingsPage() {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition disabled:opacity-50"
               >
                 {restartingCron ? <Loader2 className="w-3 h-3 animate-spin" /> : <Zap className="w-3 h-3" />}
-                Restart Cron Runner
+                إعادة تشغيل المجدول
               </button>
             </div>
 
@@ -453,37 +454,37 @@ export default function CronSettingsPage() {
               <table className="ao-table w-full">
                 <thead className="bg-muted">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">Job</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">Default</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">Aktif</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">Status</th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">Aksi</th>
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">المهمة</th>
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">الافتراضي</th>
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">الجدول الحالي</th>
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">الحالة</th>
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">الإجراءات</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {schedules.map(s => (
                     <tr key={s.jobType} className="hover:bg-muted/50">
                       <td className="px-6 py-3">
-                        <div className="font-medium text-sm text-foreground">{s.name}</div>
+                        <div className="font-medium text-sm text-foreground">{cronJobName(s.jobType, s.name)}</div>
                         <div className="text-xs text-muted-foreground">{s.jobType}</div>
                       </td>
                       <td className="px-6 py-3">
-                        <code className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{s.defaultSchedule}</code>
-                        <div className="text-xs text-muted-foreground mt-0.5">{s.defaultScheduleLabel}</div>
+                        <code dir="ltr" className="text-xs bg-muted px-1.5 py-0.5 rounded font-mono">{s.defaultSchedule}</code>
+                        <div className="text-xs text-muted-foreground mt-0.5">{cronScheduleLabel(s.defaultScheduleLabel)}</div>
                       </td>
                       <td className="px-6 py-3">
                         {s.hasOverride ? (
                           <div>
-                            <code className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono border border-primary/20">{s.schedule}</code>
+                            <code dir="ltr" className="text-xs bg-primary/10 text-primary px-1.5 py-0.5 rounded font-mono border border-primary/20">{s.schedule}</code>
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground italic">default</span>
+                          <span className="text-xs text-muted-foreground italic">افتراضي</span>
                         )}
                       </td>
                       <td className="px-6 py-3">
                         {s.enabled
-                          ? <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-success/10 text-success rounded">Enabled</span>
-                          : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-muted text-muted-foreground rounded">⏸ Disabled</span>
+                          ? <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-success/10 text-success rounded">مفعّلة</span>
+                          : <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs bg-muted text-muted-foreground rounded">معطّلة</span>
                         }
                       </td>
                       <td className="px-6 py-3">
@@ -493,7 +494,7 @@ export default function CronSettingsPage() {
                             className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-colors"
                           >
                             <Pencil className="w-3 h-3" />
-                            Edit
+                            تعديل
                           </button>
                           {s.hasOverride && (
                             <button
@@ -501,7 +502,7 @@ export default function CronSettingsPage() {
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-muted text-muted-foreground hover:bg-muted/80 rounded-lg transition-colors"
                             >
                               <RotateCcw className="w-3 h-3" />
-                              Reset
+                              استعادة
                             </button>
                           )}
                         </div>
@@ -518,23 +519,23 @@ export default function CronSettingsPage() {
                 <div key={s.jobType} className="border border-border rounded-lg p-4 space-y-3">
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="font-medium text-sm text-foreground">{s.name}</div>
+                      <div className="font-medium text-sm text-foreground">{cronJobName(s.jobType, s.name)}</div>
                       <div className="text-xs text-muted-foreground">{s.jobType}</div>
                     </div>
                     {s.enabled
-                      ? <span className="text-xs bg-success/10 text-success px-2 py-0.5 rounded">On</span>
-                      : <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded">⏸ Off</span>
+                      ? <span className="text-xs bg-success/10 text-success px-2 py-0.5 rounded">مفعّلة</span>
+                      : <span className="text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded">معطّلة</span>
                     }
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                     <div>
-                      <span className="text-muted-foreground">Default:</span>
-                      <code className="block bg-muted px-1.5 py-0.5 rounded font-mono mt-0.5">{s.defaultSchedule}</code>
+                      <span className="text-muted-foreground">الافتراضي:</span>
+                      <code dir="ltr" className="block bg-muted px-1.5 py-0.5 rounded font-mono mt-0.5">{s.defaultSchedule}</code>
                     </div>
                     <div>
-                      <span className="text-muted-foreground">Aktif:</span>
-                      <code className={`block px-1.5 py-0.5 rounded font-mono mt-0.5 ${s.hasOverride ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-muted'}`}>
-                        {s.hasOverride ? s.schedule : 'default'}
+                      <span className="text-muted-foreground">الجدول الحالي:</span>
+                      <code dir="ltr" className={`block px-1.5 py-0.5 rounded font-mono mt-0.5 ${s.hasOverride ? 'bg-primary/10 text-primary border border-primary/20' : 'bg-muted'}`}>
+                        {s.hasOverride ? s.schedule : 'افتراضي'}
                       </code>
                     </div>
                   </div>
@@ -543,14 +544,14 @@ export default function CronSettingsPage() {
                       onClick={() => setEditingSchedule(s)}
                       className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-medium bg-primary/10 text-primary hover:bg-primary/20 rounded-lg transition-colors"
                     >
-                      <Pencil className="w-3 h-3" /> Edit
+                      <Pencil className="w-3 h-3" /> تعديل
                     </button>
                     {s.hasOverride && (
                       <button
                         onClick={() => resetSchedule(s.jobType)}
                         className="flex-1 inline-flex items-center justify-center gap-1 px-3 py-2 text-xs font-medium bg-muted text-muted-foreground hover:bg-muted/80 rounded-lg transition-colors"
                       >
-                        <RotateCcw className="w-3 h-3" /> Reset
+                        <RotateCcw className="w-3 h-3" /> استعادة
                       </button>
                     )}
                   </div>
@@ -599,7 +600,7 @@ export default function CronSettingsPage() {
                     </div>
                     <div className="space-y-1 text-sm">
                       <div className="flex justify-between"><span className="text-muted-foreground">{t('settings.startedAt')}</span><span>{formatWIB(item.startedAt)}</span></div>
-                      <div className="flex justify-between"><span className="text-muted-foreground">{t('settings.duration')}</span><span>{duration ? `${duration}s` : '-'}</span></div>
+                      <div className="flex justify-between"><span className="text-muted-foreground">{t('settings.duration')}</span><span>{duration !== null ? `${duration} ثانية` : '-'}</span></div>
                       {item.status === 'success' && item.result && <p className="text-xs text-muted-foreground pt-1 border-t border-border">{item.result}</p>}
                       {item.status === 'error' && item.error && <p className="text-xs text-destructive pt-1 border-t border-border">{item.error}</p>}
                     </div>
@@ -614,7 +615,7 @@ export default function CronSettingsPage() {
                 <thead className="bg-muted">
                   <tr>
                     {[t('settings.type'), t('settings.startedAt'), t('settings.completedAt'), t('settings.duration'), t('common.status'), t('settings.result')].map(h => (
-                      <th key={h} className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">{h}</th>
+                      <th key={h} className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">{h}</th>
                     ))}
                   </tr>
                 </thead>
@@ -628,7 +629,7 @@ export default function CronSettingsPage() {
                         <td className="px-6 py-4 text-sm"><span className="inline-flex items-center px-2 py-0.5 text-xs font-medium bg-muted text-muted-foreground rounded">{typeLabels[item.type] || item.type}</span></td>
                         <td className="px-6 py-4 text-sm text-foreground">{formatWIB(item.startedAt)}</td>
                         <td className="px-6 py-4 text-sm text-foreground">{item.completedAt ? formatWIB(item.completedAt) : '-'}</td>
-                        <td className="px-6 py-4 text-sm text-foreground">{duration ? `${duration}s` : '-'}</td>
+                        <td className="px-6 py-4 text-sm text-foreground">{duration !== null ? `${duration} ثانية` : '-'}</td>
                         <td className="px-6 py-4">{getStatusBadge(item.status)}</td>
                         <td className="px-6 py-4 text-sm">
                           {item.status === 'success' && <span className="text-foreground">{item.result}</span>}
