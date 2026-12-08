@@ -2437,3 +2437,16 @@ test('admin payment proofs validate the exact filter and employee page retains r
  const employees=read('frontend/src/app/admin/kepegawaian/karyawan/page.tsx');
  for(const term of ['إدارة الموظفين','PERMISSIONS.ATTENDANCE_MANAGE','TECHNICIAN','COLLECTOR','OFFICE','loadError ? null','خلال الوردية فقط'])assert.ok(employees.includes(term),term);
 });
+
+
+test('agent report preserves calendar key and OLT alert empty state is filter-scoped', async()=>{
+ const {formatSettlementDay}=await import('../src/lib/collector-settlements-display.ts');
+ assert.match(formatSettlementDay('2026-12-08'),/8/);
+ assert.equal(new Date('2026-12-08T00:00:00+03:00').getUTCDate(),7);
+ const api=read('backend/src/app/api/hotspot/agent-report/route.ts');
+ assert.ok(api.includes('periodKey = dateStr'));assert.ok(api.includes('periodKey = monthStr'));assert.ok(api.includes('await refreshTimezoneFromDB()'));assert.ok(api.includes('validSettlementCalendarDay(dateStr)'));assert.ok(!api.includes('parseDateAsWIB(dateStr)'));
+ const page=read('frontend/src/app/admin/hotspot/agent-report/page.tsx');
+ for(const term of ['reportData?.periodKey === periodKey','formatSettlementDay(dateValue)','تقارير الموزعين','loadError || (!isLoading && !matchesPeriod)'])assert.ok(page.includes(term),term);
+ const olt=read('frontend/src/app/admin/olt/alerts/page.tsx');
+ for(const term of ['loadError || !validList','حسب التصفية (حتى 100)','لا توجد تنبيهات مطابقة','outcomes.filter','value="high_errors"'])assert.ok(olt.includes(term),term);
+});

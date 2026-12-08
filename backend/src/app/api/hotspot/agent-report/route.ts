@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
 import { requirePermission } from '@/server/middleware/api-auth';
-import { startOfDayWIBtoUTC, endOfDayWIBtoUTC, parseDateAsWIB, nowWIB, formatWIB } from '@/lib/timezone';
+import { validSettlementCalendarDay } from '@/server/collector-settlement-dates';
+import { startOfDayWIBtoUTC, endOfDayWIBtoUTC, nowWIB, formatWIB, refreshTimezoneFromDB } from '@/lib/timezone';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,26 +32,32 @@ export async function GET(req: NextRequest) {
     const monthParam = searchParams.get('month');
     const agentId = searchParams.get('agentId');
 
+    if (type !== 'daily' && type !== 'monthly') return NextResponse.json({ error: 'نوع التقرير غير صالح' }, { status: 400 });
+    await refreshTimezoneFromDB();
     let dateStart: Date;
     let dateEnd: Date;
+    let periodKey: string;
     let periodLabel: string;
 
     if (type === 'monthly') {
-      const monthStr = monthParam || formatWIB(nowWIB(), 'yyyy-MM');
+      const monthStr = monthParam ?? formatWIB(nowWIB(), 'yyyy-MM');
+      if (!/^\d{4}-\d{2}$/.test(monthStr) || !validSettlementCalendarDay(monthStr + '-01')) return NextResponse.json({ error: 'الشهر غير صالح' }, { status: 400 });
       const [y, m] = monthStr.split('-').map(Number);
-      dateStart = startOfDayWIBtoUTC(new Date(Date.UTC(y, m - 1, 1)));
-      dateEnd = endOfDayWIBtoUTC(new Date(Date.UTC(y, m, 0)));
-      const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
-      periodLabel = `${monthNames[m - 1]} ${y}`;
+      const last = new Date(0);
+      last.setUTCFullYear(y, m, 0);
+      const lastDay = String(last.getUTCDate()).padStart(2, '0');
+      dateStart = startOfDayWIBtoUTC(monthStr + '-01');
+      dateEnd = endOfDayWIBtoUTC(monthStr + '-' + lastDay);
+      periodKey = monthStr;
+      periodLabel = new Intl.DateTimeFormat('ar-YE-u-nu-latn-ca-gregory', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(monthStr + '-01T00:00:00Z'));
     } else {
-      // daily
-      const dateStr = dateParam || formatWIB(nowWIB(), 'yyyy-MM-dd');
+      const dateStr = dateParam ?? formatWIB(nowWIB(), 'yyyy-MM-dd');
+      if (!validSettlementCalendarDay(dateStr)) return NextResponse.json({ error: 'تاريخ التقرير غير صالح' }, { status: 400 });
       dateStart = startOfDayWIBtoUTC(dateStr);
       dateEnd = endOfDayWIBtoUTC(dateStr);
-      const d = parseDateAsWIB(dateStr);
-      const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-      const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-      periodLabel = `${dayNames[d.getUTCDay()]}, ${d.getUTCDate()} ${monthNames[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+      periodKey = dateStr;
+      // Calendar labels are not UTC instants derived from a local midnight.
+      periodLabel = new Intl.DateTimeFormat('ar-YE-u-nu-latn-ca-gregory', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(dateStr + 'T00:00:00Z'));
     }
 
     // Get all agents (or specific one)
@@ -259,6 +266,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       type,
       periodLabel,
+      periodKey,
       dateStart: dateStart.toISOString(),
       dateEnd: dateEnd.toISOString(),
       report: reportData,
