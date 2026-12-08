@@ -97,7 +97,7 @@ class ApiClient {
     if (data is Map && data['csrfToken'] is String) {
       return data['csrfToken'] as String;
     }
-    throw ApiException('Tidak dapat memulai sesi login (csrf).');
+    throw ApiException('تعذر بدء جلسة تسجيل الدخول (CSRF).');
   }
 
   /// Step 1 (no 2FA) or the whole flow re-entry point for 2FA verification
@@ -120,16 +120,16 @@ class ApiClient {
       throw ApiException(_describeAuthError(code));
     }
     if (res.statusCode != null && res.statusCode! >= 400) {
-      throw ApiException('Login gagal (${res.statusCode}).');
+      throw ApiException('فشل تسجيل الدخول (${res.statusCode}).');
     }
   }
 
   String _describeAuthError(String code) {
     switch (code) {
       case 'CredentialsSignin':
-        return 'Username, password, atau kode 2FA salah.';
+        return 'اسم المستخدم أو كلمة المرور أو رمز التحقق غير صحيح.';
       default:
-        return 'Login gagal. Silakan coba lagi.';
+        return 'فشل تسجيل الدخول. حاول مجددًا.';
     }
   }
 
@@ -144,11 +144,11 @@ class ApiClient {
     final data = res.data;
     if (data is Map<String, dynamic>) {
       if (res.statusCode != null && res.statusCode! >= 400) {
-        throw ApiException((data['error'] ?? 'Login gagal').toString(), statusCode: res.statusCode);
+        throw ApiException((data['error'] ?? 'فشل تسجيل الدخول').toString(), statusCode: res.statusCode);
       }
       return data;
     }
-    throw ApiException('Login gagal, respons server tidak dikenali.');
+    throw ApiException('فشل تسجيل الدخول؛ استجابة الخادم غير معروفة.');
   }
 
   Future<void> signInWithPassword(String username, String password) {
@@ -232,11 +232,11 @@ class ApiClient {
       );
       if (res.statusCode == 401) onUnauthorized?.call();
       if (res.statusCode != null && res.statusCode! >= 400) {
-        throw ApiException('Unduhan gagal (${res.statusCode})', statusCode: res.statusCode);
+        throw ApiException('فشل التنزيل (${res.statusCode})', statusCode: res.statusCode);
       }
       return target;
     } on DioException {
-      throw ApiException('Unduhan gagal. Periksa koneksi Anda.');
+      throw ApiException('فشل التنزيل. تحقق من الاتصال.');
     }
   }
 
@@ -251,11 +251,11 @@ class ApiClient {
           final decoded = jsonDecode(utf8.decode(res.data ?? const []));
           if (decoded is Map) message = (decoded['error'] ?? decoded['message'])?.toString();
         } catch (_) {}
-        throw ApiException(message ?? 'Gagal memuat (${res.statusCode})', statusCode: res.statusCode);
+        throw ApiException(message ?? 'تعذر التحميل (${res.statusCode})', statusCode: res.statusCode);
       }
       return res.data ?? const [];
     } on DioException {
-      throw ApiException('Tidak dapat terhubung ke server.');
+      throw ApiException('تعذر الاتصال بالخادم.');
     }
   }
 
@@ -289,12 +289,12 @@ class ApiClient {
       rethrow;
     } on DioException catch (e) {
       if (e.type == DioExceptionType.connectionTimeout || e.type == DioExceptionType.receiveTimeout || e.type == DioExceptionType.sendTimeout) {
-        throw ApiException('Koneksi ke server timeout. Periksa jaringan Anda.');
+        throw ApiException('انتهت مهلة الاتصال بالخادم. تحقق من الشبكة.');
       }
       if (e.type == DioExceptionType.connectionError) {
-        throw ApiException('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+        throw ApiException('تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت.');
       }
-      throw ApiException('Terjadi kesalahan jaringan.');
+      throw ApiException('حدث خطأ في الاتصال بالشبكة.');
     }
   }
 
@@ -306,7 +306,7 @@ class ApiClient {
     final data = res.data;
     if (res.statusCode != null && res.statusCode! >= 400) {
       final message = data is Map ? (data['error'] ?? data['message'])?.toString() : null;
-      throw ApiException(message ?? 'Terjadi kesalahan (${res.statusCode})', statusCode: res.statusCode);
+      throw ApiException(message ?? 'حدث خطأ (${res.statusCode})', statusCode: res.statusCode);
     }
     return data;
   }
