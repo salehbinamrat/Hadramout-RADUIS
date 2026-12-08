@@ -102,7 +102,7 @@ export const GlobalSearch = React.forwardRef<HTMLInputElement, { menu: MenuEntry
     <div ref={boxRef} className={cn('relative', className)}>
       <label className="relative block">
         <span className="sr-only">بحث عن مشترك أو فاتورة أو تذكرة أو قائمة</span>
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <input
           ref={ref}
           value={q}
@@ -114,9 +114,9 @@ export const GlobalSearch = React.forwardRef<HTMLInputElement, { menu: MenuEntry
           aria-controls={listId}
           aria-autocomplete="list"
           placeholder="بحث عن مشترك أو فاتورة أو تذكرة أو قائمة…"
-          className="h-10 w-full rounded-xl border border-border bg-card pl-9 pr-14 text-sm text-foreground shadow-[var(--ao-shadow-sm)] outline-none transition-[border-color,box-shadow] hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/15"
+          className="h-10 w-full rounded-xl border border-border bg-card ps-9 pe-14 text-sm text-foreground shadow-[var(--ao-shadow-sm)] outline-none transition-[border-color,box-shadow] hover:border-primary/40 focus:border-primary focus:ring-4 focus:ring-primary/15"
         />
-        <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+        <span className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2">
           {loading ? <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /> : <kbd className="hidden rounded-md border border-border px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground md:inline-block">Ctrl K</kbd>}
         </span>
       </label>
@@ -140,7 +140,7 @@ export const GlobalSearch = React.forwardRef<HTMLInputElement, { menu: MenuEntry
                     aria-selected={i === active}
                     onMouseEnter={() => setActive(i)}
                     onClick={() => go(r)}
-                    className={cn('flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors', i === active ? 'bg-primary/10' : 'hover:bg-muted')}
+                    className={cn('flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-start transition-colors', i === active ? 'bg-primary/10' : 'hover:bg-muted')}
                   >
                     <span className={cn('ao-tone-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', r.tone)}>
                       {React.cloneElement(r.icon, { className: 'h-4 w-4' })}

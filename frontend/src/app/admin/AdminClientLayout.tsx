@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useSession, signOut, SessionProvider } from 'next-auth/react';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
-import { LayoutDashboard, BookOpen, Users, Wrench, Wifi, Receipt, CreditCard, Wallet, Clock, MessageSquare, Settings, Menu, X, ChevronDown, ChevronRight, Shield, LogOut, Router, AlertTriangle, Timer, Server, Bell, UserCheck, Gift, Globe, BarChart3, FileText, Activity, Cable, GitBranch, Mail, MessageCircle, Send, Inbox, TrendingDown, Landmark, Heart, Search, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { LayoutDashboard, BookOpen, Users, Wrench, Wifi, Receipt, CreditCard, Wallet, Clock, MessageSquare, Settings, Menu, X, ChevronDown, ChevronLeft, Shield, LogOut, Router, AlertTriangle, Timer, Server, Bell, UserCheck, Gift, Globe, BarChart3, FileText, Activity, Cable, GitBranch, Mail, MessageCircle, Send, Inbox, TrendingDown, Landmark, Heart, Search, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { apiAdmin, onUnauthorized } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
@@ -545,7 +545,7 @@ function NavBadge({ count, tone = 'red' }: { count: number; tone?: 'red' | 'ambe
   if (count <= 0) return null;
   return (
     <span className={cn(
-      'ml-auto min-w-[20px] shrink-0 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none tabular-nums',
+      'ms-auto min-w-[20px] shrink-0 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold leading-none tabular-nums',
       tone === 'red' ? 'bg-red-500 text-white' : 'bg-amber-400 text-amber-950',
     )}>
       {count > 99 ? '99+' : count}
@@ -595,15 +595,15 @@ function NavItem({ item, pendingCount, manualPaymentsCount, unreadNotifications,
           <span className={iconCls(false)}>{item.icon}</span>
           {!collapsed && (
             <>
-              <span className="flex-1 truncate text-left">{label}</span>
+              <span className="flex-1 truncate text-start">{label}</span>
               {!open && <NavBadge count={groupBadge} />}
               <ChevronDown className={cn('h-4 w-4 shrink-0 text-muted-foreground transition-transform duration-200', open && 'rotate-180')} />
             </>
           )}
-          {collapsed && groupBadge > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" aria-hidden />}
+          {collapsed && groupBadge > 0 && <span className="absolute end-2 top-2 h-2 w-2 rounded-full bg-red-500" aria-hidden />}
         </button>
         {!collapsed && open && (
-          <div className="ml-[22px] mt-0.5 space-y-0.5 border-l border-sidebar-border pl-3">
+          <div className="ms-[22px] mt-0.5 space-y-0.5 border-s border-sidebar-border ps-3">
             {item.children.map((child) => {
               const active = pathname === child.href || fullPath === child.href;
               const count = childBadge(child.badge);
@@ -648,11 +648,11 @@ function NavItem({ item, pendingCount, manualPaymentsCount, unreadNotifications,
         <>
           <span className="truncate">{label}</span>
           {badgeCount > 0 && (active
-            ? <span className="ml-auto rounded-full bg-white/25 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums">{badgeCount > 99 ? '99+' : badgeCount}</span>
+            ? <span className="ms-auto rounded-full bg-white/25 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-white tabular-nums">{badgeCount > 99 ? '99+' : badgeCount}</span>
             : <NavBadge count={badgeCount} />)}
         </>
       )}
-      {collapsed && badgeCount > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500" aria-hidden />}
+      {collapsed && badgeCount > 0 && <span className="absolute end-2 top-2 h-2 w-2 rounded-full bg-red-500" aria-hidden />}
     </Link>
   );
 }
@@ -1065,12 +1065,12 @@ function AdminLayoutContent({
   ];
   const isCollapsed = collapsed; // desktop only; the mobile drawer is always full width
   const closeDrawer = () => setSidebarOpen(false);
-  const userName = session?.user?.name || 'Admin';
+  const userName = session?.user?.name || 'مدير النظام';
   const userInitial = userName.charAt(0).toUpperCase() || 'A';
 
   return (
     <AdminPermissionsContext.Provider value={userPermissions}>
-    <div className="min-h-dvh relative overflow-x-hidden">
+    <div dir="rtl" className="min-h-dvh relative overflow-x-hidden">
       {/* Mobile overlay - tap or swipe to close */}
       {sidebarOpen && (
         <div
@@ -1083,7 +1083,7 @@ function AdminLayoutContent({
           onTouchEnd={(e) => {
             const touchStartX = (e.currentTarget as unknown as HTMLDivElement & { touchStartX: number }).touchStartX;
             const touchEndX = e.changedTouches[0].clientX;
-            if (touchStartX - touchEndX > 50) closeDrawer();
+            if (touchEndX - touchStartX > 50) closeDrawer();
           }}
         />
       )}
@@ -1094,10 +1094,10 @@ function AdminLayoutContent({
         aria-label="تنقل الإدارة"
         className={cn(
           'salfanet-portal-sidebar',
-          'fixed top-0 left-0 z-50 h-dvh w-[264px] bg-sidebar border-r border-sidebar-border',
-          'transition-[transform,width] duration-200 ease-out safe-area-inset-left',
+          'fixed top-0 right-0 z-50 h-dvh w-[264px] bg-sidebar border-l border-sidebar-border',
+          'transition-[transform,width] duration-200 ease-out safe-area-inset-right',
           isCollapsed && 'lg:w-[76px]',
-          sidebarOpen ? 'translate-x-0 shadow-lg lg:shadow-none' : '-translate-x-full lg:translate-x-0'
+          sidebarOpen ? 'translate-x-0 shadow-lg lg:shadow-none' : 'translate-x-full lg:translate-x-0'
         )}
       >
         <div className="flex h-full flex-col">
@@ -1129,16 +1129,16 @@ function AdminLayoutContent({
           <div className={cn('flex-shrink-0 px-3 pb-2', isCollapsed && 'lg:hidden')}>
             <label className="relative block">
               <span className="sr-only">بحث في القائمة</span>
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 ref={menuSearchRef}
                 value={menuQuery}
                 onChange={(e) => setMenuQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Escape') setMenuQuery(''); }}
                 placeholder="بحث في القائمة…"
-                className="h-10 w-full rounded-xl border border-sidebar-border bg-background/60 pl-9 pr-12 text-sm text-foreground placeholder:text-muted-foreground/80 outline-none transition-[border-color,box-shadow] focus:border-primary focus:ring-4 focus:ring-primary/15"
+                className="h-10 w-full rounded-xl border border-sidebar-border bg-background/60 ps-9 pe-12 text-sm text-foreground placeholder:text-muted-foreground/80 outline-none transition-[border-color,box-shadow] focus:border-primary focus:ring-4 focus:ring-primary/15"
               />
-              <kbd className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-sidebar-border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:block">Ctrl K</kbd>
+              <kbd className="pointer-events-none absolute end-2.5 top-1/2 hidden -translate-y-1/2 rounded-md border border-sidebar-border px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground sm:block">Ctrl K</kbd>
             </label>
           </div>
 
@@ -1181,14 +1181,14 @@ function AdminLayoutContent({
               aria-label={isCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
               title={isCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية'}
             >
-              {isCollapsed ? <PanelLeftOpen className="h-[18px] w-[18px]" /> : <><PanelLeftClose className="h-[18px] w-[18px]" /> طي القائمة</>}
+              {isCollapsed ? <PanelRightOpen className="h-[18px] w-[18px]" /> : <><PanelRightClose className="h-[18px] w-[18px]" /> طي القائمة</>}
             </button>
           </div>
         </div>
       </aside>
 
       {/* Main */}
-      <div className={cn('min-h-dvh flex flex-col relative z-10 transition-[padding] duration-200', isCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[264px]')}>
+      <div className={cn('min-h-dvh flex flex-col relative z-10 transition-[padding] duration-200', isCollapsed ? 'lg:pr-[76px]' : 'lg:pr-[264px]')}>
         <header className="salfanet-portal-header sticky top-0 z-30 border-b border-border safe-area-inset-top">
           <div className="flex h-16 items-center gap-2 px-3 sm:gap-3 sm:px-6">
             <button
@@ -1207,7 +1207,7 @@ function AdminLayoutContent({
                   <li className="shrink-0"><Link href="/admin" className="ao-focus rounded text-muted-foreground hover:text-foreground">الإدارة</Link></li>
                   {breadcrumb.map((crumb, i) => (
                     <li key={`${crumb}-${i}`} className="flex min-w-0 items-center gap-1.5">
-                      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" aria-hidden />
+                      <ChevronLeft className="h-3.5 w-3.5 shrink-0 text-muted-foreground/60" aria-hidden />
                       <span className={cn('truncate', i === breadcrumb.length - 1 ? 'font-semibold text-foreground' : 'text-muted-foreground')} aria-current={i === breadcrumb.length - 1 ? 'page' : undefined}>{crumb}</span>
                     </li>
                   ))}
@@ -1246,10 +1246,10 @@ function AdminLayoutContent({
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 aria-haspopup="menu"
                 aria-expanded={showUserMenu}
-                className="ao-focus flex h-11 items-center gap-2.5 rounded-xl border border-transparent pl-1 pr-1 sm:pr-2.5 transition-colors hover:border-border hover:bg-card"
+                className="ao-focus flex h-11 items-center gap-2.5 rounded-xl border border-transparent ps-1 pe-1 sm:pe-2.5 transition-colors hover:border-border hover:bg-card"
               >
                 <span className="ao-gradient-primary flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold text-white">{userInitial}</span>
-                <span className="hidden min-w-0 text-left md:block">
+                <span className="hidden min-w-0 text-start md:block">
                   <span className="block max-w-[140px] truncate text-sm font-semibold leading-tight text-foreground">{userName}</span>
                   <span className="block max-w-[140px] truncate text-xs capitalize leading-tight text-muted-foreground">{session?.user?.role || 'admin'}</span>
                 </span>
@@ -1258,7 +1258,7 @@ function AdminLayoutContent({
               {showUserMenu && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setShowUserMenu(false)} aria-hidden />
-                  <div role="menu" className="absolute right-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95 duration-150">
+                  <div role="menu" className="absolute end-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg animate-in fade-in-0 zoom-in-95 duration-150">
                     <div className="border-b border-border p-4">
                       <p className="text-xs text-muted-foreground">{t('auth.signedInAs')}</p>
                       <p className="mt-0.5 truncate text-sm font-semibold text-foreground">{session?.user?.username}</p>

@@ -119,8 +119,8 @@ export default function DatabaseSettingsPage() {
     if (!confirmed) return;
 
     const doubleConfirm = await showConfirm(
-      'Last confirmation: Type YES to proceed with database restore.',
-      'Final Confirmation'
+      'التأكيد الأخير: هل تريد متابعة استعادة قاعدة البيانات؟',
+      'التأكيد النهائي'
     );
     if (!doubleConfirm) return;
 
@@ -167,7 +167,7 @@ export default function DatabaseSettingsPage() {
   const handleBulkDelete = async () => {
     if (selectedIds.size === 0) return;
     const confirmed = await showConfirm(
-      `Hapus ${selectedIds.size} backup yang dipilih? Tindakan ini tidak dapat dibatalkan.`
+      `حذف النسخ الاحتياطية المحددة (${selectedIds.size})؟ لا يمكن التراجع عن هذا الإجراء.`
     );
     if (!confirmed) return;
 
@@ -185,9 +185,9 @@ export default function DatabaseSettingsPage() {
     setBulkDeleting(false);
     setSelectedIds(new Set());
     if (failCount === 0) {
-      await showSuccess(`${successCount} backup berhasil dihapus.`);
+      await showSuccess(`تم حذف ${successCount} نسخة احتياطية.`);
     } else {
-      await showError(`${successCount} berhasil, ${failCount} gagal dihapus.`);
+      await showError(`نجح حذف ${successCount} وفشل حذف ${failCount}.`);
     }
     loadData();
   };
@@ -227,10 +227,10 @@ export default function DatabaseSettingsPage() {
         <div className="relative z-10 text-center">
           <Shield className="w-16 h-16 text-red-600 dark:text-red-400 mx-auto mb-4" />
           <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-2">
-            Access Denied
+            الوصول مرفوض
           </h2>
           <p className="text-muted-foreground">
-            You don't have permission to view database settings.
+            ليس لديك صلاحية عرض إعدادات قاعدة البيانات.
           </p>
         </div>
       </div>
@@ -252,38 +252,38 @@ export default function DatabaseSettingsPage() {
       <div>
         <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight flex items-center gap-3">
           <span aria-hidden className="ao-gradient-primary hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:inline-flex"><Database className="h-5 w-5" /></span>
-          Database Management
+          إدارة قاعدة البيانات
         </h1>
         <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-          Backup, restore, and monitor your database
+          النسخ الاحتياطي واستعادة قاعدة البيانات ومراقبة حالتها
         </p>
       </div>
 
-      {/* Database Health Status */}
+      {/* سلامة قاعدة البيانات Status */}
       {dbHealth && (
         <div className="ao-card p-6">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
               <Activity className="w-5 h-5" />
-              Database Health
+              سلامة قاعدة البيانات
             </h2>
             <div className="flex items-center gap-2">
               {dbHealth.status === 'healthy' && (
                 <span className="flex items-center gap-1 text-success dark:text-success">
                   <CheckCircle className="w-5 h-5" />
-                  Healthy
+                  سليمة
                 </span>
               )}
               {dbHealth.status === 'warning' && (
                 <span className="flex items-center gap-1 text-warning dark:text-warning">
                   <AlertCircle className="w-5 h-5" />
-                  Warning
+                  تحذير
                 </span>
               )}
               {dbHealth.status === 'error' && (
                 <span className="flex items-center gap-1 text-destructive dark:text-destructive">
                   <AlertCircle className="w-5 h-5" />
-                  Error
+                  خطأ
                 </span>
               )}
             </div>
@@ -305,7 +305,7 @@ export default function DatabaseSettingsPage() {
             <div className="space-y-1">
               <p className="text-xs text-muted-foreground">{t('settings.lastBackup')}</p>
               <p className="text-lg font-semibold text-foreground">
-                {dbHealth.lastBackup ? formatWIB(dbHealth.lastBackup, 'dd/MM HH:mm') : 'Never'}
+                {dbHealth.lastBackup ? formatWIB(dbHealth.lastBackup, 'dd/MM HH:mm') : 'لم تُنشأ بعد'}
               </p>
             </div>
             <div className="space-y-1">
@@ -318,7 +318,7 @@ export default function DatabaseSettingsPage() {
                 className="w-full px-3 py-2 text-sm border border-border rounded-lg hover:bg-muted transition flex items-center justify-center gap-2 text-muted-foreground"
               >
                 <RefreshCw className="w-4 h-4" />
-                Refresh
+                تحديث
               </button>
             </div>
           </div>
@@ -333,10 +333,10 @@ export default function DatabaseSettingsPage() {
             <div className="ao-card p-6">
               <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
                 <Download className="w-5 h-5" />
-                Create Backup
+                إنشاء نسخة احتياطية
               </h3>
               <p className="text-sm text-muted-foreground mb-4">
-                Download a complete backup of your database as SQL file
+                تنزيل نسخة احتياطية كاملة من قاعدة البيانات بصيغة SQL
               </p>
               <button
                 onClick={handleBackupNow}
@@ -346,12 +346,12 @@ export default function DatabaseSettingsPage() {
                 {backing ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Creating Backup...
+                    جارٍ إنشاء النسخة الاحتياطية…
                   </>
                 ) : (
                   <>
                     <Download className="w-4 h-4" />
-                    Backup Now
+                    نسخ احتياطي الآن
                   </>
                 )}
               </button>
@@ -361,21 +361,21 @@ export default function DatabaseSettingsPage() {
             <div className="ao-card p-6">
               <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
                 <Upload className="w-5 h-5" />
-                Restore Database
+                استعادة قاعدة البيانات
               </h3>
               <p className="text-sm text-muted-foreground mb-4">
-                Upload file backup untuk restore database. Mendukung file <span className="font-semibold text-foreground">.sql</span> maupun <span className="font-semibold text-foreground">.sql.gz</span> (hasil backup otomatis Telegram).
+                ارفع ملف النسخة الاحتياطية لاستعادة قاعدة البيانات. الصيغ المدعومة: <span className="font-semibold text-foreground">.sql</span> أو <span className="font-semibold text-foreground">.sql.gz</span> (بما فيها النسخ التلقائية عبر Telegram).
               </p>
               <input
                 type="file"
                 accept=".sql,.gz,.sql.gz"
                 onChange={(e) => setRestoreFile(e.target.files?.[0] || null)}
-                className="block w-full text-sm mb-3 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 dark:file:bg-gray-700 dark:file:text-violet-200"
+                className="block w-full text-sm mb-3 file:me-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 dark:file:bg-gray-700 dark:file:text-violet-200"
                 disabled={!canEdit}
               />
               {restoreFile && (
                 <p className="text-xs text-muted-foreground mb-3">
-                  File dipilih: <span className="font-medium text-foreground">{restoreFile.name}</span> ({(restoreFile.size / 1024 / 1024).toFixed(2)} MB)
+                  الملف المحدد: <span className="font-medium text-foreground">{restoreFile.name}</span> ({(restoreFile.size / 1024 / 1024).toFixed(2)} MB)
                 </p>
               )}
               <button
@@ -386,12 +386,12 @@ export default function DatabaseSettingsPage() {
                 {restoring ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    Restoring...
+                    جارٍ الاستعادة…
                   </>
                 ) : (
                   <>
                     <Upload className="w-4 h-4" />
-                    Restore Database
+                    استعادة قاعدة البيانات
                   </>
                 )}
               </button>
@@ -403,11 +403,11 @@ export default function DatabaseSettingsPage() {
             <div className="p-4 sm:p-6 border-b border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
                 <Clock className="w-5 h-5" />
-                Backup History
+                سجل النسخ الاحتياطية
               </h3>
               {canEdit && selectedIds.size > 0 && (
                 <div className="flex items-center gap-3">
-                  <span className="text-sm text-muted-foreground">{selectedIds.size} dipilih</span>
+                  <span className="text-sm text-muted-foreground">المحدد: {selectedIds.size}</span>
                   <button
                     onClick={handleBulkDelete}
                     disabled={bulkDeleting}
@@ -418,13 +418,13 @@ export default function DatabaseSettingsPage() {
                     ) : (
                       <Trash2 className="w-3.5 h-3.5" />
                     )}
-                    Hapus {selectedIds.size} Terpilih
+                    حذف المحدد ({selectedIds.size})
                   </button>
                   <button
                     onClick={() => setSelectedIds(new Set())}
                     className="text-sm text-muted-foreground hover:text-foreground transition"
                   >
-                    Batal
+                    إلغاء
                   </button>
                 </div>
               )}
@@ -439,13 +439,13 @@ export default function DatabaseSettingsPage() {
                     ) : (
                       <Square className="w-4 h-4" />
                     )}
-                    {selectedIds.size === backupHistory.length ? 'Batal Pilih Semua' : 'Pilih Semua'}
+                    {selectedIds.size === backupHistory.length ? 'إلغاء تحديد الكل' : 'تحديد الكل'}
                   </button>
                 </div>
               )}
               {backupHistory.length === 0 ? (
                 <div className="bg-card rounded-xl border border-border p-3 text-center text-sm text-muted-foreground">
-                  No backup history yet
+                  لا يوجد سجل نسخ احتياطية بعد
                 </div>
               ) : (
                 backupHistory.map((backup) => (
@@ -470,32 +470,32 @@ export default function DatabaseSettingsPage() {
                               : 'bg-muted text-muted-foreground'
                           }`}
                         >
-                          {backup.type}
+                          {backup.type === 'auto' ? 'تلقائي' : 'يدوي'}
                         </span>
                       </div>
                       {backup.status === 'success' ? (
                         <span className="flex items-center gap-1 text-success dark:text-success text-xs">
                           <CheckCircle className="w-3 h-3" />
-                          Success
+                          نجاح
                         </span>
                       ) : (
                         <span className="flex items-center gap-1 text-destructive dark:text-destructive text-xs">
                           <AlertCircle className="w-3 h-3" />
-                          Failed
+                          فشل
                         </span>
                       )}
                     </div>
                     <div className="space-y-1 text-sm">
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Date</span>
+                        <span className="text-muted-foreground">التاريخ</span>
                         <span className="text-foreground">{formatWIB(backup.createdAt)}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Filename</span>
-                        <span className="text-foreground font-mono text-xs truncate max-w-[180px]">{backup.filename}</span>
+                        <span className="text-muted-foreground">اسم الملف</span>
+                        <span dir="ltr" className="text-foreground font-mono text-xs truncate max-w-[180px]">{backup.filename}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Size</span>
+                        <span className="text-muted-foreground">الحجم</span>
                         <span className="text-foreground">{formatFileSize(backup.filesize)}</span>
                       </div>
                     </div>
@@ -510,7 +510,7 @@ export default function DatabaseSettingsPage() {
                         className="text-primary hover:text-primary/80 dark:text-violet-200 dark:hover:text-violet-100 text-xs flex items-center gap-1"
                       >
                         <Download className="w-3.5 h-3.5" />
-                        Download
+                        تنزيل
                       </button>
                       {canEdit && (
                         <button
@@ -518,7 +518,7 @@ export default function DatabaseSettingsPage() {
                           className="text-destructive hover:text-destructive dark:hover:text-red-300 text-xs flex items-center gap-1"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
-                          Delete
+                          حذف
                         </button>
                       )}
                     </div>
@@ -543,23 +543,23 @@ export default function DatabaseSettingsPage() {
                         </button>
                       </th>
                     )}
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">
-                      Date & Time
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">
+                      التاريخ والوقت
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">
-                      Filename
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">
+                      اسم الملف
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">
-                      Size
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">
+                      الحجم
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">
-                      Type
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">
+                      النوع
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">
-                      Status
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">
+                      الحالة
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-semibold text-muted-foreground">
-                      Actions
+                    <th className="px-6 py-3 text-start text-xs font-semibold text-muted-foreground">
+                      الإجراءات
                     </th>
                   </tr>
                 </thead>
@@ -567,7 +567,7 @@ export default function DatabaseSettingsPage() {
                   {backupHistory.length === 0 ? (
                     <tr>
                       <td colSpan={canEdit ? 7 : 6} className="px-6 py-8 text-center text-sm text-muted-foreground">
-                        No backup history yet
+                        لا يوجد سجل نسخ احتياطية بعد
                       </td>
                     </tr>
                   ) : (
@@ -589,7 +589,7 @@ export default function DatabaseSettingsPage() {
                         <td className="px-6 py-4 text-sm text-foreground">
                           {formatWIB(backup.createdAt)}
                         </td>
-                        <td className="px-6 py-4 text-sm font-mono text-foreground">
+                        <td dir="ltr" className="px-6 py-4 text-sm font-mono text-foreground">
                           {backup.filename}
                         </td>
                         <td className="px-6 py-4 text-sm text-foreground">
@@ -603,19 +603,19 @@ export default function DatabaseSettingsPage() {
                                 : 'bg-muted text-muted-foreground'
                             }`}
                           >
-                            {backup.type}
+                            {backup.type === 'auto' ? 'تلقائي' : 'يدوي'}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm">
                           {backup.status === 'success' ? (
                             <span className="flex items-center gap-1 text-success dark:text-success">
                               <CheckCircle className="w-4 h-4" />
-                              Success
+                              نجاح
                             </span>
                           ) : (
                             <span className="flex items-center gap-1 text-destructive dark:text-destructive">
                               <AlertCircle className="w-4 h-4" />
-                              Failed
+                              فشل
                             </span>
                           )}
                         </td>
@@ -629,7 +629,7 @@ export default function DatabaseSettingsPage() {
                                 link.click();
                               }}
                               className="text-primary hover:text-primary/80 dark:text-violet-200 dark:hover:text-violet-100"
-                              title="Unduh Backup"
+                              title="تنزيل النسخة الاحتياطية"
                             >
                               <Download className="w-4 h-4" />
                             </button>
@@ -637,7 +637,7 @@ export default function DatabaseSettingsPage() {
                               <button
                                 onClick={() => handleDeleteBackup(backup.id, backup.filename)}
                                 className="text-destructive hover:text-destructive dark:hover:text-red-300"
-                                title="Hapus Backup"
+                                title="حذف النسخة الاحتياطية"
                               >
                                 <Trash2 className="w-4 h-4" />
                               </button>

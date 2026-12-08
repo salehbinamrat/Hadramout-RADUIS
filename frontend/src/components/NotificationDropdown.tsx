@@ -128,14 +128,14 @@ export default function NotificationDropdown() {
       >
         <Bell className="w-5 h-5 text-muted-foreground" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-0.5 bg-red-500 text-white text-[11px] font-bold rounded-full flex items-center justify-center">
+          <span className="absolute -top-1 -end-1 min-w-[18px] h-[18px] px-0.5 bg-red-500 text-white text-[11px] font-bold rounded-full flex items-center justify-center">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-96 max-h-[min(34rem,calc(100dvh-5rem))] overflow-y-auto bg-card rounded-lg shadow-lg border border-border z-50">
+        <div className="fixed inset-x-3 top-16 sm:absolute sm:inset-x-auto sm:end-0 sm:top-full sm:mt-2 sm:w-96 max-h-[min(34rem,calc(100dvh-5rem))] overflow-y-auto bg-card rounded-lg shadow-lg border border-border z-50">
           {/* Header */}
           <div className="flex items-center justify-between p-4 border-b border-border">
             <div>
