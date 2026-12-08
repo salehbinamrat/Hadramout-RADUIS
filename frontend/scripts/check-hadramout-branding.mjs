@@ -2482,6 +2482,7 @@ test('Starlink inventory validates records and only allows operator-approved pri
  for(const host of ['127.0.0.1','169.254.169.254','8.8.8.8','example.com','192.168.100.1:9200','::1'])assert.equal(approvedStarlinkEndpoint('wan1',JSON.stringify({wan1:host})),null);
  assert.equal(approvedStarlinkEndpoint('toString','{}'),null);
  assert.equal(approvedStarlinkEndpoint('wan2','{"wan1":"192.168.100.1"}'),null);
+ assert.equal(approvedStarlinkEndpoint('wan1','{"wan1":"192.168.100.1","wan2":"192.168.100.1"}'),null);
  const api=read('backend/src/app/api/network/starlink/route.ts');
  for(const term of ["requirePermission('network.view')","requirePermission('network.edit')",'approvedStarlinkEndpoint(terminal.endpointKey)','connect({host,port:9200})','activeProbes.size >= 4',"'port-reachable'","'port-unreachable'"])assert.ok(api.includes(term),term);
  const layout=read('frontend/src/app/admin/AdminClientLayout.tsx');
