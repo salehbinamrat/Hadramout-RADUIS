@@ -27,6 +27,7 @@ export default function VoucherVisualEditor(){
  const [scale,setScale]=useState(1);
  const visibleItems=items.filter(e=>previewMode!=='username-only'||e.field!=='password');
  const active=visibleItems.find(e=>e.id===selected);
+ useEffect(()=>{if(window.location.hash==='#voucher-visual-editor')setOpen(true);},[]);
  useEffect(()=>()=>{imageGeneration.current++;if(imageRef.current)URL.revokeObjectURL(imageRef.current);},[]);
  useEffect(()=>{
    if(!open||!canvas.current)return;
@@ -79,9 +80,9 @@ export default function VoucherVisualEditor(){
    patch(d.id,{x:next.x,y:next.y});
  }
  function stop(e:PointerEvent<HTMLButtonElement>){if(drag.current?.pointer===e.pointerId)drag.current=null;}
- return <section dir="rtl" className="ao-card p-4 space-y-3">
+ return <section id="voucher-visual-editor" dir="rtl" className="ao-card p-4 space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2">
-     <div><h2 className="font-bold text-foreground">محرر قوالب الكروت المرئي</h2><p className="text-sm text-muted-foreground">معاينة تجريبية محلية — لا تحفظ القوالب أو تربطها بالباقات بعد.</p></div>
+     <div><h2 className="font-bold text-foreground">تصميم قالب الكرت</h2><p className="text-sm text-muted-foreground">معاينة تجريبية محلية — لا تحفظ القوالب أو تربطها بالباقات بعد.</p></div>
      <button type="button" className={button} aria-expanded={open} onClick={()=>{drag.current=null;setOpen(v=>!v);}}>{open?'إغلاق المحرر':'فتح المحرر المرئي'}</button>
    </div>
    {open&&<div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">

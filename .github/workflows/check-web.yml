@@ -118,6 +118,8 @@ jobs:
       - uses: pnpm/action-setup@v4
       - name: Install frontend and shared types dependencies
         run: pnpm --filter @salfanet/frontend... --filter @salfanet/shared-types... install --frozen-lockfile
+      - name: Parse frontend TS and TSX before production build
+        run: node frontend/scripts/check-source-syntax.mjs
       - run: pnpm --filter @salfanet/shared-types build
       - name: Build frontend
         run: NEXTAUTH_SECRET="$(openssl rand -hex 32)" pnpm --filter @salfanet/frontend build

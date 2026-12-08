@@ -247,7 +247,7 @@ export default function VoucherTemplatesPage() {
     <div className="bg-background relative">
       <div className="relative z-10 space-y-6">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="ao-card p-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between" dir="rtl">
           <div>
             <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground flex items-center gap-3 tracking-tight">
               <span aria-hidden className="ao-gradient-primary hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:inline-flex"><FileCode className="h-5 w-5" /></span>
@@ -255,11 +255,11 @@ export default function VoucherTemplatesPage() {
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">{t('hotspot.templateSubtitle')}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               onClick={() => queryClient.invalidateQueries({ queryKey: buildQueryKey('/api/voucher-templates') })}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-card border border-border rounded-md hover:bg-muted"
-              title="Perbarui Data"
+              title="تحديث البيانات"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -308,10 +308,10 @@ export default function VoucherTemplatesPage() {
                   </div>
                 </div>
                 <div className="flex justify-end gap-1 border-t border-border pt-2">
-                  <button onClick={() => handleEdit(template)} className="p-2 text-primary hover:bg-primary/10 rounded" title="Edit Template">
+                  <button onClick={() => handleEdit(template)} className="p-2 text-primary hover:bg-primary/10 rounded" title="تعديل القالب">
                     <Edit2 className="w-4 h-4" />
                   </button>
-                  <button onClick={() => handleDelete(template.id)} className="p-2 text-destructive hover:bg-destructive/10 rounded" title="Hapus Template">
+                  <button onClick={() => handleDelete(template.id)} className="p-2 text-destructive hover:bg-destructive/10 rounded" title="حذف القالب">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
@@ -360,14 +360,14 @@ export default function VoucherTemplatesPage() {
                         <button
                           onClick={() => handleEdit(template)}
                           className="p-1 text-primary hover:bg-primary/10 rounded"
-                          title="Edit Template"
+                          title="تعديل القالب"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={() => handleDelete(template.id)}
                           className="p-1 text-destructive hover:bg-destructive/10 rounded"
-                          title="Hapus Template"
+                          title="حذف القالب"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
