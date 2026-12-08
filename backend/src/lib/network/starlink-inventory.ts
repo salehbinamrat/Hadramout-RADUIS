@@ -11,8 +11,11 @@ export function approvedStarlinkEndpoint(key: string | null, raw = process.env.H
   try {
     const entries: unknown = JSON.parse(raw);
     if (!entries || typeof entries !== 'object' || Array.isArray(entries) || !Object.hasOwn(entries, key)) return null;
-    const value = (entries as Record<string, unknown>)[key];
-    return typeof value === 'string' && privateIPv4(value) ? value : null;
+    const values = entries as Record<string, unknown>;
+    const value = values[key];
+    // Do not attribute a single route to multiple terminals.
+    if (typeof value !== 'string' || !privateIPv4(value) || Object.values(values).filter(v => v === value).length !== 1) return null;
+    return value;
   } catch { return null; }
 }
 
