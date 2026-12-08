@@ -25,9 +25,9 @@ const todayWib = () => new Date(Date.now() + WIB_MS).toISOString().slice(0, 10);
 const hhmm = (iso: string) => new Date(new Date(iso).getTime() + WIB_MS).toISOString().slice(11, 16);
 
 const STATUS_UI = {
-  ONLINE: { label: 'Online', tone: 'good' },
-  OFFLINE: { label: 'Tanpa sinyal', tone: 'neutral' },
-  BREAK: { label: 'Istirahat', tone: 'warn' },
+  ONLINE: { label: 'متصل', tone: 'good' },
+  OFFLINE: { label: 'لا توجد إشارة', tone: 'neutral' },
+  BREAK: { label: 'استراحة', tone: 'warn' },
 } as const;
 
 export default function PelacakanPage() {
@@ -43,10 +43,11 @@ export default function PelacakanPage() {
   const [me, setMe] = useState<MyLocation | null>(null);
   const [meError, setMeError] = useState('');
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) { setMeError('Peramban tidak mendukung lokasi'); return; }
+    if (typeof navigator === 'undefined' || !navigator.geolocation) { setMeError('المتصفح لا يدعم تحديد الموقع'); return; }
+    if (!window.isSecureContext) { setMeError('تحديد الموقع يحتاج اتصال HTTPS موثوقًا أو localhost'); return; }
     const id = navigator.geolocation.watchPosition(
       (pos) => { setMeError(''); setMe({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? null }); },
-      (err) => setMeError(err.code === 1 ? 'Izin lokasi ditolak di peramban' : 'Lokasi saya belum tersedia'),
+      (err) => { setMe(null); setMeError(err.code === 1 ? 'تم رفض إذن الموقع في المتصفح' : 'موقعي غير متاح الآن'); },
       { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 },
     );
     return () => navigator.geolocation.clearWatch(id);
@@ -82,12 +83,12 @@ export default function PelacakanPage() {
   };
 
   return (
-    <div className="space-y-5">
+    <div dir="rtl" className="space-y-5">
       <PageHeader
-        title="Pelacakan"
-        description="Posisi teknisi dan kolektor yang sedang bertugas. Hanya selama shift, dengan persetujuan karyawan, dan berhenti saat istirahat."
+        title="تتبع الموظفين"
+        description="مواقع الفنيين والمحصلين أثناء الدوام فقط، بموافقتهم، ويتوقف التتبع أثناء الاستراحة."
         actions={
-          <button onClick={() => refetch()} aria-label="Muat ulang" className={btnIcon}>
+          <button onClick={() => refetch()} aria-label="إعادة التحميل" className={btnIcon}>
             <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
           </button>
         }
@@ -96,19 +97,19 @@ export default function PelacakanPage() {
 
       <StatStrip
         items={[
-          { label: 'Online', value: counts.online, tone: 'good' },
-          { label: 'Istirahat', value: counts.brk, tone: 'warn' },
-          { label: 'Tanpa sinyal', value: counts.off, tone: 'neutral' },
-          { label: 'Lokasi saya', value: <span className="flex items-center gap-1.5 text-sm font-medium"><LocateFixed className="h-4 w-4 text-muted-foreground" />{me ? 'Aktif' : meError || 'Mencari...'}</span> },
+          { label: 'متصل', value: counts.online, tone: 'good' },
+          { label: 'استراحة', value: counts.brk, tone: 'warn' },
+          { label: 'لا توجد إشارة', value: counts.off, tone: 'neutral' },
+          { label: 'موقعي', value: <span className="flex items-center gap-1.5 text-sm font-medium"><LocateFixed className="h-4 w-4 text-muted-foreground" />{me ? 'متاح' : meError || 'جارٍ تحديد الموقع...'}</span> },
         ]}
       />
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-        <select value={histEmployee} onChange={(e) => { setHistEmployee(e.target.value); setSelected(null); }} aria-label="Riwayat rute karyawan" className={`${inputCls} sm:w-60`}>
-          <option value="">Lihat rute riwayat</option>
+        <select value={histEmployee} onChange={(e) => { setHistEmployee(e.target.value); setSelected(null); }} aria-label="سجل مسار الموظف" className={`${inputCls} sm:w-60`}>
+          <option value="">عرض سجل المسار</option>
           {trackable.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
         </select>
-        {histEmployee && <input type="date" value={histDate} max={todayWib()} onChange={(e) => setHistDate(e.target.value)} aria-label="Tanggal rute" className={`${inputCls} sm:w-44`} />}
+        {histEmployee && <input type="date" value={histDate} max={todayWib()} onChange={(e) => setHistDate(e.target.value)} aria-label="تاريخ المسار" className={`${inputCls} sm:w-44`} />}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -116,12 +117,12 @@ export default function PelacakanPage() {
           <TrackingMap me={me} people={people} selectedId={selected} trail={trailPoints} onSelect={pickPerson} />
         </Panel>
 
-        <Panel title={`Sedang bertugas (${people.length})`} className="flex max-h-[580px] flex-col overflow-hidden">
+        <Panel title={`على رأس العمل (${people.length})`} className="flex max-h-[580px] flex-col overflow-hidden">
           <div className="min-h-0 flex-1 overflow-y-auto">
             {loading ? (
               <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>
             ) : people.length === 0 ? (
-              <EmptyState title="Belum ada yang bertugas" hint="Karyawan muncul di sini setelah absen masuk dengan pelacakan aktif." />
+              <EmptyState title="لا يوجد موظفون على رأس العمل" hint="يظهر الموظفون هنا بعد تسجيل الحضور وتفعيل التتبع." />
             ) : (
               <ul className="divide-y divide-border">
                 {people.map((p) => {
@@ -132,19 +133,19 @@ export default function PelacakanPage() {
                       <button
                         onClick={() => pickPerson(p.employeeId)}
                         aria-pressed={selected === p.employeeId}
-                        className={`w-full px-4 py-3 text-left transition-colors ${selected === p.employeeId ? 'bg-primary/5' : 'hover:bg-muted/50'}`}
+                        className={`w-full px-4 py-3 text-start transition-colors ${selected === p.employeeId ? 'bg-primary/5' : 'hover:bg-muted/50'}`}
                       >
                         <div className="flex items-center justify-between gap-3">
                           <span className="truncate text-sm font-medium text-foreground">{p.name}</span>
                           <StatusPill tone={ui.tone}>{ui.label}</StatusPill>
                         </div>
                         <div className="mt-0.5 text-xs text-muted-foreground">
-                          {EMPLOYEE_TYPE_LABEL[p.employeeType]}{p.shiftName ? ` · ${p.shiftName}` : ''}{p.checkInAt ? ` · masuk ${hhmm(p.checkInAt)}` : ''}
+                          {({ TECHNICIAN: 'فني', COLLECTOR: 'محصل', OFFICE: 'موظف مكتب' } as const)[p.employeeType] || EMPLOYEE_TYPE_LABEL[p.employeeType]}{p.shiftName ? ` · ${p.shiftName}` : ''}{p.checkInAt ? ` · الحضور ${hhmm(p.checkInAt)}` : ''}
                         </div>
                         <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                          <span>{p.lastSeenMinutes === null ? 'Belum ada titik lokasi' : `Terakhir ${p.lastSeenMinutes} menit lalu`}</span>
-                          {lowBattery && <span className="flex items-center gap-1 text-red-700 dark:text-red-400"><BatteryLow className="h-3.5 w-3.5" />Baterai {p.position!.battery}%</span>}
-                          {p.position?.flag && <span className="text-violet-700 dark:text-violet-400">{p.position.flag === 'MOCK' ? 'Lokasi palsu' : 'Loncatan'}</span>}
+                          <span>{p.lastSeenMinutes === null ? 'لا توجد نقطة موقع بعد' : `آخر تحديث قبل ${p.lastSeenMinutes} دقيقة`}</span>
+                          {lowBattery && <span className="flex items-center gap-1 text-red-700 dark:text-red-400"><BatteryLow className="h-3.5 w-3.5" />البطارية {p.position!.battery}%</span>}
+                          {p.position?.flag && <span className="text-violet-700 dark:text-violet-400">{p.position.flag === 'MOCK' ? 'موقع مشتبه في تزويره' : 'قفزة موقع'}</span>}
                         </div>
                       </button>
                     </li>
@@ -155,7 +156,7 @@ export default function PelacakanPage() {
           </div>
           {trailPath && (
             <p className="border-t border-border px-4 py-2.5 text-xs text-muted-foreground">
-              {trailLoading ? 'Memuat rute...' : trailPoints.length === 0 ? 'Tidak ada titik rute pada shift ini.' : `${trailPoints.length} titik rute. Titik ungu bertanda untuk ditinjau.`}
+              {trailLoading ? 'جارٍ تحميل المسار...' : trailPoints.length === 0 ? 'لا توجد نقاط مسار خلال هذه الوردية.' : `${trailPoints.length} نقطة مسار. النقاط البنفسجية تحتاج إلى مراجعة.`}
             </p>
           )}
         </Panel>

@@ -2341,3 +2341,27 @@ test('collector settlement API rejects malformed, repeated and reversed dates be
   assert.ok(day.indexOf('await refreshTimezoneFromDB()')<day.indexOf('requested.day ?? todayWIBStr()'));
   assert.ok(range.indexOf('if (!period)')<range.indexOf('await prisma.invoice.findMany'));
 });
+
+
+test('Suwayri default tracking location, Arabic admin labels and compatible voucher generation mode', async () => {
+ const {SUWAYRI_CENTER,SUWAYRI_ZOOM}=await import('../src/lib/tracking-default-map.ts');
+ assert.deepEqual(SUWAYRI_CENTER,[15.979722,49.02]); assert.equal(SUWAYRI_ZOOM,15);
+ const {normalizeVoucherCreationMode}=await import('../../backend/src/lib/voucher-creation-mode.ts');
+ for(const mode of ['same','username-only'])assert.equal(normalizeVoucherCreationMode(mode),'same');
+ assert.equal(normalizeVoucherCreationMode('different'),'different');
+ for(const bad of [null,'',{},'none','__proto__'])assert.equal(normalizeVoucherCreationMode(bad),null);
+ const map=read('frontend/src/components/kepegawaian/TrackingMap.tsx');
+ assert.ok(map.includes('center={SUWAYRI_CENTER} zoom={SUWAYRI_ZOOM}'));
+ assert.ok(map.includes('<Fit points={fitPoints} />'));
+ const track=read('frontend/src/app/admin/kepegawaian/pelacakan/page.tsx');
+ assert.ok(track.includes('!window.isSecureContext')); assert.ok(track.includes('تتبع الموظفين'));
+ const voucher=read('frontend/src/app/admin/hotspot/voucher/page.tsx');
+ for(const mode of ['username-only','same','different'])assert.ok(voucher.includes('value="'+mode+'"'));
+ const service=read('backend/src/server/services/hotspot.service.ts');
+ assert.ok(service.includes('normalizeVoucherCreationMode(requestedVoucherType)'));
+ assert.ok(service.includes("const pwd = v.password || v.code;"));
+ const summary=read('frontend/src/app/admin/hotspot/rekap-voucher/page.tsx');
+ assert.ok(summary.includes('بحث بالدفعة أو الموزع أو الباقة'));assert.ok(summary.includes('if (!res.ok)'));
+ const radius=read('frontend/src/app/admin/freeradius/status/page.tsx');
+ assert.ok(radius.includes('if (statusError || !status)'));
+});
