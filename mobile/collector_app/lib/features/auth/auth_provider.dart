@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show hadramoutServerConfigured;
 
 import '../../core/api/api_client.dart';
 import '../../core/push/push_service.dart';
@@ -14,6 +15,11 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> bootstrap() async {
     await ApiClient.instance.init();
+    if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) {
+      status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return;
+    }
     final ok = await _fetchSession();
     status = ok ? AuthStatus.authenticated : AuthStatus.unauthenticated;
     notifyListeners();
@@ -38,7 +44,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       await ApiClient.instance.signIn(username, password);
       final ok = await _fetchSession();
-      if (!ok) throw ApiException('Login gagal, sesi tidak ditemukan.');
+      if (!ok) throw ApiException('فشل تسجيل الدخول؛ لم تُعثر على جلسة صالحة.');
       status = AuthStatus.authenticated;
       PushService.instance.onSignedIn();
     } on ApiException catch (e) {
