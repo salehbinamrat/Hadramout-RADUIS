@@ -91,13 +91,13 @@ export default function CloudflareTunnelPage() {
         body: JSON.stringify({ action, ...extra }),
       });
       if (data.success !== false) {
-        showToast('success', data.message || 'Berhasil');
+        showToast('success', data.message || 'تم بنجاح');
         loadStatus();
       } else {
-        showToast('error', data.error || 'Gagal');
+        showToast('error', data.error || 'فشل الإجراء');
       }
     } catch (err: unknown) {
-      showToast('error', (err instanceof Error ? err.message : String(err)) || 'Gagal terhubung ke server');
+      showToast('error', (err instanceof Error ? err.message : String(err)) || 'تعذر الاتصال بالخادم');
     } finally {
       setActionLoading(null);
     }
@@ -105,7 +105,7 @@ export default function CloudflareTunnelPage() {
 
   const handleSaveConfig = async () => {
     if (!tunnelDomain.trim()) {
-      showToast('error', 'Masukkan domain tunnel terlebih dahulu');
+      showToast('error', 'أدخل نطاق النفق أولاً');
       return;
     }
     await doAction('save_config', {
@@ -136,10 +136,10 @@ export default function CloudflareTunnelPage() {
         <div>
           <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground flex items-center gap-3 tracking-tight">
             <span aria-hidden className="ao-gradient-primary hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:inline-flex"><Cloud className="h-5 w-5" /></span>
-            Cloudflare Tunnel
+            نفق Cloudflare
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Konfigurasi Cloudflare Tunnel otomatis dari halaman admin - tanpa SSH manual.
+            إعداد نفق Cloudflare من لوحة الإدارة مباشرة دون استخدام SSH يدوياً.
           </p>
         </div>
 
@@ -159,8 +159,8 @@ export default function CloudflareTunnelPage() {
         <div className="bg-card border border-border rounded-xl p-4 space-y-4">
           <div className="flex items-center gap-2">
             <Server className="w-4 h-4 text-brand-500" />
-            <span className="font-semibold text-sm text-foreground">Status Cloudflare Tunnel</span>
-            <button onClick={() => refetch()} className="ml-auto p-1 rounded hover:bg-muted transition-colors" title="Refresh">
+            <span className="font-semibold text-sm text-foreground">حالة نفق Cloudflare</span>
+            <button onClick={() => refetch()} className="ms-auto p-1 rounded hover:bg-muted transition-colors" title="تحديث">
               <RefreshCw className="w-3.5 h-3.5 text-muted-foreground" />
             </button>
           </div>
@@ -173,7 +173,7 @@ export default function CloudflareTunnelPage() {
               <div>
                 <div className="text-xs text-muted-foreground">cloudflared</div>
                 <div className="text-sm font-medium text-foreground">
-                  {isInstalled ? 'Terinstall' : 'Belum diinstall'}
+                  {isInstalled ? 'مثبّت' : 'غير مثبّت'}
                 </div>
               </div>
             </div>
@@ -182,12 +182,12 @@ export default function CloudflareTunnelPage() {
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/50">
               {isActive ? <Wifi className="w-4 h-4 text-green-500" /> : <WifiOff className="w-4 h-4 text-muted-foreground" />}
               <div>
-                <div className="text-xs text-muted-foreground">Service</div>
+                <div className="text-xs text-muted-foreground">الخدمة</div>
                 <div className="text-sm font-medium text-foreground">
-                  {cf?.serviceStatus === 'active' && <span className="text-green-600 dark:text-green-400">Active</span>}
-                  {cf?.serviceStatus === 'inactive' && <span className="text-amber-600 dark:text-amber-400">Inactive</span>}
-                  {cf?.serviceStatus === 'failed' && <span className="text-red-600 dark:text-red-400">Failed</span>}
-                  {cf?.serviceStatus === 'not-installed' && <span className="text-muted-foreground">Not Installed</span>}
+                  {cf?.serviceStatus === 'active' && <span className="text-green-600 dark:text-green-400">نشطة</span>}
+                  {cf?.serviceStatus === 'inactive' && <span className="text-amber-600 dark:text-amber-400">متوقفة</span>}
+                  {cf?.serviceStatus === 'failed' && <span className="text-red-600 dark:text-red-400">فشلت</span>}
+                  {cf?.serviceStatus === 'not-installed' && <span className="text-muted-foreground">غير مثبّتة</span>}
                 </div>
               </div>
             </div>
@@ -196,9 +196,9 @@ export default function CloudflareTunnelPage() {
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/50">
               {isAutoStart ? <ToggleRight className="w-4 h-4 text-green-500" /> : <ToggleLeft className="w-4 h-4 text-muted-foreground" />}
               <div>
-                <div className="text-xs text-muted-foreground">Auto-start on boot</div>
+                <div className="text-xs text-muted-foreground">التشغيل التلقائي عند الإقلاع</div>
                 <div className="text-sm font-medium text-foreground">
-                  {isAutoStart ? 'Enabled' : 'Disabled'}
+                  {isAutoStart ? 'مفعّل' : 'معطّل'}
                 </div>
               </div>
             </div>
@@ -207,9 +207,9 @@ export default function CloudflareTunnelPage() {
             <div className="flex items-center gap-2 p-2.5 rounded-lg bg-muted/50">
               <Globe className="w-4 h-4 text-brand-500" />
               <div>
-                <div className="text-xs text-muted-foreground">Tunnel Connections</div>
+                <div className="text-xs text-muted-foreground">اتصالات النفق</div>
                 <div className="text-sm font-medium text-foreground">
-                  {cf?.connections || 0} active
+                  {cf?.connections || 0} نشط
                 </div>
               </div>
             </div>
@@ -225,25 +225,25 @@ export default function CloudflareTunnelPage() {
           {/* Current config */}
           <div className="space-y-1.5 text-xs font-mono border-t border-border pt-3">
             <div className="flex items-start gap-2">
-              <span className="text-muted-foreground min-w-[160px]">Domain (baseUrl)</span>
+              <span className="text-muted-foreground min-w-0 w-[42%] shrink-0">النطاق (baseUrl)</span>
               <span className={`text-foreground break-all ${status?.baseUrl ? '' : 'text-muted-foreground italic'}`}>
-                {status?.baseUrl || '(kosong)'}
+                {status?.baseUrl || 'غير محدد'}
               </span>
             </div>
             <div className="flex items-start gap-2">
-              <span className="text-muted-foreground min-w-[160px]">NEXTAUTH_URL</span>
+              <span className="text-muted-foreground min-w-0 w-[42%] shrink-0">NEXTAUTH_URL</span>
               <span className={`break-all ${status?.envNextauthUrl ? 'text-amber-600 dark:text-amber-400' : 'text-muted-foreground italic'}`}>
-                {status?.envNextauthUrl || '(tidak diset)'}
+                {status?.envNextauthUrl || 'غير مضبوط'}
               </span>
             </div>
             <div className="flex items-start gap-2">
-              <span className="text-muted-foreground min-w-[160px]">Nginx Port</span>
+              <span className="text-muted-foreground min-w-0 w-[42%] shrink-0">منفذ Nginx</span>
               <span className="text-foreground">{status?.nginx?.port || '80'}</span>
             </div>
             <div className="flex items-start gap-2">
-              <span className="text-muted-foreground min-w-[160px]">Token</span>
+              <span className="text-muted-foreground min-w-0 w-[42%] shrink-0">رمز الوصول</span>
               <span className={cf?.tunnelConfig?.hasToken ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground italic'}>
-                {cf?.tunnelConfig?.hasToken ? `Tersimpan (${cf.tunnelConfig.tokenPreview})` : '(belum diset)'}
+                {cf?.tunnelConfig?.hasToken ? `محفوظ (${cf.tunnelConfig.tokenPreview})` : 'غير مضبوط'}
               </span>
             </div>
           </div>
@@ -290,7 +290,7 @@ export default function CloudflareTunnelPage() {
             >
               {actionLoading === 'enable' || actionLoading === 'disable' ? <Loader2 className="w-4 h-4 animate-spin" /> :
                 isAutoStart ? <ToggleLeft className="w-4 h-4" /> : <ToggleRight className="w-4 h-4" />}
-              {isAutoStart ? 'Disable Auto-start' : 'Enable Auto-start'}
+              {isAutoStart ? 'تعطيل التشغيل التلقائي' : 'تفعيل التشغيل التلقائي'}
             </button>
           </div>
         )}
@@ -300,10 +300,10 @@ export default function CloudflareTunnelPage() {
           <div className="bg-card border border-border rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Terminal className="w-4 h-4 text-brand-500" />
-              <span className="font-semibold text-sm text-foreground">Install cloudflared</span>
+              <span className="font-semibold text-sm text-foreground">تثبيت cloudflared</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              cloudflared belum terinstall di VPS. Klik tombol di bawah untuk install otomatis via apt package manager.
+              لم يُثبّت cloudflared على الخادم بعد. اضغط الزر أدناه للتثبيت التلقائي عبر مدير الحزم apt.
             </p>
             <button
               onClick={() => doAction('install')}
@@ -311,7 +311,7 @@ export default function CloudflareTunnelPage() {
               className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-brand-500 hover:brightness-110 text-white rounded-lg transition-colors disabled:opacity-50"
             >
               {actionLoading === 'install' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Terminal className="w-4 h-4" />}
-              {actionLoading === 'install' ? 'Menginstall...' : 'Install cloudflared'}
+              {actionLoading === 'install' ? 'جارٍ التثبيت…' : 'تثبيت cloudflared'}
             </button>
           </div>
         )}
@@ -320,13 +320,13 @@ export default function CloudflareTunnelPage() {
         <div className="bg-card border border-border rounded-xl p-4 space-y-4">
           <div className="flex items-center gap-2">
             <Globe className="w-4 h-4 text-brand-500" />
-            <span className="font-semibold text-sm text-foreground">Konfigurasi Tunnel</span>
+            <span className="font-semibold text-sm text-foreground">إعدادات النفق</span>
           </div>
 
           {/* Domain input */}
           <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Subdomain/Domain Tunnel</label>
-            <div className="flex gap-2">
+            <label className="text-sm font-medium text-foreground">النطاق أو النطاق الفرعي للنفق</label>
+            <div dir="ltr" className="flex gap-2">
               <div className="flex items-center px-3 bg-muted border border-r-0 border-border rounded-l-lg text-sm text-muted-foreground select-none">
                 https://
               </div>
@@ -339,37 +339,37 @@ export default function CloudflareTunnelPage() {
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              Domain ini akan disimpan sebagai <code className="bg-muted px-1 rounded">baseUrl</code> dan update <code className="bg-muted px-1 rounded">NEXTAUTH_URL</code> di semua file .env
+              سيُحفظ النطاق باعتباره <code className="bg-muted px-1 rounded">baseUrl</code> ويُحدّث <code className="bg-muted px-1 rounded">NEXTAUTH_URL</code> في جميع ملفات .env
             </p>
           </div>
 
           {/* Token input */}
           <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Tunnel Token (opsional)</label>
+            <label className="text-sm font-medium text-foreground">رمز وصول النفق (اختياري)</label>
             <textarea
-              value={tunnelToken}
+              dir="ltr" value={tunnelToken}
               onChange={e => setTunnelToken(e.target.value)}
-              placeholder="eyJhIjoi... (token dari Cloudflare dashboard → Tunnels → Create tunnel)"
+              placeholder="eyJhIjoi..."
               rows={3}
               className="w-full px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 font-mono text-xs"
             />
             <p className="text-xs text-muted-foreground">
-              Token dari Cloudflare Zero Trust dashboard. Disimpan ke <code className="bg-muted px-1 rounded">/etc/cloudflared/token</code>.
-              Jika sudah ada token tersimpan, biarkan kosong.
+              الرمز من لوحة Cloudflare Zero Trust. يُحفظ في <code className="bg-muted px-1 rounded">/etc/cloudflared/token</code>.
+              اترك الحقل فارغاً إذا كان هناك رمز محفوظ.
             </p>
           </div>
 
           {/* Local port */}
           <div className="space-y-2">
-            <label className="text-sm font-medium text-foreground">Local Port (Nginx)</label>
+            <label className="text-sm font-medium text-foreground">المنفذ المحلي (Nginx)</label>
             <div className="flex gap-2">
               <select
                 value={localPort}
                 onChange={e => setLocalPort(e.target.value)}
                 className="px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30"
               >
-                <option value="8080">8080 (recommended for tunnel)</option>
-                <option value="80">80 (direct HTTP)</option>
+                <option value="8080">8080 (موصى به للنفق)</option>
+                <option value="80">80 (اتصال HTTP مباشر)</option>
               </select>
               {status?.nginx?.port && status.nginx.port !== localPort && (
                 <button
@@ -378,12 +378,12 @@ export default function CloudflareTunnelPage() {
                   className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-amber-500 hover:bg-amber-600 text-white rounded-lg transition-colors disabled:opacity-50"
                 >
                   {actionLoading === 'switch_nginx_port' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Power className="w-3.5 h-3.5" />}
-                  Switch ke {localPort}
+                  التبديل إلى {localPort}
                 </button>
               )}
             </div>
             <p className="text-xs text-muted-foreground">
-              Port Nginx yang akan di-forward oleh tunnel. Gunakan 8080 jika tunnel mengarah ke Nginx.
+              منفذ Nginx الذي يوجّه النفق الطلبات إليه. استخدم 8080 إذا كان النفق موجهاً إلى Nginx.
             </p>
           </div>
 
@@ -394,7 +394,7 @@ export default function CloudflareTunnelPage() {
             className="flex items-center gap-2 px-4 py-2 text-sm font-medium bg-brand-500 hover:brightness-110 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             {actionLoading === 'save_config' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            {actionLoading === 'save_config' ? 'Menyimpan...' : 'Simpan Konfigurasi'}
+            {actionLoading === 'save_config' ? 'جارٍ الحفظ…' : 'حفظ الإعدادات'}
           </button>
         </div>
 
@@ -403,16 +403,16 @@ export default function CloudflareTunnelPage() {
           <div className="bg-card border border-border rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2">
               <Power className="w-4 h-4 text-brand-500" />
-              <span className="font-semibold text-sm text-foreground">Install sebagai Systemd Service</span>
+              <span className="font-semibold text-sm text-foreground">تثبيت كخدمة systemd</span>
             </div>
             <p className="text-sm text-muted-foreground">
-              cloudflared terinstall tapi belum terdaftar sebagai systemd service. Masukkan token tunnel untuk install service.
+              تم تثبيت cloudflared لكنه غير مسجل كخدمة systemd. أدخل رمز النفق لتثبيت الخدمة.
             </p>
             <div className="space-y-2">
               <textarea
-                value={tunnelToken}
+                dir="ltr" value={tunnelToken}
                 onChange={e => setTunnelToken(e.target.value)}
-                placeholder="eyJhIjoi... (tunnel token)"
+                placeholder="eyJhIjoi..."
                 rows={3}
                 className="w-full px-3 py-2 text-sm bg-background border border-border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary/30 font-mono text-xs"
               />
@@ -433,7 +433,7 @@ export default function CloudflareTunnelPage() {
           <div className="bg-card border border-border rounded-xl p-4 space-y-3">
             <div className="flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-brand-500" />
-              <span className="font-semibold text-sm text-foreground">Test Akses</span>
+              <span className="font-semibold text-sm text-foreground">اختبار الوصول</span>
             </div>
             <div className="flex flex-wrap gap-2">
               <a
@@ -443,7 +443,7 @@ export default function CloudflareTunnelPage() {
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-brand-500 hover:brightness-110 text-white rounded-lg transition-colors"
               >
                 <ExternalLink className="w-4 h-4" />
-                Buka https://{tunnelDomain}
+                فتح <bdi dir="ltr">https://{tunnelDomain}</bdi>
               </a>
               <a
                 href={`https://${tunnelDomain}/api/health`}
@@ -452,7 +452,7 @@ export default function CloudflareTunnelPage() {
                 className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium bg-muted hover:bg-muted/80 text-foreground rounded-lg transition-colors"
               >
                 <Server className="w-4 h-4" />
-                Test API Health
+                اختبار سلامة API
               </a>
             </div>
           </div>
@@ -462,15 +462,15 @@ export default function CloudflareTunnelPage() {
         <div className="bg-blue-50 dark:bg-blue-500/5 border border-blue-200 dark:border-blue-500/20 rounded-xl p-4 space-y-2">
           <div className="flex items-center gap-2">
             <Info className="w-4 h-4 text-blue-500" />
-            <span className="font-semibold text-sm text-foreground">Cara Setup Cloudflare Tunnel</span>
+            <span className="font-semibold text-sm text-foreground">دليل إعداد نفق Cloudflare</span>
           </div>
           <ol className="text-xs text-muted-foreground space-y-1.5 list-decimal list-inside">
-            <li>Buat tunnel di <a href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline inline-flex items-center gap-0.5">Cloudflare Zero Trust <ExternalLink className="w-3 h-3" /></a> → Networks → Tunnels → Create tunnel</li>
-            <li>Pilih "Cloudflared" installation method, copy tunnel token</li>
-            <li>Paste token di form "Tunnel Token" di atas, klik "Install Service"</li>
-            <li>Di Cloudflare dashboard, tambah Public Hostname: subdomain → <code className="bg-muted px-1 rounded">http://localhost:8080</code></li>
-            <li>Masukkan subdomain di form "Domain Tunnel" di atas, klik "Simpan Konfigurasi"</li>
-            <li>Klik "Start Service" jika belum running</li>
+            <li>أنشئ نفقاً في <a href="https://one.dash.cloudflare.com/" target="_blank" rel="noopener noreferrer" className="text-blue-500 hover:underline inline-flex items-center gap-0.5">Cloudflare Zero Trust <ExternalLink className="w-3 h-3" /></a> → Networks → Tunnels → Create tunnel</li>
+            <li>اختر طريقة التثبيت Cloudflared وانسخ رمز النفق</li>
+            <li>ألصق رمز النفق في الحقل أعلاه واضغط «تثبيت الخدمة»</li>
+            <li>أضف اسم مضيف عاماً في لوحة Cloudflare ووجّهه إلى <code className="bg-muted px-1 rounded">http://localhost:8080</code></li>
+            <li>أدخل النطاق الفرعي في الحقل أعلاه واضغط «حفظ الإعدادات»</li>
+            <li>اضغط «تشغيل الخدمة» إن لم تكن قيد التشغيل</li>
           </ol>
         </div>
 
@@ -483,7 +483,7 @@ export default function CloudflareTunnelPage() {
             className="inline-flex items-center gap-1.5 text-xs text-brand-500 hover:text-brand-600 dark:text-brand-400 hover:underline"
           >
             <ExternalLink className="w-3 h-3" />
-            Cloudflare Zero Trust Dashboard
+            لوحة Cloudflare Zero Trust
           </a>
           <a
             href="https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/"
@@ -492,7 +492,7 @@ export default function CloudflareTunnelPage() {
             className="inline-flex items-center gap-1.5 text-xs text-brand-500 hover:text-brand-600 dark:text-brand-400 hover:underline"
           >
             <ExternalLink className="w-3 h-3" />
-            Dokumentasi Cloudflare Tunnel
+            وثائق نفق Cloudflare
           </a>
         </div>
       </div>
