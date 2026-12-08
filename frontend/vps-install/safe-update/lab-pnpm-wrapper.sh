@@ -19,6 +19,8 @@ case "$*" in
 esac
 case "$PWD" in /var/www/.hadramout-stage-*) scope=stage;; /var/www/salfanet-radius*) scope=installed;; *) scope=other;;esac
 log=$(mktemp "$dir/$scope-$label-XXXXXXXX.log") || exit 1
+# Node fatal reports stay private on the disposable guest; never publish raw JSON.
+export NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--report-on-fatalerror --report-directory=$dir"
 printf '%s %s %s start\n' "$(date -u +%FT%TZ)" "$scope" "$label" >>"$dir/summary"
 # Preserve the actual exit code; output is retained only on the disposable guest.
 # Do not dump raw dependency output from the privileged update service into CI.

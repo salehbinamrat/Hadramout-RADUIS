@@ -45,6 +45,9 @@ report)
     if ! "$found";then printf '[unclassified]';fi
     printf '\n'
   done
+  # Do not print report contents (may contain environment and synthetic credentials).
+  reports=("$dir"/report.*.json)
+  printf 'Node fatal report count: %s\n' "${#reports[@]}"
   free -m
   df -Pk /var/www /var/lib/hadramout-update
   journalctl -k -n 300 --no-pager | grep -Ei 'oom-kill|out of memory|killed process|trap int3' | tail -n 10 || true
