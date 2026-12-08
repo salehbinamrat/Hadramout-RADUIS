@@ -8,6 +8,7 @@ const button='rounded-lg border border-border bg-card px-3 py-2 text-sm text-for
 
 export default function VoucherVisualEditor(){
  const [open,setOpen]=useState(false);
+ const [previewMode,setPreviewMode]=useState<'username-only'|'same'|'different'>('different');
  const [size,setSize]=useState<CardSize>(CARD_DEFAULT_SIZE);
  const [items,setItems]=useState<CardElement[]>(()=>[
    sampleCardElement('username','username-1',CARD_DEFAULT_SIZE),
@@ -24,7 +25,8 @@ export default function VoucherVisualEditor(){
  const canvas=useRef<HTMLDivElement>(null);
  const drag=useRef<{id:string;pointer:number;startX:number;startY:number;element:CardElement;width:number;height:number;size:CardSize}|null>(null);
  const [scale,setScale]=useState(1);
- const active=items.find(e=>e.id===selected);
+ const visibleItems=items.filter(e=>previewMode!=='username-only'||e.field!=='password');
+ const active=visibleItems.find(e=>e.id===selected);
  useEffect(()=>()=>{imageGeneration.current++;if(imageRef.current)URL.revokeObjectURL(imageRef.current);},[]);
  useEffect(()=>{
    if(!open||!canvas.current)return;
@@ -42,7 +44,7 @@ export default function VoucherVisualEditor(){
    setItems(old=>old.map(e=>e.id===id?constrainElement({...e,...change},size):e));
  }
  function add(){
-   if(items.length>=32)return;
+   if(items.length>=32||(previewMode==='username-only'&&field==='password'))return;
    const next=sampleCardElement(field,`field-${++serial.current}`,size);
    setItems(old=>[...old,next]);setSelected(next.id);
  }
@@ -85,6 +87,7 @@ export default function VoucherVisualEditor(){
    {open&&<div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
      <div className="space-y-3 min-w-0">
        <div className="grid gap-2 sm:grid-cols-2">
+         <label className="text-sm sm:col-span-2">نمط معاينة الكرت<select className={input} value={previewMode} onChange={e=>{drag.current=null;setPreviewMode(e.target.value as typeof previewMode);setSelected(null);setField('username');}}><option value="username-only">اسم المستخدم فقط</option><option value="same">اسم المستخدم وكلمة المرور متشابهان</option><option value="different">اسم المستخدم وكلمة المرور مختلفان</option></select></label>
          <label className="text-sm">عرض الكرت (mm)<input className={input} type="number" min={20} max={210} step={0.5} value={size.width} onChange={e=>resize({...size,width:e.target.valueAsNumber})}/></label>
          <label className="text-sm">ارتفاع الكرت (mm)<input className={input} type="number" min={10} max={297} step={0.5} value={size.height} onChange={e=>resize({...size,height:e.target.valueAsNumber})}/></label>
          <label className="text-sm">صورة خلفية الكرت<input className={input} type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseImage}/></label>
@@ -97,19 +100,19 @@ export default function VoucherVisualEditor(){
          <div ref={canvas} dir="ltr" className="relative mx-auto overflow-hidden bg-white text-black" style={{width:'100%',maxWidth:Math.min(700,size.width*8),aspectRatio:`${size.width}/${size.height}`}}>
            {/* eslint-disable-next-line @next/next/no-img-element -- decoded local blob preview, not remote */}
            {image&&<img src={image} alt="خلفية الكرت" className="pointer-events-none absolute inset-0 h-full w-full" style={{objectFit:fit}}/>}
-           {items.map(item=><button key={item.id} type="button" aria-label={CARD_FIELDS.find(f=>f.key===item.field)?.label} aria-pressed={selected===item.id} onFocus={()=>setSelected(item.id)} onClick={()=>setSelected(item.id)} onPointerDown={e=>begin(e,item)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onKeyDown={e=>{
+           {visibleItems.map(item=><button key={item.id} type="button" aria-label={CARD_FIELDS.find(f=>f.key===item.field)?.label} aria-pressed={selected===item.id} onFocus={()=>setSelected(item.id)} onClick={()=>setSelected(item.id)} onPointerDown={e=>begin(e,item)} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onLostPointerCapture={stop} onKeyDown={e=>{
              const delta:Record<string,[number,number]>={ArrowLeft:[-0.5,0],ArrowRight:[0.5,0],ArrowUp:[0,-0.5],ArrowDown:[0,0.5]};
              const step=delta[e.key];if(step){e.preventDefault();patch(item.id,{x:item.x+step[0],y:item.y+step[1]});}
            }} className={`absolute overflow-hidden cursor-move touch-none border border-dashed ${selected===item.id?'border-red-700 bg-white/20':'border-transparent'}`} style={{left:`${item.x/size.width*100}%`,top:`${item.y/size.height*100}%`,width:`${item.width/size.width*100}%`,height:`${item.height/size.height*100}%`,fontSize:item.fontPt*25.4/72*scale,fontWeight:item.bold?700:400,textAlign:item.align,color:item.color,lineHeight:1.1}}>
-             <span dir={item.field==='username'||item.field==='password'?'ltr':'auto'} className="block break-all">{item.text}</span>
+             <span dir={item.field==='username'||item.field==='password'?'ltr':'auto'} className="block break-all">{item.field==='password'&&previewMode==='same'?'USER1234':item.text}</span>
            </button>)}
          </div>
        </div>
      </div>
      <div className="space-y-3">
-       <label className="block text-sm">إضافة عنصر<select className={input} value={field} onChange={e=>setField(e.target.value as CardField)}>{CARD_FIELDS.map(f=><option key={f.key} value={f.key}>{f.label}</option>)}</select></label>
+       <label className="block text-sm">إضافة عنصر<select className={input} value={field} onChange={e=>setField(e.target.value as CardField)}>{CARD_FIELDS.filter(f=>previewMode!=='username-only'||f.key!=='password').map(f=><option key={f.key} value={f.key}>{f.label}</option>)}</select></label>
        <button type="button" className={button} onClick={add} disabled={items.length>=32}>إضافة إلى الكرت</button>
-       <label className="block text-sm">العنصر المحدد<select className={input} value={selected||''} onChange={e=>setSelected(e.target.value||null)}><option value="">اختر عنصرًا</option>{items.map((e,i)=><option key={e.id} value={e.id}>{CARD_FIELDS.find(f=>f.key===e.field)?.label} {i+1}</option>)}</select></label>
+       <label className="block text-sm">العنصر المحدد<select className={input} value={selected||''} onChange={e=>setSelected(e.target.value||null)}><option value="">اختر عنصرًا</option>{visibleItems.map((e,i)=><option key={e.id} value={e.id}>{CARD_FIELDS.find(f=>f.key===e.field)?.label} {i+1}</option>)}</select></label>
        {active&&<div className="space-y-2">
          <div className="grid grid-cols-2 gap-2" dir="ltr">
            {([{key:'x',label:'X (mm)',min:0,max:size.width},{key:'y',label:'Y (mm)',min:0,max:size.height},{key:'width',label:'العرض (mm)',min:2,max:size.width},{key:'height',label:'الارتفاع (mm)',min:2,max:size.height},{key:'fontPt',label:'الخط (pt)',min:4,max:72}] as const).map(p=><label key={p.key} className="text-xs">{p.label}<input type="number" className={input} min={p.min} max={p.max} step={0.1} value={active[p.key]} onChange={e=>patch(active.id,{[p.key]:e.target.valueAsNumber})}/></label>)}

@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Polyline, CircleMarker, Circle, useMap } from 'react-leaflet';
 import L from 'leaflet';
+import { SUWAYRI_CENTER, SUWAYRI_ZOOM } from '@/lib/tracking-default-map';
 import 'leaflet/dist/leaflet.css';
 import type { LivePerson, TrailPoint, TrackingStatus } from '@/types/api/kepegawaian';
 
@@ -55,13 +56,13 @@ export default function TrackingMap({ me, people, selectedId, trail, onSelect }:
     : [...located.map((p): [number, number] => [p.position!.lat, p.position!.lng]), ...(me ? [[me.lat, me.lng] as [number, number]] : [])];
 
   return (
-    <MapContainer center={[-2.5, 118]} zoom={5} scrollWheelZoom style={{ height: '100%', width: '100%', minHeight: 360 }}>
+    <MapContainer center={SUWAYRI_CENTER} zoom={SUWAYRI_ZOOM} scrollWheelZoom style={{ height: '100%', width: '100%', minHeight: 360 }}>
       <TileLayer attribution="&copy; OpenStreetMap" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
       <Fit points={fitPoints} />
       {route.length > 1 && <Polyline positions={route} pathOptions={{ color: '#465fff', weight: 4, opacity: 0.8 }} />}
       {trail.filter((t) => t.flag).map((t, i) => (
         <CircleMarker key={i} center={[t.lat, t.lng]} radius={6} pathOptions={{ color: '#7c3aed', fillColor: '#7c3aed', fillOpacity: 0.9 }}>
-          <Popup><div style={{ minWidth: 200, padding: '10px 14px', color: '#111827', lineHeight: 1.45, fontSize: 13 }}>Titik bertanda: {t.flag}</div></Popup>
+          <Popup><div style={{ minWidth: 200, padding: '10px 14px', color: '#111827', lineHeight: 1.45, fontSize: 13 }}>نقطة تحتاج مراجعة: {t.flag === 'MOCK' ? 'موقع مشتبه في تزويره' : 'تنبيه موقع'}</div></Popup>
         </CircleMarker>
       ))}
       {me && (
@@ -70,8 +71,8 @@ export default function TrackingMap({ me, people, selectedId, trail, onSelect }:
           <Marker position={[me.lat, me.lng]} icon={MY_ICON} zIndexOffset={1000}>
             <Popup>
               <div style={{ minWidth: 200, padding: '10px 14px', color: '#111827', lineHeight: 1.45, fontSize: 13 }}>
-                <strong>Lokasi saya</strong>
-                {me.accuracy !== null && <><br />Akurasi ±{Math.round(me.accuracy)} m</>}
+                <strong>موقعي</strong>
+                {me.accuracy !== null && <><br />الدقة ±{Math.round(me.accuracy)} متر</>}
               </div>
             </Popup>
           </Marker>
@@ -83,9 +84,9 @@ export default function TrackingMap({ me, people, selectedId, trail, onSelect }:
             <div style={{ minWidth: 200, padding: '10px 14px', color: '#111827', lineHeight: 1.45, fontSize: 13 }}>
               <strong>{p.name}</strong>
               <br />
-              {p.status === 'ONLINE' ? 'Online' : p.status === 'BREAK' ? 'Istirahat' : 'Tidak ada sinyal'}
-              {p.lastSeenMinutes !== null && ` · ${p.lastSeenMinutes} menit lalu`}
-              {p.position!.battery !== null && ` · baterai ${p.position!.battery}%`}
+              {p.status === 'ONLINE' ? 'متصل' : p.status === 'BREAK' ? 'استراحة' : 'لا توجد إشارة'}
+              {p.lastSeenMinutes !== null && ` · ${p.lastSeenMinutes} دقيقة مضت`}
+              {p.position!.battery !== null && ` · البطارية ${p.position!.battery}%`}
             </div>
           </Popup>
         </Marker>

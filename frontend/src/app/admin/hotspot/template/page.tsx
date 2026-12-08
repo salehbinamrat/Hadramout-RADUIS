@@ -134,10 +134,10 @@ export default function VoucherTemplatesPage() {
     setInstalling(true);
     try {
       const res = await apiAdmin<{ message?: string }>('/api/voucher-templates/presets', { method: 'POST', body: JSON.stringify({}) });
-      await showSuccess(res.message || 'Template bawaan ditambahkan.');
+      await showSuccess(res.message || 'تمت إضافة القوالب الجاهزة.');
       queryClient.invalidateQueries({ queryKey: buildQueryKey('/api/voucher-templates') });
     } catch (error: unknown) {
-      await showError((error instanceof Error ? error.message : String(error)) || 'Gagal memasang template bawaan');
+      await showError((error instanceof Error ? error.message : String(error)) || 'تعذر إضافة القوالب الجاهزة');
     } finally {
       setInstalling(false);
     }
@@ -150,7 +150,7 @@ export default function VoucherTemplatesPage() {
     const preset = presets.find((p) => p.key === key);
     if (!preset) { setPresetKey(key); return; }
     // Editing an existing template replaces its HTML — confirm first.
-    if (editingTemplate && !(await showConfirm(`Ganti isi template ini dengan model "${preset.name}"? Nama & status tetap, HTML lama diganti.`))) return;
+    if (editingTemplate && !(await showConfirm(`استبدال محتوى هذا القالب بالنموذج "${preset.name}"؟ سيبقى الاسم والحالة، ويُستبدل محتوى HTML القديم.`))) return;
     setPresetKey(key);
     setFormData((prev) => ({ ...prev, htmlTemplate: preset.htmlTemplate, name: prev.name.trim() ? prev.name : preset.name }));
   };
@@ -267,10 +267,10 @@ export default function VoucherTemplatesPage() {
               onClick={handleInstallPresets}
               disabled={installing}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-card border border-border rounded-md hover:bg-muted disabled:opacity-50"
-              title="Tambahkan template bawaan yang belum ada: Kartu Standar 50/A4, Kartu Standar Besar, Ringkas 50/A4, Mini 60/A4"
+              title="إضافة القوالب الجاهزة غير الموجودة"
             >
               <LayoutTemplate className="w-3.5 h-3.5" />
-              {installing ? 'Memasang…' : 'Template Bawaan'}
+              {installing ? 'جارٍ الإضافة…' : 'القوالب الجاهزة'}
             </button>
             <button
               onClick={handleAdd}
@@ -397,13 +397,13 @@ export default function VoucherTemplatesPage() {
             <ModalBody className="space-y-4">
               {presets.length > 0 && (
                 <div>
-                  <ModalLabel>{editingTemplate ? 'Ganti isi dengan model' : 'Mulai dari model'}</ModalLabel>
+                  <ModalLabel>{editingTemplate ? 'استبدال المحتوى بنموذج' : 'البدء من نموذج'}</ModalLabel>
                   <select
                     value={presetKey}
                     onChange={(e) => applyPreset(e.target.value)}
                     className="w-full px-3 py-2 text-sm border border-border rounded-lg bg-background"
                   >
-                    <option value="">— Pilih model bawaan —</option>
+                    <option value="">— اختر نموذجًا جاهزًا —</option>
                     {presets.map((p) => (
                       <option key={p.key} value={p.key}>{p.name} ({p.perA4}/A4)</option>
                     ))}
@@ -414,7 +414,7 @@ export default function VoucherTemplatesPage() {
                 </div>
               )}
               <div>
-                <ModalLabel>Warna voucher</ModalLabel>
+                <ModalLabel>لون الكرت</ModalLabel>
                 {templateColor ? (
                   <div className="flex flex-wrap items-center gap-2">
                     {VOUCHER_COLOR_SWATCHES.map((c) => (
@@ -430,10 +430,10 @@ export default function VoucherTemplatesPage() {
                     ))}
                     <label className="flex items-center gap-1.5 text-xs text-muted-foreground cursor-pointer">
                       <input type="color" value={templateColor.length === 7 ? templateColor : '#000000'} onChange={(e) => changeColor(e.target.value)} className="w-8 h-7 p-0 border border-border rounded bg-transparent cursor-pointer" />
-                      Lainnya
+                      لون آخر
                     </label>
                     <span className="text-[11px] font-mono text-muted-foreground">{templateColor}</span>
-                    <button type="button" onClick={() => setShowPreview(true)} className="text-[11px] text-primary hover:underline">Lihat hasil</button>
+                    <button type="button" onClick={() => setShowPreview(true)} className="text-[11px] text-primary hover:underline">معاينة النتيجة</button>
                   </div>
                 ) : canEnableVoucherColor(formData.htmlTemplate) ? (
                   <button
@@ -441,21 +441,21 @@ export default function VoucherTemplatesPage() {
                     onClick={() => setFormData((prev) => ({ ...prev, htmlTemplate: enableVoucherColor(prev.htmlTemplate) }))}
                     className="px-3 py-1.5 text-xs border border-primary/50 text-primary rounded-lg hover:bg-primary/10"
                   >
-                    Aktifkan pengaturan warna
+                    تفعيل إعدادات اللون
                   </button>
                 ) : (
                   <p className="text-[11px] text-muted-foreground">
-                    Template ini tidak memakai variabel warna, jadi warnanya diubah langsung di HTML. Model bawaan dan template baru sudah mendukung pemilih warna.
+                    هذا القالب لا يستخدم متغيرات اللون؛ يمكن تغيير لونه من HTML مباشرة. القوالب الجاهزة والجديدة تدعم اختيار اللون.
                   </p>
                 )}
               </div>
               <div>
                 <ModalLabel required>{t('hotspot.templateName')}</ModalLabel>
-                <ModalInput type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required placeholder="e.g., Default Card" />
+                <ModalInput type="text" value={formData.name} onChange={(e) => setFormData({ ...formData, name: e.target.value })} required placeholder="مثال: قالب الكرت الافتراضي" />
               </div>
               <div>
                 <ModalLabel>{t('hotspot.htmlTemplate')}</ModalLabel>
-                <ModalTextarea value={formData.htmlTemplate} onChange={(e) => setFormData({ ...formData, htmlTemplate: e.target.value })} required rows={12} className="font-mono text-[11px]" placeholder="Enter HTML template..." />
+                <ModalTextarea value={formData.htmlTemplate} onChange={(e) => setFormData({ ...formData, htmlTemplate: e.target.value })} required rows={12} className="font-mono text-[11px]" placeholder="أدخل قالب HTML..." />
                 <p className="text-[11px] text-muted-foreground mt-1">
                   Use Smarty: {`{$vs['code']}, {$vs['secret']}, {$vs['total']}, {$_c['currency_code']}`}
                 </p>

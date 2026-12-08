@@ -42,7 +42,9 @@ printf 'instance-id: hadramout-reboot-lab\nlocal-hostname: hadramout-reboot-lab\
 cloud-localds seed.img user-data meta-data
 # Hosted CI only: grant this runner identity access to KVM, never chmod 666.
 # Probe actual VM creation, not just file permissions; retain TCG fallback.
-accel=(-accel tcg,thread=multi -cpu max)
+# CI-only experiment: serialize TCG translation to investigate intermittent Node SIGTRAP.
+# Keep actual guest CPUs, all build commands, supervisor, and acceptance assertions.
+accel=(-accel tcg,thread=single -cpu max)
 mode=tcg
 vcpus=2
 if [ -c /dev/kvm ];then
@@ -87,7 +89,7 @@ if ! launch_vm 2>"$dir/qemu-launch.log";then
   rm -f "$dir/guest.qcow2" "$dir/qemu.pid" "$dir/serial.log"
   qemu-img create -f qcow2 -F qcow2 -b "$dir/$image" "$dir/guest.qcow2"
   qemu-img resize "$dir/guest.qcow2" 64G
-  accel=(-accel tcg,thread=multi -cpu max)
+  accel=(-accel tcg,thread=single -cpu max)
   mode=tcg
   vcpus=2
   launch_vm
@@ -98,18 +100,12 @@ echo "VM accelerator=$mode vcpus=$vcpus host_cpus=$(nproc)"
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/ssh-key")
 remote=laboperator@127.0.0.1
 guest() { ssh "${ssh_opts[@]}" -p 22227 "$remote" "$@"; }
-wait_boot() {
-  local previous=$1 id
-  for _ in $(seq 1 180);do
-    id=$(guest 'cat /proc/sys/kernel/random/boot_id' 2>/dev/null) || id=
-    if [[ "$id" =~ ^[a-f0-9-]{36}$ && "$id" != "$previous" ]];then printf '%s\n' "$id";return 0;fi
-    sleep 2
-  done
-  return 1
-}
+source "$tool/lab-guest-readiness.sh"
+wait_boot() { wait_guest_ready "$1"; }
 first=$(wait_boot "")
 echo "TIMING initial_boot_seconds=$SECONDS"
-guest 'sudo cloud-init status --wait && sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git'
+wait_cloud_init_ready
+guest 'sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y git'
 # Transfer only the reviewed fixture and exact production helpers, no credentials.
 tar -C "$tool" -cf fixture.tar debian-vm-full-worker-guest.sh lab-approval-verifier.mjs lab-bootstrap-approval.cjs lab-build-diagnostics.sh lab-pnpm-wrapper.sh debian-vm-panel-update-guest.sh lab-panel-approval.cjs lab-panel-client.mjs business-data-fixture.sh host-readiness.sh db-backup-verify.sh copy-install-config.sh check-install-tree.sh check-origin.sh debian-vm-service-guest.sh debian-vm-reboot-guest.sh worker.sh http-health.sh verify-recovery.sh swap-dirs.sh request.sh hadramout-update.service hadramout-update-recover.service hadramout-update-verify@.service hadramout-update-failure-recover.service failure-recover.sh
 scp "${ssh_opts[@]}" -P 22227 fixture.tar "$remote:fixture.tar"

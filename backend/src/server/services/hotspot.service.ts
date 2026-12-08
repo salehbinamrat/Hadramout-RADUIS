@@ -1,3 +1,4 @@
+import { normalizeVoucherCreationMode } from '@/lib/voucher-creation-mode';
 import 'server-only'
 /**
  * Hotspot Voucher service — business logic extracted from route handlers.
@@ -237,11 +238,14 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
     agentId,
     codeLength = 6,
     prefix = '',
-    voucherType = 'same',
+    voucherType: requestedVoucherType = 'same',
     codeType = 'alpha-upper',
     lockMac: _lockMac = false,
     batchCode: inputBatchCode,
   } = data;
+
+  const voucherType = normalizeVoucherCreationMode(requestedVoucherType);
+  if (voucherType === null) throw Object.assign(new Error('نوع إنشاء الكرت غير صالح'), { code: 'VALIDATION' });
 
   if (quantity > 25000) {
     throw Object.assign(new Error('Cannot generate more than 25000 vouchers at once'), {

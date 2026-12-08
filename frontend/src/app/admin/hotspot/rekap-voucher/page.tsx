@@ -16,7 +16,7 @@ interface RekapVoucher {
   agent: { id: string; name: string; phone: string } | null;
   profile: { id: string; name: string; sellingPrice?: number; costPrice?: number; resellerFee?: number };
   router: { id: string; name: string } | null;
-  totalQty: number;
+  totalالكمية: number;
   stock: number;
   active: number;
   expired: number;
@@ -63,8 +63,8 @@ export default function RekapVoucherPage() {
     copiedCode: string | null;
   }>({ open: false, batchCode: '', filter: '', loading: false, vouchers: [], copiedCode: null });
 
-  const MONTH_NAMES_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
-  const DAY_NAMES_ID = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+  const MONTH_NAMES_ID = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  const DAY_NAMES_ID = ['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
 
   const todayStr = () => todayWIBStr();
   const currentMonthStr = () => formatWIB(nowWIB(), 'yyyy-MM');
@@ -99,17 +99,17 @@ export default function RekapVoucherPage() {
     }
   };
   const getPeriodLabel = () => {
-    if (periodMode === 'all') return 'Semua Data';
+    if (periodMode === 'all') return 'جميع البيانات';
     if (periodMode === 'daily' && periodValue) {
       const [y, m, day] = periodValue.split('-').map(Number);
       const d = new Date(y, m - 1, day);
-      return `${DAY_NAMES_ID[d.getDay()]}, ${day} ${MONTH_NAMES_ID[m - 1].slice(0,3)} ${y}`;
+      return `${DAY_NAMES_ID[d.getDay()]}, ${day} ${MONTH_NAMES_ID[m - 1]} ${y}`;
     }
     if (periodMode === 'weekly' && periodValue) {
       const start = new Date(periodValue + 'T00:00:00');
       const end = new Date(periodValue + 'T00:00:00');
       end.setDate(start.getDate() + 6);
-      const fmt = (d: Date) => `${d.getDate()} ${MONTH_NAMES_ID[d.getMonth()].slice(0,3)}`;
+      const fmt = (d: Date) => `${d.getDate()} ${MONTH_NAMES_ID[d.getMonth()]}`;
       return `${fmt(start)} - ${fmt(end)} ${end.getFullYear()}`;
     }
     if (periodMode === 'monthly' && periodValue) {
@@ -147,6 +147,7 @@ export default function RekapVoucherPage() {
       if (filterProfile && filterProfile !== 'all') params.set('profileId', filterProfile);
       Object.entries(buildPeriodQueryParams()).forEach(([k, v]) => params.set(k, v));
       const res = await fetch(buildUrl(`/api/hotspot/rekap-voucher/export?${params}`), { credentials: 'include' });
+      if (!res.ok) throw new Error('Export request failed');
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -158,7 +159,7 @@ export default function RekapVoucherPage() {
       window.URL.revokeObjectURL(url);
     } catch (error) {
       console.error('Export failed:', error);
-      showError('Gagal export data');
+      showError('تعذر تصدير البيانات');
     }
   };
 
@@ -215,7 +216,7 @@ export default function RekapVoucherPage() {
   });
 
   return (
-    <div className="space-y-4">
+    <div dir="rtl" className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
@@ -223,12 +224,12 @@ export default function RekapVoucherPage() {
           <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">{t('hotspot.rekapVoucherTitle')}</h1>
         </div>
         <div className="flex gap-2">
-          <button onClick={() => refetchRekap()} className="p-2 rounded-lg border border-border hover:bg-muted transition-colors" title="Refresh">
+          <button onClick={() => refetchRekap()} className="p-2 rounded-lg border border-border hover:bg-muted transition-colors" title="تحديث">
             <RefreshCw className="w-4 h-4 text-muted-foreground" />
           </button>
           <button onClick={handleExport} className="flex items-center gap-1.5 px-3 py-2 text-xs font-medium ao-gradient-primary text-white rounded-xl hover:brightness-110 transition-colors">
             <Download className="w-3.5 h-3.5" />
-            Export
+            تصدير
           </button>
         </div>
       </div>
@@ -244,22 +245,22 @@ export default function RekapVoucherPage() {
             <option value="">{t('hotspot.allProfiles')}</option>
             {profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
-          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="Cari batch / agent / profile..." className="px-2.5 py-1.5 text-xs border border-border rounded-md bg-card col-span-2" />
+          <input type="text" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} placeholder="بحث بالدفعة أو الموزع أو الباقة..." className="px-2.5 py-1.5 text-xs border border-border rounded-md bg-card col-span-2" />
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex gap-1">
             {(['all', 'daily', 'weekly', 'monthly'] as const).map(mode => (
               <button key={mode} onClick={() => switchPeriodMode(mode)}
                 className={`px-3 py-1 text-xs rounded-md font-medium transition-colors ${periodMode === mode ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>
-                {mode === 'all' ? 'Semua' : mode === 'daily' ? 'Harian' : mode === 'weekly' ? 'Mingguan' : 'Bulanan'}
+                {mode === 'all' ? 'الكل' : mode === 'daily' ? 'يومي' : mode === 'weekly' ? 'أسبوعي' : 'شهري'}
               </button>
             ))}
           </div>
           {periodMode !== 'all' && (
             <div className="flex items-center gap-1">
-              <button onClick={() => shiftPeriod(-1)} className="p-1 rounded hover:bg-muted" aria-label="Sebelumnya"><ChevronLeft className="w-4 h-4 text-muted-foreground" /></button>
+              <button onClick={() => shiftPeriod(-1)} className="p-1 rounded hover:bg-muted" aria-label="السابق"><ChevronLeft className="w-4 h-4 text-muted-foreground" /></button>
               <span className="text-xs font-medium text-foreground min-w-[140px] text-center">{getPeriodLabel()}</span>
-              <button onClick={() => shiftPeriod(1)} className="p-1 rounded hover:bg-muted" aria-label="Berikutnya"><ChevronRight className="w-4 h-4 text-muted-foreground" /></button>
+              <button onClick={() => shiftPeriod(1)} className="p-1 rounded hover:bg-muted" aria-label="التالي"><ChevronRight className="w-4 h-4 text-muted-foreground" /></button>
             </div>
           )}
         </div>
@@ -269,57 +270,57 @@ export default function RekapVoucherPage() {
       <div className="flex flex-wrap gap-2 text-xs">
         {isPeriodMode ? (
           <>
-            <Stat label="Terjual" value={totalSold} color="text-orange-500" />
-            <Stat label="Aktif" value={totalActive} color="text-green-500" />
-            <Stat label="Expired" value={totalExpired} color="text-red-600 dark:text-red-400" />
+            <Stat label="المباع" value={totalSold} color="text-orange-500" />
+            <Stat label="نشط" value={totalActive} color="text-green-500" />
+            <Stat label="منتهي" value={totalExpired} color="text-red-600 dark:text-red-400" />
           </>
         ) : (
           <>
-            <Stat label="Qty" value={totalQty} color="text-primary" />
-            <Stat label="Stok" value={totalStock} color="text-green-500" />
-            <Stat label="Terjual" value={totalSold} color="text-orange-500" />
-            <Stat label="Aktif" value={totalActive} color="text-green-500" />
-            <Stat label="Expired" value={totalExpired} color="text-red-600 dark:text-red-400" />
+            <Stat label="الكمية" value={totalQty} color="text-primary" />
+            <Stat label="المخزون" value={totalStock} color="text-green-500" />
+            <Stat label="المباع" value={totalSold} color="text-orange-500" />
+            <Stat label="نشط" value={totalActive} color="text-green-500" />
+            <Stat label="منتهي" value={totalExpired} color="text-red-600 dark:text-red-400" />
           </>
         )}
-        <Stat label="Pendapatan" value={formatCurrency(totalRevenue)} color="text-brand-500" />
-        <Stat label="Admin" value={formatCurrency(totalAdminEarnings)} color="text-blue-600 dark:text-blue-400" />
-        {totalAgentProfit > 0 && <Stat label="Profit Agent" value={formatCurrency(totalAgentProfit)} color="text-primary" />}
+        <Stat label="الإيرادات" value={formatCurrency(totalRevenue)} color="text-brand-500" />
+        <Stat label="الإدارة" value={formatCurrency(totalAdminEarnings)} color="text-blue-600 dark:text-blue-400" />
+        {totalAgentProfit > 0 && <Stat label="ربح الموزع" value={formatCurrency(totalAgentProfit)} color="text-primary" />}
       </div>
 
       {/* Daily Breakdown - period mode only */}
       {isPeriodMode && dailyBreakdown.length > 0 && (
         <div className="ao-card overflow-hidden">
-          <div className="px-3 py-2 bg-muted border-b border-border text-xs font-semibold">Rincian per Hari</div>
+          <div className="px-3 py-2 bg-muted border-b border-border text-xs font-semibold">التفاصيل اليومية</div>
           <div className="overflow-x-auto">
             <table className="ao-table w-full text-xs min-w-[500px]">
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
-                  <th className="px-3 py-1.5 text-left font-medium whitespace-nowrap truncate overflow-hidden">Tanggal</th>
-                  <th className="px-3 py-1.5 text-right font-medium whitespace-nowrap truncate overflow-hidden">Terjual</th>
-                  <th className="px-3 py-1.5 text-right font-medium whitespace-nowrap truncate overflow-hidden">Aktif</th>
-                  <th className="px-3 py-1.5 text-right font-medium whitespace-nowrap truncate overflow-hidden">Expired</th>
-                  <th className="px-3 py-1.5 text-right font-medium whitespace-nowrap truncate overflow-hidden">Pendapatan</th>
+                  <th className="px-3 py-1.5 text-start font-medium whitespace-nowrap truncate overflow-hidden">التاريخ</th>
+                  <th className="px-3 py-1.5 text-end font-medium whitespace-nowrap truncate overflow-hidden">المباع</th>
+                  <th className="px-3 py-1.5 text-end font-medium whitespace-nowrap truncate overflow-hidden">نشط</th>
+                  <th className="px-3 py-1.5 text-end font-medium whitespace-nowrap truncate overflow-hidden">منتهي</th>
+                  <th className="px-3 py-1.5 text-end font-medium whitespace-nowrap truncate overflow-hidden">الإيرادات</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {dailyBreakdown.map(d => (
                   <tr key={d.date} className="hover:bg-muted/50">
                     <td className="px-3 py-1.5 font-medium text-foreground whitespace-nowrap truncate overflow-hidden">{d.dateLabel}</td>
-                    <td className="px-3 py-1.5 text-right text-orange-500 font-medium whitespace-nowrap truncate overflow-hidden">{d.sold}</td>
-                    <td className="px-3 py-1.5 text-right text-green-500 whitespace-nowrap">{d.active}</td>
-                    <td className="px-3 py-1.5 text-right text-red-600 dark:text-red-400 whitespace-nowrap">{d.expired}</td>
-                    <td className="px-3 py-1.5 text-right text-brand-500 font-medium whitespace-nowrap truncate overflow-hidden">{formatCurrency(d.revenue)}</td>
+                    <td className="px-3 py-1.5 text-end text-orange-500 font-medium whitespace-nowrap truncate overflow-hidden">{d.sold}</td>
+                    <td className="px-3 py-1.5 text-end text-green-500 whitespace-nowrap">{d.active}</td>
+                    <td className="px-3 py-1.5 text-end text-red-600 dark:text-red-400 whitespace-nowrap">{d.expired}</td>
+                    <td className="px-3 py-1.5 text-end text-brand-500 font-medium whitespace-nowrap truncate overflow-hidden">{formatCurrency(d.revenue)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot className="bg-muted border-t border-border font-bold">
                 <tr>
-                  <td className="px-3 py-1.5 whitespace-nowrap">Total</td>
-                  <td className="px-3 py-1.5 text-right text-orange-500 whitespace-nowrap">{dailyBreakdown.reduce((s,d) => s+d.sold, 0)}</td>
-                  <td className="px-3 py-1.5 text-right text-green-500 whitespace-nowrap">{dailyBreakdown.reduce((s,d) => s+d.active, 0)}</td>
-                  <td className="px-3 py-1.5 text-right text-red-600 dark:text-red-400 whitespace-nowrap">{dailyBreakdown.reduce((s,d) => s+d.expired, 0)}</td>
-                  <td className="px-3 py-1.5 text-right text-brand-500 whitespace-nowrap truncate overflow-hidden">{formatCurrency(dailyBreakdown.reduce((s,d) => s+d.revenue, 0))}</td>
+                  <td className="px-3 py-1.5 whitespace-nowrap">الإجمالي</td>
+                  <td className="px-3 py-1.5 text-end text-orange-500 whitespace-nowrap">{dailyBreakdown.reduce((s,d) => s+d.sold, 0)}</td>
+                  <td className="px-3 py-1.5 text-end text-green-500 whitespace-nowrap">{dailyBreakdown.reduce((s,d) => s+d.active, 0)}</td>
+                  <td className="px-3 py-1.5 text-end text-red-600 dark:text-red-400 whitespace-nowrap">{dailyBreakdown.reduce((s,d) => s+d.expired, 0)}</td>
+                  <td className="px-3 py-1.5 text-end text-brand-500 whitespace-nowrap truncate overflow-hidden">{formatCurrency(dailyBreakdown.reduce((s,d) => s+d.revenue, 0))}</td>
                 </tr>
               </tfoot>
             </table>
@@ -330,31 +331,31 @@ export default function RekapVoucherPage() {
       {/* Per-agent summary - only if agent data exists */}
       {agentMap.size > 0 && (
         <div className="ao-card overflow-hidden">
-          <div className="px-3 py-2 bg-muted border-b border-border text-xs font-semibold">Pendapatan per Agent</div>
+          <div className="px-3 py-2 bg-muted border-b border-border text-xs font-semibold">إيرادات الموزعين</div>
           <div className="overflow-x-auto">
             <table className="ao-table w-full text-xs min-w-[400px]">
               <thead>
                 <tr className="border-b border-border text-muted-foreground">
-                  <th className="px-3 py-1.5 text-left font-medium whitespace-nowrap truncate overflow-hidden">Agent</th>
-                  <th className="px-3 py-1.5 text-right font-medium whitespace-nowrap truncate overflow-hidden">Terjual</th>
-                  <th className="px-3 py-1.5 text-right font-medium whitespace-nowrap truncate overflow-hidden">Profit</th>
+                  <th className="px-3 py-1.5 text-start font-medium whitespace-nowrap truncate overflow-hidden">الموزع</th>
+                  <th className="px-3 py-1.5 text-end font-medium whitespace-nowrap truncate overflow-hidden">المباع</th>
+                  <th className="px-3 py-1.5 text-end font-medium whitespace-nowrap truncate overflow-hidden">الربح</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {Array.from(agentMap.entries()).map(([id, a]) => (
                   <tr key={id} className="hover:bg-muted/50">
                     <td className="px-3 py-1.5 font-medium text-foreground whitespace-nowrap truncate overflow-hidden">{a.name}</td>
-                    <td className="px-3 py-1.5 text-right text-muted-foreground whitespace-nowrap truncate overflow-hidden">{a.sold}</td>
-                    <td className="px-3 py-1.5 text-right text-primary font-medium whitespace-nowrap truncate overflow-hidden">{formatCurrency(a.profit)}</td>
+                    <td className="px-3 py-1.5 text-end text-muted-foreground whitespace-nowrap truncate overflow-hidden">{a.sold}</td>
+                    <td className="px-3 py-1.5 text-end text-primary font-medium whitespace-nowrap truncate overflow-hidden">{formatCurrency(a.profit)}</td>
                   </tr>
                 ))}
               </tbody>
               {agentMap.size > 1 && (
                 <tfoot className="bg-muted border-t border-border font-bold">
                   <tr>
-                    <td className="px-3 py-1.5 whitespace-nowrap">Total</td>
-                    <td className="px-3 py-1.5 text-right whitespace-nowrap">{filteredRekap.filter(i => i.agent).reduce((s,i) => s+i.sold, 0)}</td>
-                    <td className="px-3 py-1.5 text-right text-primary whitespace-nowrap">{formatCurrency(totalAgentProfit)}</td>
+                    <td className="px-3 py-1.5 whitespace-nowrap">الإجمالي</td>
+                    <td className="px-3 py-1.5 text-end whitespace-nowrap">{filteredRekap.filter(i => i.agent).reduce((s,i) => s+i.sold, 0)}</td>
+                    <td className="px-3 py-1.5 text-end text-primary whitespace-nowrap">{formatCurrency(totalAgentProfit)}</td>
                   </tr>
                 </tfoot>
               )}
@@ -378,39 +379,39 @@ export default function RekapVoucherPage() {
                   <div>
                     <div className="font-mono text-xs text-foreground">{item.batchCode}</div>
                     <div className="text-[11px] text-muted-foreground">
-                      {isPeriodMode && item.firstLoginAt ? `Terjual: ${formatDate(item.firstLoginAt)}` : formatDate(item.createdAt)}
+                      {isPeriodMode && item.firstLoginAt ? `المباع: ${formatDate(item.firstLoginAt)}` : formatDate(item.createdAt)}
                     </div>
                   </div>
                   <span className="text-[11px] text-muted-foreground">#{i+1}</span>
                 </div>
                 <div className="grid grid-cols-2 gap-1 text-xs mb-2">
                   <div>
-                    <span className="text-muted-foreground">Agent: </span>
-                    <span className="font-medium">{item.agent?.name || 'Admin'}</span>
+                    <span className="text-muted-foreground">الموزع: </span>
+                    <span className="font-medium">{item.agent?.name || 'الإدارة'}</span>
                   </div>
                   <div>
-                    <span className="text-muted-foreground">Profile: </span>
+                    <span className="text-muted-foreground">الباقة: </span>
                     <span className="font-medium">{item.profile.name}</span>
                   </div>
-                  {item.router && <div className="col-span-2"><span className="text-muted-foreground">Router: </span><span className="font-medium">{item.router.name}</span></div>}
+                  {item.router && <div className="col-span-2"><span className="text-muted-foreground">الراوتر: </span><span className="font-medium">{item.router.name}</span></div>}
                 </div>
                 <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs border-t border-border pt-2">
                   {isPeriodMode ? (
                     <>
-                      <span className="text-orange-500">Terjual: <strong>{item.sold}</strong></span>
-                      <span className="text-green-500">Aktif: <strong>{item.active}</strong></span>
-                      <span className="text-red-600 dark:text-red-400">Exp: <strong>{item.expired}</strong></span>
+                      <span className="text-orange-500">المباع: <strong>{item.sold}</strong></span>
+                      <span className="text-green-500">نشط: <strong>{item.active}</strong></span>
+                      <span className="text-red-600 dark:text-red-400">منتهي: <strong>{item.expired}</strong></span>
                     </>
                   ) : (
                     <>
-                      <button onClick={() => openVoucherModal(item.batchCode, '')} className="text-primary hover:underline">Qty: <strong>{item.totalQty}</strong></button>
-                      <button onClick={() => openVoucherModal(item.batchCode, 'WAITING')} className="text-green-500 hover:underline">Stok: <strong>{item.stock}</strong></button>
-                      <button onClick={() => openVoucherModal(item.batchCode, 'SOLD')} className="text-orange-500 hover:underline">Terjual: <strong>{item.sold}</strong></button>
-                      <span className="text-green-500">Aktif: {item.active}</span>
-                      <span className="text-red-600 dark:text-red-400">Exp: {item.expired}</span>
+                      <button onClick={() => openVoucherModal(item.batchCode, '')} className="text-primary hover:underline">الكمية: <strong>{item.totalQty}</strong></button>
+                      <button onClick={() => openVoucherModal(item.batchCode, 'WAITING')} className="text-green-500 hover:underline">المخزون: <strong>{item.stock}</strong></button>
+                      <button onClick={() => openVoucherModal(item.batchCode, 'SOLD')} className="text-orange-500 hover:underline">المباع: <strong>{item.sold}</strong></button>
+                      <span className="text-green-500">نشط: {item.active}</span>
+                      <span className="text-red-600 dark:text-red-400">منتهي: {item.expired}</span>
                     </>
                   )}
-                  <span className="text-brand-500 ml-auto">Pendapatan: <strong>{formatCurrency(item.totalRevenue)}</strong></span>
+                  <span className="text-brand-500 ms-auto">الإيرادات: <strong>{formatCurrency(item.totalRevenue)}</strong></span>
                 </div>
               </div>
             ))}
@@ -422,20 +423,20 @@ export default function RekapVoucherPage() {
               <table className="ao-table w-full text-xs min-w-[1100px]">
                 <thead className="bg-muted border-b border-border text-muted-foreground">
                   <tr>
-                    <th className="px-3 py-2 text-left font-medium whitespace-nowrap truncate overflow-hidden w-8">#</th>
-                    <th className="px-3 py-2 text-left font-medium whitespace-nowrap truncate overflow-hidden">Batch</th>
-                    <th className="px-3 py-2 text-left font-medium whitespace-nowrap truncate overflow-hidden">{isPeriodMode ? 'Tgl Terjual' : 'Tgl Dibuat'}</th>
-                    <th className="px-3 py-2 text-left font-medium whitespace-nowrap truncate overflow-hidden">Agent</th>
-                    <th className="px-3 py-2 text-left font-medium whitespace-nowrap truncate overflow-hidden">Profile</th>
-                    <th className="px-3 py-2 text-left font-medium whitespace-nowrap truncate overflow-hidden">Router</th>
-                    {!isPeriodMode && <th className="px-3 py-2 text-right font-medium whitespace-nowrap truncate overflow-hidden">Qty</th>}
-                    {!isPeriodMode && <th className="px-3 py-2 text-right font-medium whitespace-nowrap truncate overflow-hidden">Stok</th>}
-                    <th className="px-3 py-2 text-right font-medium whitespace-nowrap truncate overflow-hidden">Terjual</th>
-                    <th className="px-3 py-2 text-right font-medium whitespace-nowrap truncate overflow-hidden">Aktif</th>
-                    <th className="px-3 py-2 text-right font-medium whitespace-nowrap truncate overflow-hidden">Exp</th>
-                    <th className="px-3 py-2 text-right font-medium whitespace-nowrap truncate overflow-hidden">Harga</th>
-                    <th className="px-3 py-2 text-right font-medium whitespace-nowrap truncate overflow-hidden">Pendapatan</th>
-                    <th className="px-3 py-2 text-right font-medium whitespace-nowrap truncate overflow-hidden">Profit Agent</th>
+                    <th className="px-3 py-2 text-start font-medium whitespace-nowrap truncate overflow-hidden w-8">#</th>
+                    <th className="px-3 py-2 text-start font-medium whitespace-nowrap truncate overflow-hidden">الدفعة</th>
+                    <th className="px-3 py-2 text-start font-medium whitespace-nowrap truncate overflow-hidden">{isPeriodMode ? 'تاريخ البيع' : 'تاريخ الإنشاء'}</th>
+                    <th className="px-3 py-2 text-start font-medium whitespace-nowrap truncate overflow-hidden">الموزع</th>
+                    <th className="px-3 py-2 text-start font-medium whitespace-nowrap truncate overflow-hidden">الباقة</th>
+                    <th className="px-3 py-2 text-start font-medium whitespace-nowrap truncate overflow-hidden">الراوتر</th>
+                    {!isPeriodMode && <th className="px-3 py-2 text-end font-medium whitespace-nowrap truncate overflow-hidden">الكمية</th>}
+                    {!isPeriodMode && <th className="px-3 py-2 text-end font-medium whitespace-nowrap truncate overflow-hidden">المخزون</th>}
+                    <th className="px-3 py-2 text-end font-medium whitespace-nowrap truncate overflow-hidden">المباع</th>
+                    <th className="px-3 py-2 text-end font-medium whitespace-nowrap truncate overflow-hidden">نشط</th>
+                    <th className="px-3 py-2 text-end font-medium whitespace-nowrap truncate overflow-hidden">منتهي</th>
+                    <th className="px-3 py-2 text-end font-medium whitespace-nowrap truncate overflow-hidden">السعر</th>
+                    <th className="px-3 py-2 text-end font-medium whitespace-nowrap truncate overflow-hidden">الإيرادات</th>
+                    <th className="px-3 py-2 text-end font-medium whitespace-nowrap truncate overflow-hidden">ربح الموزع</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -449,46 +450,46 @@ export default function RekapVoucherPage() {
                       <td className="px-3 py-2 whitespace-nowrap">
                         {item.agent ? (
                           <div><div className="font-medium text-foreground">{item.agent.name}</div><div className="text-muted-foreground">{item.agent.phone}</div></div>
-                        ) : <span className="text-muted-foreground italic">Admin</span>}
+                        ) : <span className="text-muted-foreground italic">الإدارة</span>}
                       </td>
                       <td className="px-3 py-2 text-foreground whitespace-nowrap truncate overflow-hidden">{item.profile.name}</td>
                       <td className="px-3 py-2 text-muted-foreground whitespace-nowrap truncate overflow-hidden">{item.router?.name || '-'}</td>
                       {!isPeriodMode && (
-                        <td className="px-3 py-2 text-right whitespace-nowrap">
+                        <td className="px-3 py-2 text-end whitespace-nowrap">
                           <button onClick={() => openVoucherModal(item.batchCode, '')} className="text-primary hover:underline cursor-pointer font-medium">{item.totalQty}</button>
                         </td>
                       )}
                       {!isPeriodMode && (
-                        <td className="px-3 py-2 text-right whitespace-nowrap">
+                        <td className="px-3 py-2 text-end whitespace-nowrap">
                           <button onClick={() => openVoucherModal(item.batchCode, 'WAITING')} className="text-green-500 hover:underline cursor-pointer font-medium">{item.stock}</button>
                         </td>
                       )}
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <td className="px-3 py-2 text-end whitespace-nowrap">
                         <button onClick={() => openVoucherModal(item.batchCode, 'SOLD')} className="text-orange-500 hover:underline cursor-pointer font-medium">{item.sold}</button>
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <td className="px-3 py-2 text-end whitespace-nowrap">
                         <button onClick={() => openVoucherModal(item.batchCode, 'ACTIVE')} className="text-green-500 hover:underline cursor-pointer">{item.active}</button>
                       </td>
-                      <td className="px-3 py-2 text-right whitespace-nowrap">
+                      <td className="px-3 py-2 text-end whitespace-nowrap">
                         <button onClick={() => openVoucherModal(item.batchCode, 'EXPIRED')} className="text-muted-foreground hover:underline cursor-pointer">{item.expired}</button>
                       </td>
-                      <td className="px-3 py-2 text-right text-muted-foreground whitespace-nowrap truncate overflow-hidden">{item.sellingPrice > 0 ? formatCurrency(item.sellingPrice) : '-'}</td>
-                      <td className="px-3 py-2 text-right font-medium text-brand-500 whitespace-nowrap truncate overflow-hidden">{item.totalRevenue > 0 ? formatCurrency(item.totalRevenue) : '-'}</td>
-                      <td className="px-3 py-2 text-right font-medium text-primary whitespace-nowrap">{item.agentProfit > 0 ? formatCurrency(item.agentProfit) : <span className="text-muted-foreground">-</span>}</td>
+                      <td className="px-3 py-2 text-end text-muted-foreground whitespace-nowrap truncate overflow-hidden">{item.sellingPrice > 0 ? formatCurrency(item.sellingPrice) : '-'}</td>
+                      <td className="px-3 py-2 text-end font-medium text-brand-500 whitespace-nowrap truncate overflow-hidden">{item.totalRevenue > 0 ? formatCurrency(item.totalRevenue) : '-'}</td>
+                      <td className="px-3 py-2 text-end font-medium text-primary whitespace-nowrap">{item.agentProfit > 0 ? formatCurrency(item.agentProfit) : <span className="text-muted-foreground">-</span>}</td>
                     </tr>
                   ))}
                 </tbody>
                 <tfoot className="bg-muted border-t border-border font-bold">
                   <tr>
-                    <td colSpan={6} className="px-3 py-2 text-right text-foreground whitespace-nowrap truncate overflow-hidden">Total:</td>
-                    {!isPeriodMode && <td className="px-3 py-2 text-right text-primary whitespace-nowrap">{totalQty}</td>}
-                    {!isPeriodMode && <td className="px-3 py-2 text-right text-green-500 whitespace-nowrap">{totalStock}</td>}
-                    <td className="px-3 py-2 text-right text-orange-500 whitespace-nowrap">{totalSold}</td>
-                    <td className="px-3 py-2 text-right text-green-500 whitespace-nowrap">{totalActive}</td>
-                    <td className="px-3 py-2 text-right text-red-600 dark:text-red-400 whitespace-nowrap">{totalExpired}</td>
-                    <td className="px-3 py-2 text-right text-muted-foreground whitespace-nowrap truncate overflow-hidden">-</td>
-                    <td className="px-3 py-2 text-right text-brand-500 whitespace-nowrap truncate overflow-hidden">{formatCurrency(totalRevenue)}</td>
-                    <td className="px-3 py-2 text-right text-primary whitespace-nowrap">{formatCurrency(totalAgentProfit)}</td>
+                    <td colSpan={6} className="px-3 py-2 text-end text-foreground whitespace-nowrap truncate overflow-hidden">الإجمالي:</td>
+                    {!isPeriodMode && <td className="px-3 py-2 text-end text-primary whitespace-nowrap">{totalQty}</td>}
+                    {!isPeriodMode && <td className="px-3 py-2 text-end text-green-500 whitespace-nowrap">{totalStock}</td>}
+                    <td className="px-3 py-2 text-end text-orange-500 whitespace-nowrap">{totalSold}</td>
+                    <td className="px-3 py-2 text-end text-green-500 whitespace-nowrap">{totalActive}</td>
+                    <td className="px-3 py-2 text-end text-red-600 dark:text-red-400 whitespace-nowrap">{totalExpired}</td>
+                    <td className="px-3 py-2 text-end text-muted-foreground whitespace-nowrap truncate overflow-hidden">-</td>
+                    <td className="px-3 py-2 text-end text-brand-500 whitespace-nowrap truncate overflow-hidden">{formatCurrency(totalRevenue)}</td>
+                    <td className="px-3 py-2 text-end text-primary whitespace-nowrap">{formatCurrency(totalAgentProfit)}</td>
                   </tr>
                 </tfoot>
               </table>
@@ -504,43 +505,43 @@ export default function RekapVoucherPage() {
           <div className="relative w-full sm:max-w-lg bg-card border border-border rounded-t-2xl sm:rounded-lg flex flex-col max-h-[85vh]" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
               <div>
-                <div className="font-semibold text-sm text-foreground">Kode Voucher</div>
+                <div className="font-semibold text-sm text-foreground">رموز الكروت</div>
                 <div className="text-[11px] text-muted-foreground font-mono">{voucherModal.batchCode}</div>
               </div>
               <div className="flex items-center gap-1">
                 {(['', 'WAITING', 'SOLD', 'ACTIVE', 'EXPIRED'] as const).map(f => (
                   <button key={f} onClick={() => openVoucherModal(voucherModal.batchCode, f)}
                     className={`px-2 py-0.5 text-[11px] rounded-full transition-colors ${voucherModal.filter === f ? 'bg-primary text-white' : 'bg-muted text-muted-foreground hover:text-foreground'}`}>
-                    {f === '' ? 'Semua' : f === 'WAITING' ? 'Stok' : f === 'SOLD' ? 'Terjual' : f === 'ACTIVE' ? 'Aktif' : 'Expired'}
+                    {f === '' ? 'الكل' : f === 'WAITING' ? 'المخزون' : f === 'SOLD' ? 'المباع' : f === 'ACTIVE' ? 'نشط' : 'منتهي'}
                   </button>
                 ))}
-                <button onClick={() => setVoucherModal(prev => ({ ...prev, open: false }))} className="p-1 hover:bg-muted rounded" aria-label="Tutup"><X className="w-4 h-4" /></button>
+                <button onClick={() => setVoucherModal(prev => ({ ...prev, open: false }))} className="p-1 hover:bg-muted rounded" aria-label="إغلاق"><X className="w-4 h-4" /></button>
               </div>
             </div>
             <div className="overflow-y-auto flex-1 p-3">
               {voucherModal.loading ? (
-                <div className="py-8 text-center text-muted-foreground text-xs">Memuat...</div>
+                <div className="py-8 text-center text-muted-foreground text-xs">جارٍ التحميل...</div>
               ) : voucherModal.vouchers.length === 0 ? (
-                <div className="py-8 text-center text-muted-foreground text-xs">Tidak ada voucher</div>
+                <div className="py-8 text-center text-muted-foreground text-xs">لا توجد كروت</div>
               ) : (
                 <div className="divide-y divide-border">
                   {voucherModal.vouchers.map((v, idx) => (
                     <div key={v.id} className={`flex items-start gap-2 py-2 px-1 hover:bg-muted/30 rounded ${idx % 2 === 1 ? 'bg-muted/10' : ''}`}>
                       <div className="flex-1 min-w-0">
-                        <button onClick={() => copyCode(v.code)} className="font-mono text-[11px] font-medium hover:underline cursor-pointer flex items-center gap-1 text-left w-full">
+                        <button onClick={() => copyCode(v.code)} className="font-mono text-[11px] font-medium hover:underline cursor-pointer flex items-center gap-1 text-start w-full">
                           <span className={v.status === 'WAITING' ? 'text-green-500' : v.status === 'ACTIVE' ? 'text-green-600 dark:text-green-400' : 'text-muted-foreground'}>{v.code}</span>
                           {voucherModal.copiedCode === v.code ? <CheckCheck className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3 text-muted-foreground/40" />}
                         </button>
                         {v.profile && <div className="text-[11px] text-muted-foreground mt-0.5">{v.profile.name}{v.profile.validityValue ? ` · ${v.profile.validityValue} ${v.profile.validityUnit}` : ''}</div>}
                         {(v.firstLoginAt || v.expiresAt) && (
                           <div className="flex flex-wrap gap-x-3 mt-0.5">
-                            {v.firstLoginAt && <span className="text-[11px] text-muted-foreground">Login: {formatDate(v.firstLoginAt)}</span>}
-                            {v.expiresAt && <span className="text-[11px] text-muted-foreground">Exp: {formatDate(v.expiresAt)}</span>}
+                            {v.firstLoginAt && <span className="text-[11px] text-muted-foreground">أول دخول: {formatDate(v.firstLoginAt)}</span>}
+                            {v.expiresAt && <span className="text-[11px] text-muted-foreground">منتهي: {formatDate(v.expiresAt)}</span>}
                           </div>
                         )}
                       </div>
                       <span className={`text-[11px] px-1.5 py-0.5 rounded-full shrink-0 font-medium ${v.status === 'WAITING' ? 'bg-green-500/10 text-green-500' : v.status === 'ACTIVE' ? 'bg-green-400/10 text-green-600 dark:text-green-400' : 'bg-muted text-muted-foreground'}`}>
-                        {v.status === 'WAITING' ? 'STOK' : v.status === 'ACTIVE' ? 'AKTIF' : 'EXP'}
+                        {v.status === 'WAITING' ? 'مخزون' : v.status === 'ACTIVE' ? 'نشط' : 'منتهي'}
                       </span>
                     </div>
                   ))}
@@ -549,8 +550,8 @@ export default function RekapVoucherPage() {
             </div>
             {!voucherModal.loading && voucherModal.vouchers.length > 0 && (
               <div className="px-4 py-2 border-t border-border text-[11px] text-muted-foreground flex justify-between">
-                <span>{voucherModal.filter === '' ? 'Semua' : voucherModal.filter === 'WAITING' ? 'Stok' : voucherModal.filter === 'SOLD' ? 'Terjual' : voucherModal.filter === 'ACTIVE' ? 'Aktif' : 'Expired'}: <strong>{voucherModal.vouchers.length}</strong> voucher</span>
-                <span>Klik kode untuk copy</span>
+                <span>{voucherModal.filter === '' ? 'الكل' : voucherModal.filter === 'WAITING' ? 'المخزون' : voucherModal.filter === 'SOLD' ? 'المباع' : voucherModal.filter === 'ACTIVE' ? 'نشط' : 'منتهي'}: <strong>{voucherModal.vouchers.length}</strong> voucher</span>
+                <span>اضغط الرمز لنسخه</span>
               </div>
             )}
           </div>

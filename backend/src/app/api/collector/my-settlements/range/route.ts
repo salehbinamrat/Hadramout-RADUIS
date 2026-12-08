@@ -1,21 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
 import { verifyCollector } from '@/server/auth/collector-auth';
+import { readSettlementRange } from '@/server/collector-settlement-dates';
+
+const noStore = { 'Cache-Control': 'private, no-store' };
 import { startOfDayWIBtoUTC, endOfDayWIBtoUTC, refreshTimezoneFromDB, formatWIB } from '@/lib/timezone';
 
 export async function GET(req: NextRequest) {
   const collector = await verifyCollector(req);
   if (!collector) {
-    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401, headers: noStore });
   }
 
   const { searchParams } = new URL(req.url);
-  const dateFrom = searchParams.get('date_from');
-  const dateTo = searchParams.get('date_to');
-
-  if (!dateFrom || !dateTo) {
-    return NextResponse.json({ error: 'date_from and date_to are required' }, { status: 400 });
+  const period = readSettlementRange(searchParams);
+  if (!period) {
+    return NextResponse.json({ error: 'حدد تاريخ بداية ونهاية صالحين بالترتيب الصحيح' }, { status: 400, headers: noStore });
   }
+  const { dateFrom, dateTo } = period;
 
   try {
     await refreshTimezoneFromDB();
@@ -77,9 +79,9 @@ export async function GET(req: NextRequest) {
       }))
       .sort((a, b) => b.date.localeCompare(a.date));
 
-    return NextResponse.json({ rows });
+    return NextResponse.json({ rows }, { headers: noStore });
   } catch (error) {
     console.error('My settlements range error:', error);
-    return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
+    return NextResponse.json({ error: 'تعذر تحميل تسويات الفترة' }, { status: 500, headers: noStore });
   }
 }
