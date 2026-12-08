@@ -754,10 +754,12 @@ export default function HotspotVoucherPage() {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
+                          <SelectItem value="username-only">اسم المستخدم فقط</SelectItem>
                           <SelectItem value="same">{t('hotspot.userPassSame')}</SelectItem>
                           <SelectItem value="different">{t('hotspot.userPassDiff')}</SelectItem>
                         </SelectContent>
                       </Select>
+                      {formData.voucherType === 'username-only' && <p className="mt-1 text-xs text-muted-foreground">أدخل رمز الكرت فقط في صفحة الدخول الداعمة لهذا النمط. يحتفظ RADIUS بالرمز نفسه ككلمة مرور للتوافق.</p>}
                     </div>
                     <div>
                       <Label className="text-xs text-muted-foreground">{t('hotspot.code')} {t('common.type')}</Label>
@@ -768,11 +770,11 @@ export default function HotspotVoucherPage() {
                         <SelectContent>
                           <SelectItem value="alpha-upper">{t('hotspot.uppercase')}</SelectItem>
                           <SelectItem value="alpha-lower">{t('hotspot.lowercase')}</SelectItem>
-                          <SelectItem value="alpha-mixed">Huruf Besar + Kecil</SelectItem>
+                          <SelectItem value="alpha-mixed">حروف كبيرة وصغيرة</SelectItem>
                           <SelectItem value="numeric">{t('hotspot.numeric')}</SelectItem>
                           <SelectItem value="alphanumeric-upper">{t('hotspot.alphaNum')}</SelectItem>
-                          <SelectItem value="alphanumeric-lower">Huruf Kecil + Angka</SelectItem>
-                          <SelectItem value="alphanumeric-mixed">Besar + Kecil + Angka</SelectItem>
+                          <SelectItem value="alphanumeric-lower">حروف صغيرة وأرقام</SelectItem>
+                          <SelectItem value="alphanumeric-mixed">حروف كبيرة وصغيرة وأرقام</SelectItem>
                         </SelectContent>
                       </Select>
                     </div>

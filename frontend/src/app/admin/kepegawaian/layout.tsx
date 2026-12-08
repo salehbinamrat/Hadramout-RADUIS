@@ -6,13 +6,13 @@ import { usePermissions } from '@/hooks/usePermissions';
 import { PERMISSIONS } from '@/lib/permissions';
 
 const ITEMS = [
-  { href: '/admin/kepegawaian/karyawan', label: 'Karyawan', perm: PERMISSIONS.ATTENDANCE_VIEW },
-  { href: '/admin/kepegawaian/shift', label: 'Shift & Jadwal', perm: PERMISSIONS.ATTENDANCE_VIEW },
-  { href: '/admin/kepegawaian/absensi', label: 'Absensi', perm: PERMISSIONS.ATTENDANCE_VIEW },
-  { href: '/admin/kepegawaian/pelacakan', label: 'Pelacakan', perm: PERMISSIONS.TRACKING_VIEW },
-  { href: '/admin/kepegawaian/laporan', label: 'Laporan', perm: PERMISSIONS.ATTENDANCE_VIEW },
-  { href: '/admin/kepegawaian/gaji', label: 'Gaji', perm: PERMISSIONS.PAYROLL_VIEW },
-  { href: '/admin/kepegawaian/kasbon', label: 'Kasbon', perm: PERMISSIONS.PAYROLL_VIEW },
+  { href: '/admin/kepegawaian/karyawan', label: 'الموظفون', perm: PERMISSIONS.ATTENDANCE_VIEW },
+  { href: '/admin/kepegawaian/shift', label: 'الورديات والجداول', perm: PERMISSIONS.ATTENDANCE_VIEW },
+  { href: '/admin/kepegawaian/absensi', label: 'الحضور', perm: PERMISSIONS.ATTENDANCE_VIEW },
+  { href: '/admin/kepegawaian/pelacakan', label: 'التتبع', perm: PERMISSIONS.TRACKING_VIEW },
+  { href: '/admin/kepegawaian/laporan', label: 'التقارير', perm: PERMISSIONS.ATTENDANCE_VIEW },
+  { href: '/admin/kepegawaian/gaji', label: 'الرواتب', perm: PERMISSIONS.PAYROLL_VIEW },
+  { href: '/admin/kepegawaian/kasbon', label: 'السلف', perm: PERMISSIONS.PAYROLL_VIEW },
 ];
 
 export default function KepegawaianLayout({ children }: { children: React.ReactNode }) {
@@ -21,8 +21,8 @@ export default function KepegawaianLayout({ children }: { children: React.ReactN
   const visible = loading ? ITEMS : ITEMS.filter((i) => hasPermission(i.perm));
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <nav aria-label="Menu Kepegawaian" className="-mx-4 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+    <div dir="rtl" className="mx-auto max-w-7xl space-y-6">
+      <nav aria-label="قائمة شؤون الموظفين" className="-mx-4 overflow-x-auto border-b border-border px-4 sm:mx-0 sm:px-0 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <ul className="flex min-w-max gap-1">
           {visible.map((i) => {
             const active = pathname === i.href || pathname.startsWith(`${i.href}/`);

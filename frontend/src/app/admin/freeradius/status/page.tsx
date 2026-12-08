@@ -39,10 +39,10 @@ export default function FreeRADIUSStatusPage() {
     const statusQueryKey = buildQueryKey('/api/freeradius/status');
 
     // ─── React Query: Status (auto-refresh every 10 seconds) ─────────────────────
-    const { data: statusData, isLoading: loading, refetch } = useApiQuery<{ success: boolean; status: RadiusStatus }>('/api/freeradius/status', {
+    const { data: statusData, isLoading: loading, error: statusError, refetch } = useApiQuery<{ success: boolean; status: RadiusStatus }>('/api/freeradius/status', {
         refetchInterval: 10000,
     });
-    const status = statusData?.status ?? null;
+    const status = statusData?.success === true ? statusData.status : null;
 
     const fetchStatus = useCallback(async () => {
         await refetch();
@@ -78,10 +78,10 @@ export default function FreeRADIUSStatusPage() {
                     addToast({ type: 'success', title: t('common.success'), description: msg.successText || data.message, duration: 2000 });
                     setTimeout(() => queryClient.invalidateQueries({ queryKey: statusQueryKey }), 2000);
                 } else {
-                    throw new Error(data.error || 'Action failed');
+                    throw new Error(data.error || 'تعذر تنفيذ العملية');
                 }
             } catch (error: unknown) {
-                addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'Failed to execute action' });
+                addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'تعذر تنفيذ العملية' });
             } finally {
                 setActionLoading(null);
             }
@@ -95,10 +95,10 @@ export default function FreeRADIUSStatusPage() {
                 addToast({ type: 'success', title: t('common.success'), description: data.message, duration: 3000 });
                 setTimeout(() => queryClient.invalidateQueries({ queryKey: statusQueryKey }), 1000);
             } else {
-                throw new Error(data.error || 'Cleanup failed');
+                throw new Error(data.error || 'تعذر تنظيف الجلسات');
             }
         } catch (error: unknown) {
-            addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'Failed to cleanup' });
+            addToast({ type: 'error', title: t('common.error'), description: (error instanceof Error ? error.message : String(error)) || 'تعذر تنظيف الجلسات' });
         } finally {
             setActionLoading(null);
         }
@@ -112,8 +112,10 @@ export default function FreeRADIUSStatusPage() {
         );
     }
 
+    if (statusError || !status) return <div dir="rtl" role="alert" className="ao-card p-4 space-y-3"><p>تعذر التحقق من حالة FreeRADIUS؛ لا يمكن تحديد حالة الخدمة الآن.</p><button type="button" onClick={() => void refetch()} className="rounded-lg border border-border px-4 py-2">إعادة المحاولة</button></div>;
+
     return (
-        <div className="space-y-6">
+        <div dir="rtl" className="space-y-6">
             {/* Header */}
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
@@ -139,9 +141,9 @@ export default function FreeRADIUSStatusPage() {
 
             {/* Status Card */}
             <div className="ao-card overflow-hidden">
-                <div className="p-6">
+                <div className="p-4 sm:p-6">
                     {/* Service Status */}
-                    <div className="flex items-center justify-between mb-8">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-8">
                         <div className="flex items-center gap-4">
                             <div className={`p-4 rounded-xl ${status?.running ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
                                 {status?.running ? (
@@ -158,7 +160,7 @@ export default function FreeRADIUSStatusPage() {
                                     {status?.running ? `${t('radius.pid')}: ${status.pid}` : t('radius.serviceStatus')}
                                 </p>
                                 {status?.version && (
-                                    <p className="text-xs text-primary mt-1">Version: {status.version}</p>
+                                    <p className="text-xs text-primary mt-1">الإصدار: {status.version}</p>
                                 )}
                             </div>
                         </div>
@@ -176,7 +178,7 @@ export default function FreeRADIUSStatusPage() {
                                     ) : (
                                         <AlertTriangle className="w-4 h-4" />
                                     )}
-                                    Cleanup Stale ({status?.staleSessions ?? 0})
+                                    تنظيف الجلسات العالقة ({status?.staleSessions ?? 0})
                                 </button>
                             )}
                             {status?.running ? (
@@ -227,16 +229,16 @@ export default function FreeRADIUSStatusPage() {
                     {status?.running && (
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                             {/* Uptime */}
-                            <div className="bg-muted/50 rounded-lg p-4">
+                            <div className="bg-muted/50 rounded-lg p-3 sm:p-4">
                                 <div className="flex items-center gap-2 mb-2">
                                     <Clock className="w-4 h-4 text-primary" />
                                     <span className="text-xs font-medium text-muted-foreground">{t('radius.uptime')}</span>
                                 </div>
-                                <p className="text-lg font-bold text-foreground">{status.uptime || 'N/A'}</p>
+                                <p className="text-lg font-bold text-foreground">{status.uptime || 'غير متاح'}</p>
                             </div>
 
                             {/* CPU */}
-                            <div className="bg-muted/50 rounded-lg p-4">
+                            <div className="bg-muted/50 rounded-lg p-3 sm:p-4">
                                 <div className="flex items-center gap-2 mb-2">
                                     <Cpu className="w-4 h-4 text-blue-500" />
                                     <span className="text-xs font-medium text-muted-foreground">{t('radius.cpuUsage')}</span>
@@ -251,27 +253,27 @@ export default function FreeRADIUSStatusPage() {
                             </div>
 
                             {/* Memory */}
-                            <div className="bg-muted/50 rounded-lg p-4">
+                            <div className="bg-muted/50 rounded-lg p-3 sm:p-4">
                                 <div className="flex items-center gap-2 mb-2">
                                     <HardDrive className="w-4 h-4 text-primary" />
                                     <span className="text-xs font-medium text-muted-foreground">{t('radius.memoryUsage')}</span>
                                 </div>
                                 <p className="text-lg font-bold text-foreground">{status.memoryMB?.toFixed(0) || '0'} MB</p>
-                                <p className="text-xs text-muted-foreground">{status.memory?.toFixed(1) || '0'}% of system</p>
+                                <p className="text-xs text-muted-foreground">{status.memory?.toFixed(1) || '0'}% من ذاكرة النظام</p>
                             </div>
 
                             {/* Active Connections */}
-                            <div className="bg-muted/50 rounded-lg p-4">
+                            <div className="bg-muted/50 rounded-lg p-3 sm:p-4">
                                 <div className="flex items-center gap-2 mb-2">
                                     <Activity className="w-4 h-4 text-green-500" />
                                     <span className="text-xs font-medium text-muted-foreground">{t('radius.activeConnections')}</span>
                                 </div>
                                 <p className="text-lg font-bold text-foreground">{status.activeConnections || 0}</p>
-                                <p className="text-xs text-muted-foreground">connections</p>
+                                <p className="text-xs text-muted-foreground">اتصال</p>
                                 {status.staleSessions > 0 && (
                                     <p className="text-xs text-amber-500 mt-1 flex items-center gap-1">
                                         <AlertTriangle className="w-3 h-3" />
-                                        {status.staleSessions} stale
+                                        {status.staleSessions} جلسة عالقة
                                     </p>
                                 )}
                             </div>
@@ -336,7 +338,7 @@ export default function FreeRADIUSStatusPage() {
                 </button>
                 {showDebugInfo && (
                   <div className="mt-3 p-3 bg-gray-800 border border-gray-600 rounded text-sm">
-                    <p className="mb-2 text-gray-400 text-xs">Debug mode feature coming soon. For now, run manually on your server:</p>
+                    <p className="mb-2 text-gray-400 text-xs">وضع التشخيص اليدوي يوقف الخدمة مؤقتًا؛ لا تستخدم الأمر على شبكة عاملة دون صيانة مخططة:</p>
                     <code className="block bg-gray-900 px-3 py-2 rounded text-green-600 dark:text-green-400 text-xs">systemctl stop freeradius &amp;&amp; freeradius -X</code>
                   </div>
                 )}
