@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useSession, signOut, SessionProvider } from 'next-auth/react';
 import { useQueryClient } from '@tanstack/react-query';
 import Image from 'next/image';
-import { LayoutDashboard, BookOpen, Users, Wrench, Wifi, Receipt, CreditCard, Wallet, Clock, MessageSquare, Settings, Menu, X, ChevronDown, ChevronLeft, Shield, LogOut, Router, AlertTriangle, Timer, Server, Bell, UserCheck, Gift, Globe, BarChart3, FileText, Activity, Cable, GitBranch, Mail, MessageCircle, Send, Inbox, TrendingDown, Landmark, Heart, Search, PanelRightClose, PanelRightOpen } from 'lucide-react';
+import { LayoutDashboard, BookOpen, Users, Wrench, Wifi, Receipt, CreditCard, Wallet, Clock, MessageSquare, Settings, Menu, X, ChevronDown, ChevronLeft, Shield, LogOut, Router, AlertTriangle, Timer, Server, Bell, UserCheck, Gift, Globe, BarChart3, FileText, Activity, SatelliteDish, GitBranch, Mail, MessageCircle, Send, Inbox, TrendingDown, Landmark, Heart, Search, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { apiAdmin, onUnauthorized } from '@/lib/api';
 import { useAppStore } from '@/lib/store';
@@ -283,14 +283,10 @@ const menuGroups: MenuGroup[] = [
         ],
       },
       {
-        titleKey: 'nav.fiberManagement',
-        icon: <Cable className="w-4 h-4" />,
+        titleKey: 'nav.starlinkManagement',
+        icon: <SatelliteDish className="w-4 h-4" />,
+        href: '/admin/network/starlink',
         requiredPermission: 'network.view',
-        children: [
-          { titleKey: 'nav.fiberCables', href: '/admin/network/fiber-cables', requiredPermission: 'network.view' },
-          { titleKey: 'nav.fiberCores', href: '/admin/network/fiber-cores', requiredPermission: 'network.view' },
-          { titleKey: 'nav.splicePoints', href: '/admin/network/splice-points', requiredPermission: 'network.view' },
-        ],
       },
     ],
   },
@@ -447,7 +443,7 @@ const NAV_TONE: Record<string, string> = {
   'nav.genieacs': 'ao-tone-emerald',
   'nav.freeradius': 'ao-tone-red',
   'nav.topology': 'ao-tone-sky',
-  'nav.fiberManagement': 'ao-tone-amber',
+  'nav.starlinkManagement': 'ao-tone-amber',
   'nav.tickets': 'ao-tone-amber',
   'nav.activityLogs': 'ao-tone-sky',
   'nav.management': 'ao-tone-violet',
