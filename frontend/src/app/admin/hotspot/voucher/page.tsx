@@ -2,6 +2,8 @@
 import { showSuccess, showError, showConfirm } from '@/lib/sweetalert';
 import { formatCurrency } from '@/lib/utils';
 import { useEffect, useState, useCallback } from "react"
+import Link from "next/link"
+import HotspotDisplayMode, { type HotspotView } from "@/components/hotspot/HotspotDisplayMode"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -64,6 +66,7 @@ interface VoucherEditResponse { updated: number }
 
 export default function HotspotVoucherPage() {
   const { t } = useTranslation()
+  const [view,setView] = useState<HotspotView>('table')
   const queryClient = useQueryClient()
   const [isGenerateDialogOpen, setIsGenerateDialogOpen] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -667,21 +670,27 @@ export default function HotspotVoucherPage() {
           </div>
         </div>
       )}
-      <div className="relative z-10 space-y-6">
+      <div dir="rtl" className="relative z-10 space-y-4 min-w-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="ao-card p-4 flex flex-col gap-3">
         <div>
-          <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">{t('hotspot.title')}</h1>
-          <p className="text-xs sm:text-sm text-muted-foreground mt-1">{t('hotspot.generateVoucher')}</p>
+          <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">إدارة المستخدمين والكروت</h1>
+          <p className="text-xs sm:text-sm text-muted-foreground mt-1">البحث والتصفية وإدارة كروت الهوتسبوت
         </div>
+        <nav aria-label="إدارة الهوتسبوت" className="flex flex-wrap gap-2 text-sm">
+          <span aria-current="page" className="rounded-lg bg-primary px-3 py-2 text-primary-foreground">المستخدمون والكروت</span>
+          <Link href="/admin/sessions/hotspot" className="rounded-lg border border-border px-3 py-2 hover:bg-muted">الجلسات</Link>
+          <Link href="/admin/hotspot/rekap-voucher" className="rounded-lg border border-border px-3 py-2 hover:bg-muted">ملخص الكروت</Link>
+        </nav>
         <div className="flex gap-1.5 flex-wrap">
           <Button variant="outline" size="sm" onClick={handleDownloadTemplate} className="h-7 text-[11px] px-2"><Download className="h-3 w-3 mr-1" />{t('nav.template')}</Button>
           <Button variant="outline" size="sm" onClick={handleExportExcel} className="h-7 text-[11px] px-2 border-success text-success hover:bg-success/10"><Download className="h-3 w-3 mr-1" />Excel</Button>
           <Button variant="outline" size="sm" onClick={handleExportPDFList} className="h-7 text-[11px] px-2 border-destructive text-destructive hover:bg-destructive/10"><Download className="h-3 w-3 mr-1" />PDF</Button>
-          <Button variant="outline" size="sm" onClick={handleExportVoucherCards} className="h-7 text-[11px] px-2 border-primary text-primary hover:bg-primary/10"><Printer className="h-3 w-3 mr-1" />Cards</Button>
+          <Button variant="outline" size="sm" onClick={handleExportVoucherCards} className="h-7 text-[11px] px-2 border-primary text-primary hover:bg-primary/10"><Printer className="h-3 w-3 mr-1" />طباعة الكروت</Button>
           <Button variant="outline" size="sm" onClick={() => setIsImportDialogOpen(true)} className="h-7 text-[11px] px-2"><Upload className="h-3 w-3 mr-1" />{t('common.import')}</Button>
+          <Button variant="outline" size="sm" onClick={() => { setFormData(prev => ({...prev, quantity: '1'})); setIsGenerateDialogOpen(true); }} className="h-7 text-[11px] px-2"><Plus className="h-3 w-3 me-1" />إضافة مستخدم واحد</Button>
           <Dialog open={isGenerateDialogOpen} onOpenChange={setIsGenerateDialogOpen} modal={false}>
-            <DialogTrigger asChild><Button size="sm" className="h-7 text-[11px] px-2"><Plus className="h-3 w-3 mr-1" />{t('hotspot.generateVoucher')}</Button></DialogTrigger>
+            <DialogTrigger asChild><Button size="sm" className="h-7 text-[11px] px-2"><Plus className="h-3 w-3 mr-1" />إضافة مجموعة</Button></DialogTrigger>
             <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
               <DialogHeader className="border-b pb-3">
                 <DialogTitle className="text-base font-semibold">{t('hotspot.generateVoucher')}</DialogTitle>
@@ -912,7 +921,7 @@ export default function HotspotVoucherPage() {
           <div className="relative col-span-2 sm:col-span-1">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
             <input type="text" placeholder={t('common.search')} value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-7 pr-6 py-1.5 text-xs bg-card border border-border rounded focus:outline-none focus:ring-4 focus:ring-primary/15 hover:border-primary/40" />
-            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="Tutup"><X className="h-3 w-3" /></button>}
+            {searchQuery && <button onClick={() => setSearchQuery('')} className="absolute right-1.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground" aria-label="إغلاق"><X className="h-3 w-3" /></button>}
           </div>
           <select value={filterProfile} onChange={(e) => setFilterProfile(e.target.value)} className="px-2 py-1.5 text-xs bg-muted border border-border rounded"><option value="">{t('common.all')} {t('nav.profiles')}</option><option value="all">{t('common.all')} {t('nav.profiles')}</option>{profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
           <select value={filterRouter} onChange={(e) => setFilterRouter(e.target.value)} className="px-2 py-1.5 text-xs bg-muted border border-border rounded"><option value="">{t('common.all')} {t('nav.routers')}</option><option value="all">{t('common.all')} {t('nav.routers')}</option>{routers.map(r => <option key={r.id} value={r.id}>{r.name}</option>)}</select>
@@ -925,7 +934,7 @@ export default function HotspotVoucherPage() {
       {/* Vouchers Table */}
       <div className="ao-card overflow-hidden">
         <div className="px-3 py-2 border-b border-border flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium">{t('nav.voucher')} ({vouchers.length})</span>
+          <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-medium">الكروت في الصفحة ({vouchers.length})</span><HotspotDisplayMode value={view} onChange={setView} /></div>
           <div className="flex gap-1 flex-wrap">
             {selectedVouchers.length > 0 && (
               <>
@@ -942,7 +951,7 @@ export default function HotspotVoucherPage() {
         </div>
 
         {/* Mobile Card View */}
-        <div className="block md:hidden space-y-3 p-3">
+        <div hidden={view!=='cards'} className="space-y-3 p-3">
           {vouchers.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground"><Ticket className="w-8 h-8 mx-auto mb-2 opacity-40" /><p className="text-xs">{t('table.noResults')}</p></div>
           ) : (
@@ -965,8 +974,8 @@ export default function HotspotVoucherPage() {
                     {v.status === 'WAITING' && <Badge className="text-[11px] px-1.5 py-0.5 bg-warning/10 text-warning">{t('hotspot.waiting')}</Badge>}
                     {v.status === 'ACTIVE' && <Badge className="text-[11px] px-1.5 py-0.5 bg-success/10 text-success">{t('hotspot.active')}</Badge>}
                     {v.status === 'EXPIRED' && <Badge className="text-[11px] px-1.5 py-0.5 bg-destructive/10 text-destructive">{t('hotspot.expired')}</Badge>}
-                    <button onClick={() => openEditSingle(v)} className="p-2 text-primary hover:bg-primary/10 rounded" title="Edit Voucher"><Pencil className="h-4 w-4" /></button>
-                    <button onClick={() => handleDeleteVoucher(v.id, v.code)} className="p-2 text-destructive hover:bg-destructive/10 rounded" title="Hapus Voucher">
+                    <button onClick={() => openEditSingle(v)} className="p-2 text-primary hover:bg-primary/10 rounded" title="تعديل الكرت"><Pencil className="h-4 w-4" /></button>
+                    <button onClick={() => handleDeleteVoucher(v.id, v.code)} className="p-2 text-destructive hover:bg-destructive/10 rounded" title="حذف الكرت">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -1022,49 +1031,53 @@ export default function HotspotVoucherPage() {
         </div>
 
         {/* Desktop Table View */}
-        <div className="hidden md:block overflow-x-auto">
-          <Table>
+        <div hidden={view!=='table'} className="min-w-0">
+          <Table dir="rtl" className="min-w-[1080px] [&_th]:border-e [&_td]:border-e [&_th]:border-border [&_td]:border-border [&_th]:text-start">
             <TableHeader>
               <TableRow>
                 <TableHead className="w-8 py-2"><input type="checkbox" checked={selectedVouchers.length > 0 && selectedVouchers.length === vouchers.filter(v => v.status === 'WAITING').length} onChange={handleSelectAll} className="rounded border-border w-3 h-3" /></TableHead>
-                <TableHead className="text-[11px] py-2">{t('hotspot.code')}</TableHead>
-                <TableHead className="text-[11px] py-2 hidden sm:table-cell">{t('hotspot.profile')}</TableHead>
-                <TableHead className="text-[11px] py-2 hidden md:table-cell">{t('nav.router')}</TableHead>
-                <TableHead className="text-[11px] py-2 hidden lg:table-cell">{t('nav.agent')}</TableHead>
-                <TableHead className="text-[11px] py-2 hidden xl:table-cell">{t('hotspot.batch')}</TableHead>
+                <TableHead className="text-[11px] py-2">#</TableHead>
+                <TableHead className="text-[11px] py-2">المستخدم</TableHead>
+                <TableHead className="text-[11px] py-2">المرور</TableHead>
+                <TableHead className="text-[11px] py-2">{t('hotspot.profile')}</TableHead>
+                <TableHead className="text-[11px] py-2">{t('nav.router')}</TableHead>
+                <TableHead className="text-[11px] py-2">{t('nav.agent')}</TableHead>
+                <TableHead className="text-[11px] py-2">{t('hotspot.batch')}</TableHead>
                 <TableHead className="text-[11px] py-2">{t('hotspot.price')}</TableHead>
                 <TableHead className="text-[11px] py-2">{t('common.status')}</TableHead>
-                <TableHead className="text-[11px] py-2 hidden lg:table-cell">{t('hotspot.generated')}</TableHead>
-                <TableHead className="text-[11px] py-2 hidden sm:table-cell">{t('hotspot.firstLogin')}</TableHead>
-                <TableHead className="text-[11px] py-2 hidden md:table-cell">{t('hotspot.validUntil')}</TableHead>
+                <TableHead className="text-[11px] py-2">{t('hotspot.generated')}</TableHead>
+                <TableHead className="text-[11px] py-2">{t('hotspot.firstLogin')}</TableHead>
+                <TableHead className="text-[11px] py-2">{t('hotspot.validUntil')}</TableHead>
                 <TableHead className="text-[11px] py-2 text-right"></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {vouchers.length === 0 ? (
-                <TableRow><TableCell colSpan={12} className="text-center py-8 text-muted-foreground text-xs">{t('table.noResults')}</TableCell></TableRow>
+                <TableRow><TableCell colSpan={14} className="text-center py-8 text-muted-foreground text-xs">{t('table.noResults')}</TableCell></TableRow>
               ) : (
-                vouchers.map((v) => (
+                vouchers.map((v,index) => (
                   <TableRow key={v.id}>
                     <TableCell className="py-1.5">{v.status === 'WAITING' && <input type="checkbox" checked={selectedVouchers.includes(v.id)} onChange={() => handleSelectVoucher(v.id)} className="rounded border-border w-3 h-3" />}</TableCell>
-                    <TableCell className="py-1.5 font-mono font-bold text-xs">{v.code}{v.password && v.voucherType === 'different' && <div className="text-[11px] text-muted-foreground font-normal">P: {v.password}</div>}</TableCell>
-                    <TableCell className="py-1.5 text-xs hidden sm:table-cell">{v.profile.name}</TableCell>
-                    <TableCell className="py-1.5 hidden md:table-cell">{v.router ? <Badge variant="outline" className="text-[11px] px-1">{v.router.shortname || v.router.name}</Badge> : <span className="text-[11px] text-muted-foreground">Global</span>}</TableCell>
-                    <TableCell className="py-1.5 hidden lg:table-cell">{v.agent ? <Badge variant="secondary" className="text-[11px] px-1">{v.agent.name}</Badge> : <span className="text-[11px] text-muted-foreground">-</span>}</TableCell>
-                    <TableCell className="py-1.5 hidden xl:table-cell"><span className="text-[11px] font-mono text-muted-foreground">{v.batchCode || 'N/A'}</span></TableCell>
+                    <TableCell className="py-1.5 text-xs tabular-nums">{(currentPage-1)*pageSize+index+1}</TableCell>
+                    <TableCell className="py-1.5 font-mono font-bold text-xs"><bdi>{v.code}</bdi></TableCell>
+                    <TableCell className="py-1.5 font-mono text-xs"><bdi>{v.password && v.voucherType === 'different' ? v.password : '—'}</bdi></TableCell>
+                    <TableCell className="py-1.5 text-xs">{v.profile.name}</TableCell>
+                    <TableCell className="py-1.5">{v.router ? <Badge variant="outline" className="text-[11px] px-1">{v.router.shortname || v.router.name}</Badge> : <span className="text-[11px] text-muted-foreground">Global</span>}</TableCell>
+                    <TableCell className="py-1.5">{v.agent ? <Badge variant="secondary" className="text-[11px] px-1">{v.agent.name}</Badge> : <span className="text-[11px] text-muted-foreground">-</span>}</TableCell>
+                    <TableCell className="py-1.5"><span className="text-[11px] font-mono text-muted-foreground">{v.batchCode || 'N/A'}</span></TableCell>
                     <TableCell className="py-1.5 text-xs font-medium">{formatCurrency(v.profile.sellingPrice)}</TableCell>
                     <TableCell className="py-1.5">
                       {v.status === 'WAITING' && <Badge className="text-[11px] px-1 bg-warning/10 text-warning">{t('hotspot.waiting')}</Badge>}
                       {v.status === 'ACTIVE' && <Badge className="text-[11px] px-1 bg-success/10 text-success">{t('hotspot.active')}</Badge>}
                       {v.status === 'EXPIRED' && <Badge className="text-[11px] px-1 bg-destructive/10 text-destructive">{t('hotspot.expired')}</Badge>}
                     </TableCell>
-                    <TableCell className="py-1.5 text-[11px] hidden lg:table-cell">{v.createdAt ? <div><div>{formatLocal(v.createdAt, 'dd/MM/yyyy')}</div><div className="text-muted-foreground">{formatLocal(v.createdAt, 'HH:mm:ss')}</div></div> : <span className="text-muted-foreground">-</span>}</TableCell>
-                    <TableCell className="py-1.5 text-[11px] hidden sm:table-cell">{v.firstLoginAt ? <div><div>{formatLocal(v.firstLoginAt, 'dd/MM/yyyy')}</div><div className="text-muted-foreground">{formatLocal(v.firstLoginAt, 'HH:mm:ss')}</div></div> : <span className="text-muted-foreground italic">-</span>}</TableCell>
-                    <TableCell className="py-1.5 text-[11px] hidden md:table-cell">{v.expiresAt ? <div><div>{formatLocal(v.expiresAt, 'dd MMM yyyy HH:mm')}</div>{v.status === 'ACTIVE' && <div className="text-primary font-medium">{timeLeft(v.expiresAt)}</div>}</div> : <span className="text-muted-foreground">-</span>}</TableCell>
+                    <TableCell className="py-1.5 text-[11px]">{v.createdAt ? <div><div>{formatLocal(v.createdAt, 'dd/MM/yyyy')}</div><div className="text-muted-foreground">{formatLocal(v.createdAt, 'HH:mm:ss')}</div></div> : <span className="text-muted-foreground">-</span>}</TableCell>
+                    <TableCell className="py-1.5 text-[11px]">{v.firstLoginAt ? <div><div>{formatLocal(v.firstLoginAt, 'dd/MM/yyyy')}</div><div className="text-muted-foreground">{formatLocal(v.firstLoginAt, 'HH:mm:ss')}</div></div> : <span className="text-muted-foreground italic">-</span>}</TableCell>
+                    <TableCell className="py-1.5 text-[11px]">{v.expiresAt ? <div><div>{formatLocal(v.expiresAt, 'dd MMM yyyy HH:mm')}</div>{v.status === 'ACTIVE' && <div className="text-primary font-medium">{timeLeft(v.expiresAt)}</div>}</div> : <span className="text-muted-foreground">-</span>}</TableCell>
                     <TableCell className="py-1.5 text-right">
                       <div className="flex items-center justify-end gap-0.5">
-                        <button onClick={() => openEditSingle(v)} className="p-1 text-primary hover:bg-primary/10 rounded" title="Edit Voucher"><Pencil className="h-3 w-3" /></button>
-                        <button onClick={() => handleDeleteVoucher(v.id, v.code)} className="p-1 text-destructive hover:bg-destructive/10 rounded" title="Hapus Voucher"><Trash2 className="h-3 w-3" /></button>
+                        <button onClick={() => openEditSingle(v)} className="p-1 text-primary hover:bg-primary/10 rounded" title="تعديل الكرت"><Pencil className="h-3 w-3" /></button>
+                        <button onClick={() => handleDeleteVoucher(v.id, v.code)} className="p-1 text-destructive hover:bg-destructive/10 rounded" title="حذف الكرت"><Trash2 className="h-3 w-3" /></button>
                       </div>
                     </TableCell>
                   </TableRow>

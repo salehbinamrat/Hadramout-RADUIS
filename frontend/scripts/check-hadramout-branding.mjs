@@ -2396,3 +2396,15 @@ test('visual voucher preview reflects three login modes without modifying existi
  const page=read('frontend/src/app/admin/hotspot/template/page.tsx');
  assert.ok(page.includes('القوالب الجاهزة'));assert.ok(page.includes('اختر نموذجًا جاهزًا'));
 });
+
+
+test('reference hotspot pages keep existing actions and expose mobile table/card views',()=>{
+ const profile=read('frontend/src/app/admin/hotspot/profile/page.tsx');
+ const voucher=read('frontend/src/app/admin/hotspot/voucher/page.tsx');
+ for(const page of [profile,voucher])for(const term of ["useState<HotspotView>('table')","hidden={view!=='cards'}","hidden={view!=='table'}","<HotspotDisplayMode value={view} onChange={setView}","dir=\"rtl\""])assert.ok(page.includes(term),term);
+ for(const term of ['إدارة الباقات ({profiles.length})','/admin/hotspot/template#voucher-visual-editor','handleSyncAll','handleEdit(profile)','formatDuration(profile.usageDuration, profile.usageDurationUnit)'])assert.ok(profile.includes(term),term);
+ for(const term of ['إدارة المستخدمين والكروت','إضافة مستخدم واحد','إضافة مجموعة','handleGenerate','handleSelectAll','colSpan={14}','(currentPage-1)*pageSize+index+1',"v.voucherType === 'different'","/admin/sessions/hotspot"])assert.ok(voucher.includes(term),term);
+ const editor=read('frontend/src/components/hotspot/VoucherVisualEditor.tsx');assert.ok(editor.includes('id="voucher-visual-editor"'));assert.ok(editor.includes("window.location.hash==='#voucher-visual-editor'"));
+ const mode=read('frontend/src/components/hotspot/HotspotDisplayMode.tsx');assert.ok(mode.includes('aria-pressed'));assert.ok(mode.includes('بطاقات'));assert.ok(mode.includes('جدول'));
+ const agent=read('frontend/src/app/admin/hotspot/agent/page.tsx');assert.ok(agent.includes('إدارة الموزعين'));assert.ok(agent.includes('/admin/hotspot/agent-report'));
+});

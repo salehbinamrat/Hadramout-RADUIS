@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { showSuccess, showError, showConfirm } from '@/lib/sweetalert';
 import { Plus, Pencil, Trash2, Users, TrendingUp, Calendar, Eye, Wallet, DollarSign, RefreshCw } from 'lucide-react';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -305,18 +306,19 @@ export default function AgentPage() {
   }
 
   return (
-    <div className="bg-background relative">
-      <div className="relative z-10 space-y-6">
+    <div dir="rtl" className="bg-background relative min-w-0">
+      <div className="relative z-10 space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="ao-card p-4 flex flex-col gap-3">
           <div>
             <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground flex items-center gap-3 tracking-tight">
               <span aria-hidden className="ao-gradient-primary hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:inline-flex"><Users className="h-5 w-5" /></span>
-              {t('agent.title')}
+              إدارة الموزعين
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground mt-1">{t('agent.subtitle')}</p>
           </div>
-          <div className="flex gap-2">
+          <nav aria-label="إدارة التوزيع والمبيعات" className="flex flex-wrap gap-2 text-sm"><span aria-current="page" className="rounded-lg bg-primary text-primary-foreground px-3 py-2">الموزعون</span><Link href="/admin/hotspot/agent-report" className="rounded-lg border border-border px-3 py-2 hover:bg-muted">تقارير الموزعين</Link><Link href="/admin/hotspot/rekap-voucher" className="rounded-lg border border-border px-3 py-2 hover:bg-muted">ملخص الكروت</Link></nav>
+          <div className="flex flex-wrap gap-2">
             {selectedAgents.length > 0 && (
               <>
                 <button
@@ -324,21 +326,21 @@ export default function AgentPage() {
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs ao-gradient-primary text-white rounded-xl hover:brightness-110"
                 >
                   <Users className="w-3.5 h-3.5" />
-                  Set Status ({selectedAgents.length})
+                  تغيير الحالة ({selectedAgents.length})
                 </button>
                 <button
                   onClick={() => setBulkDeleteOpen(true)}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-destructive text-destructive-foreground rounded-md hover:bg-destructive/90"
                 >
                   <Trash2 className="w-3.5 h-3.5" />
-                  Delete ({selectedAgents.length})
+                  حذف ({selectedAgents.length})
                 </button>
               </>
             )}
             <button
               onClick={() => refetchAgents()}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-card border border-border rounded-md hover:bg-muted"
-              title="Perbarui Data"
+              title="تحديث البيانات"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
