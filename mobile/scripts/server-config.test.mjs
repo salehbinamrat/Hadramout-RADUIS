@@ -37,3 +37,24 @@ test('APK workflow gates publication after every matrix build and uses validated
   assert.match(workflow, /sha256sum -c/);
   assert.doesNotMatch(workflow, /radius\.salfa\.my\.id|github\.event_name == 'push' \|\| inputs\.release/);
 });
+
+
+test('every native app adopts shared Arabic locale, RTL identity and unconfigured-server gate', () => {
+  for (const role of ['admin', 'customer', 'agent', 'collector', 'technician']) {
+    const read = p => readFileSync(new URL('../' + role + '_app/' + p, import.meta.url), 'utf8');
+    const main = read('lib/main.dart');
+    const manifest = read('android/app/src/main/AndroidManifest.xml');
+    const auth = read('lib/features/auth/auth_provider.dart');
+    const splash = read('lib/features/splash/splash_screen.dart');
+    for (const term of ['locale: hadramoutLocale', 'supportedLocales: hadramoutSupportedLocales', 'localizationsDelegates: hadramoutLocalizationDelegates', "initializeDateFormatting('ar', null)"]) {
+      assert.ok(main.includes(term), role + ': ' + term);
+    }
+    assert.match(manifest, /android:label="حضرموت راديوس - [^"]+"/);
+    assert.match(manifest, /android:supportsRtl="true"/);
+    assert.match(splash, /حضرموت راديوس/);
+    assert.doesNotMatch(splash, /Powered by Salfanet Radius/);
+    assert.match(auth, /if \(!hadramoutServerConfigured\(ApiClient\.instance\.baseUrl\)\)/);
+    assert.match(read('android/app/build.gradle.kts'), /applicationId = "id\.my\.salfa\.[a-z_]+"/);
+    assert.match(read('pubspec.yaml'), /intl: '>=0\.19\.0 <0\.21\.0'/);
+  }
+});
