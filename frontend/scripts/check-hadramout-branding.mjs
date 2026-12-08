@@ -2424,3 +2424,16 @@ test('reference layout uses real card statistics and primary package columns in 
  assert.ok(fields.every((c,i)=>table.includes(c)&&(!i||table.indexOf(c)>table.indexOf(fields[i-1]))));
  assert.ok(read('.github/workflows/check-web.yml').includes('node frontend/scripts/check-source-syntax.mjs'));
 });
+
+
+test('admin payment proofs validate the exact filter and employee page retains roles', async()=>{
+ const {validAdminPaymentProofs}=await import('../src/lib/admin-payment-proof-display.ts');
+ const row={id:'p',invoice_id:'i',invoice_number:'INV',amount:500,status:'pending',reject_reason:null,reviewed_at:null,proof_image:'/uploads/p.png',submitted_at:'2026-12-08',fullname:'Fixture',username:'u',phone:'',collector_name:'',collector_username:''};
+ assert.equal(validAdminPaymentProofs([row],'pending'),true);
+ assert.equal(validAdminPaymentProofs([],'approved'),true);
+ for(const bad of [null,[row,row],[{...row,amount:'500'}],[{...row,status:'approved'}],[{...row,collector_name:null}]])assert.equal(validAdminPaymentProofs(bad,'pending'),false);
+ const page=read('frontend/src/app/admin/payment-proofs/page.tsx');
+ for(const term of ['gate.current(request)','gate.invalidate()','result?.filter === filter','actionLock.current','response?.success !== true','await fetchProofs(filter)','مراجعة إثباتات التحويل','لا يمكن التأكد من حالة القائمة'])assert.ok(page.includes(term),term);
+ const employees=read('frontend/src/app/admin/kepegawaian/karyawan/page.tsx');
+ for(const term of ['إدارة الموظفين','PERMISSIONS.ATTENDANCE_MANAGE','TECHNICIAN','COLLECTOR','OFFICE','loadError ? null','خلال الوردية فقط'])assert.ok(employees.includes(term),term);
+});
