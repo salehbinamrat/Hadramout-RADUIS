@@ -2365,3 +2365,34 @@ test('Suwayri default tracking location, Arabic admin labels and compatible vouc
  const radius=read('frontend/src/app/admin/freeradius/status/page.tsx');
  assert.ok(radius.includes('if (statusError || !status)'));
 });
+
+test('visual voucher editor physical geometry and bounded local image preview', async()=>{
+ const {normalizeCardSize,constrainElement,moveCardElement,sampleCardElement,acceptableCardImage,cardImageDimensionsAllowed}=await import('../src/lib/voucher-visual-layout.ts');
+ const size={width:60,height:35};
+ assert.deepEqual(normalizeCardSize({width:NaN,height:999}),{width:60,height:297});
+ const e=sampleCardElement('username','fixture',size);
+ assert.equal(e.text,'USER1234');
+ const moved=moveCardElement(e,size,100,50,600,350);
+ assert.equal(moved.x,13);assert.equal(moved.y,8);
+ const outside=moveCardElement(e,size,10000,10000,600,350);
+ assert.equal(outside.x+outside.width,60);assert.equal(outside.y+outside.height,35);
+ assert.equal(constrainElement({...e,color:'url(x)',fontPt:NaN,x:-5},size).color,'#000000');
+ assert.equal(acceptableCardImage({type:'image/png',size:1024}),true);
+ assert.equal(acceptableCardImage({type:'image/svg+xml',size:1024}),false);
+ assert.equal(acceptableCardImage({type:'image/png',size:5242881}),false);
+ assert.equal(cardImageDimensionsAllowed(4000,4000),true);
+ assert.equal(cardImageDimensionsAllowed(8192,8192),false);
+ const page=read('frontend/src/app/admin/hotspot/template/page.tsx');
+ assert.ok(page.includes('<VoucherVisualEditor />'));
+ const editor=read('frontend/src/components/hotspot/VoucherVisualEditor.tsx');
+ for(const term of ['URL.createObjectURL(file)','URL.revokeObjectURL','probe.decode()','imageGeneration.current','setPointerCapture','moveCardElement','onPointerCancel','onLostPointerCapture','dir="rtl"','لا تحفظ القوالب'])assert.ok(editor.includes(term),term);
+ assert.ok(!editor.includes('apiAdmin('));assert.ok(!editor.includes('dangerouslySetInnerHTML'));
+});
+
+
+test('visual voucher preview reflects three login modes without modifying existing templates',()=>{
+ const editor=read('frontend/src/components/hotspot/VoucherVisualEditor.tsx');
+ for(const term of ['value="username-only"','value="same"','value="different"',"previewMode!=='username-only'||e.field!=='password'","item.field==='password'&&previewMode==='same'?'USER1234':item.text"])assert.ok(editor.includes(term),term);
+ const page=read('frontend/src/app/admin/hotspot/template/page.tsx');
+ assert.ok(page.includes('القوالب الجاهزة'));assert.ok(page.includes('اختر نموذجًا جاهزًا'));
+});
