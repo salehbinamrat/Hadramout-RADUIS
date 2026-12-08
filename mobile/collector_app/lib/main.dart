@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show hadramoutLocale, hadramoutSupportedLocales, hadramoutLocalizationDelegates;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
@@ -18,6 +19,7 @@ import 'features/splash/splash_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
+  await initializeDateFormatting('ar', null);
   final themeController = ThemeController();
   await themeController.restore();
   await PushService.instance.initialize();
@@ -39,7 +41,10 @@ class CollectorApp extends StatelessWidget {
       ],
       child: Consumer<ThemeController>(
         builder: (context, theme, _) => MaterialApp(
-          title: 'Salfanet Kolektor',
+          title: 'حضرموت راديوس - المحصل',
+          locale: hadramoutLocale,
+          supportedLocales: hadramoutSupportedLocales,
+          localizationsDelegates: hadramoutLocalizationDelegates,
           navigatorKey: PushService.instance.navigatorKey,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,

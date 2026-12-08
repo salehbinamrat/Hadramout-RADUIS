@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show hadramoutServerConfigured;
 
 import '../../core/push/push_service.dart';
 import '../../core/api/api_client.dart';
@@ -18,6 +19,11 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> bootstrap() async {
     await ApiClient.instance.init();
+    if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) {
+      status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return;
+    }
     final ok = await _fetchSession();
     status = ok ? AuthStatus.authenticated : AuthStatus.unauthenticated;
     notifyListeners();
@@ -65,7 +71,7 @@ class AuthProvider extends ChangeNotifier {
 
       await ApiClient.instance.signInWithPassword(username, password);
       final ok = await _fetchSession();
-      if (!ok) throw ApiException('Login gagal, sesi tidak ditemukan.');
+      if (!ok) throw ApiException('فشل تسجيل الدخول؛ لم تُعثر على جلسة صالحة.');
       status = AuthStatus.authenticated;
       PushService.instance.onSignedIn();
       return true;
@@ -84,14 +90,14 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<void> verifyTwoFactor(String code) async {
-    if (pendingTfaToken == null) throw ApiException('Sesi login tidak valid, ulangi login.');
+    if (pendingTfaToken == null) throw ApiException('جلسة تسجيل الدخول غير صالحة. أعد تسجيل الدخول.');
     loading = true;
     error = null;
     notifyListeners();
     try {
       await ApiClient.instance.signInWithTwoFactor(pendingTfaToken!, code);
       final ok = await _fetchSession();
-      if (!ok) throw ApiException('Verifikasi gagal, sesi tidak ditemukan.');
+      if (!ok) throw ApiException('فشل التحقق؛ لم تُعثر على جلسة صالحة.');
       pendingTfaToken = null;
       status = AuthStatus.authenticated;
       PushService.instance.onSignedIn();

@@ -21,7 +21,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK"/>
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <application
-        android:label="Salfanet Admin"
+        android:label="حضرموت راديوس - الإدارة"
+        android:supportsRtl="true"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -58,7 +59,7 @@
         <service
             android:name=".qris.QrisNotificationListener"
             android:exported="false"
-            android:label="Kasir QRIS Salfanet"
+            android:label="أمين صندوق QRIS - حضرموت راديوس"
             android:foregroundServiceType="specialUse"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <property

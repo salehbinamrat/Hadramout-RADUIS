@@ -105,12 +105,12 @@ class ApiClient {
       if (e.type == DioExceptionType.connectionTimeout ||
           e.type == DioExceptionType.receiveTimeout ||
           e.type == DioExceptionType.sendTimeout) {
-        throw ApiException('Koneksi ke server timeout. Periksa jaringan Anda.');
+        throw ApiException('انتهت مهلة الاتصال بالخادم. تحقق من الشبكة.');
       }
       if (e.type == DioExceptionType.connectionError) {
-        throw ApiException('Tidak dapat terhubung ke server. Periksa koneksi internet Anda.');
+        throw ApiException('تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت.');
       }
-      throw ApiException('Terjadi kesalahan jaringan.');
+      throw ApiException('حدث خطأ في الاتصال بالشبكة.');
     }
   }
 
@@ -122,7 +122,7 @@ class ApiClient {
     final data = res.data;
     if (data is Map<String, dynamic>) {
       if (res.statusCode != null && res.statusCode! >= 400) {
-        final message = (data['error'] ?? data['message'] ?? 'Terjadi kesalahan (${res.statusCode})').toString();
+        final message = (data['error'] ?? data['message'] ?? 'حدث خطأ (${res.statusCode})').toString();
         // Gateway failures carry the gateway's own reason in "details";
         // without it the customer only sees "Failed to create ... payment".
         final details = data['details'];
@@ -138,7 +138,7 @@ class ApiClient {
     }
 
     if (res.statusCode != null && res.statusCode! >= 400) {
-      throw ApiException('Terjadi kesalahan (${res.statusCode})', statusCode: res.statusCode);
+      throw ApiException('حدث خطأ (${res.statusCode})', statusCode: res.statusCode);
     }
     return {};
   }

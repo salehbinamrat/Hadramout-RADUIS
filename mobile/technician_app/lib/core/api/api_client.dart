@@ -91,7 +91,7 @@ class ApiClient {
       return Map<String, dynamic>.from(data['user'] as Map? ?? const {});
     }
     final msg = data is Map ? data['error']?.toString() : null;
-    throw ApiException(msg ?? 'Login gagal (${res.statusCode}).', statusCode: res.statusCode);
+    throw ApiException(msg ?? 'فشل تسجيل الدخول (${res.statusCode}).', statusCode: res.statusCode);
   }
 
   /// GET /api/technician/auth/session — null when the cookie is absent or expired.
@@ -145,9 +145,9 @@ class ApiClient {
     try {
       final res = await _dio.get<List<int>>(path, options: Options(responseType: ResponseType.bytes));
       if (res.statusCode == 200 && res.data != null) return res.data!;
-      throw ApiException('Gagal mengambil file (${res.statusCode}).');
+      throw ApiException('تعذر جلب الملف (${res.statusCode}).');
     } on DioException {
-      throw ApiException('Tidak dapat terhubung ke server.');
+      throw ApiException('تعذر الاتصال بالخادم.');
     }
   }
 
@@ -157,7 +157,7 @@ class ApiClient {
       final m = data['error'] ?? data['message'];
       if (m != null) return m.toString();
     }
-    return 'Permintaan gagal (${res.statusCode}).';
+    return 'فشل الطلب (${res.statusCode}).';
   }
 
   Future<dynamic> _run(Future<Response> Function() request) async {
@@ -165,10 +165,10 @@ class ApiClient {
       final res = await request();
       if (res.statusCode == 401) {
         onUnauthorized?.call();
-        throw ApiException('Sesi berakhir, silakan masuk kembali.', statusCode: 401);
+        throw ApiException('انتهت الجلسة. سجّل الدخول مجددًا.', statusCode: 401);
       }
       if (res.statusCode == 429) {
-        throw ApiException('Terlalu banyak permintaan. Coba lagi sebentar lagi.', statusCode: 429);
+        throw ApiException('طلبات كثيرة. حاول مجددًا بعد قليل.', statusCode: 429);
       }
       if (res.statusCode != null && res.statusCode! >= 400) {
         throw ApiException(_errorMessage(res), statusCode: res.statusCode);
@@ -176,7 +176,7 @@ class ApiClient {
       return res.data;
     } on DioException catch (e) {
       if (e.error is ApiException) rethrow;
-      throw ApiException('Tidak dapat terhubung ke server. Periksa jaringan atau alamat server.');
+      throw ApiException('تعذر الاتصال بالخادم. تحقق من الشبكة أو عنوان الخادم.');
     }
   }
 }

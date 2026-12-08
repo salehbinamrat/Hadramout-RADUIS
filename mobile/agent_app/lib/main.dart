@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show hadramoutLocale, hadramoutSupportedLocales, hadramoutLocalizationDelegates;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
@@ -16,6 +17,7 @@ import 'features/splash/splash_screen.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
+  await initializeDateFormatting('ar', null);
   final themeController = ThemeController();
   await themeController.restore();
   await PushService.instance.initialize();
@@ -36,7 +38,10 @@ class AgentApp extends StatelessWidget {
       child: Consumer<ThemeController>(
         builder: (context, theme, _) => MaterialApp(
           navigatorKey: PushService.instance.navigatorKey,
-          title: 'Salfanet Agen',
+          title: 'حضرموت راديوس - الموزع',
+          locale: hadramoutLocale,
+          supportedLocales: hadramoutSupportedLocales,
+          localizationsDelegates: hadramoutLocalizationDelegates,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.light,
           darkTheme: AppTheme.dark,

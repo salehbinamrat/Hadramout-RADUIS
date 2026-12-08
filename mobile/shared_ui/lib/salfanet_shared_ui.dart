@@ -16,3 +16,5 @@ export 'src/skeleton.dart';
 export 'src/tokens.dart';
 
 export 'src/hadramout_auth.dart';
+
+export 'src/hadramout_locale.dart';

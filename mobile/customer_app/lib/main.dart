@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show hadramoutLocale, hadramoutSupportedLocales, hadramoutLocalizationDelegates;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
@@ -29,6 +30,7 @@ import 'features/wifi/wifi_provider.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('id_ID', null);
+  await initializeDateFormatting('ar', null);
   await ApiClient.instance.restoreSavedBaseUrl();
   await PushService.instance.initialize();
   runApp(const CustomerApp());
@@ -58,7 +60,10 @@ class CustomerApp extends StatelessWidget {
       ],
       child: Consumer<ThemeController>(
         builder: (context, themeCtl, _) => MaterialApp(
-          title: 'Salfanet Customer',
+          title: 'حضرموت راديوس - المشترك',
+          locale: hadramoutLocale,
+          supportedLocales: hadramoutSupportedLocales,
+          localizationsDelegates: hadramoutLocalizationDelegates,
           debugShowCheckedModeBanner: false,
           navigatorKey: PushService.instance.navigatorKey,
           theme: AppTheme.light(),
