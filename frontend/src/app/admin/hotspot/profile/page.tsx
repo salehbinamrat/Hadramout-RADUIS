@@ -1,5 +1,7 @@
 "use client"
 
+import Link from 'next/link';
+import HotspotDisplayMode, { type HotspotView } from '@/components/hotspot/HotspotDisplayMode';
 import { useState } from "react"
 import { Plus, Loader2, Trash2, Edit, Ticket, RefreshCw, ChevronDown, ChevronRight, UploadCloud, Wifi } from "lucide-react"
 import { useTranslation } from '@/hooks/useTranslation'
@@ -40,6 +42,7 @@ interface HotspotProfile {
 
 export default function HotspotProfilePage() {
   const { t } = useTranslation()
+  const [view,setView] = useState<HotspotView>('table')
   const queryClient = useQueryClient()
   const [isDialogOpen, setIsDialogOpen] = useState(false)
   const [editingProfile, setEditingProfile] = useState<HotspotProfile | null>(null)
@@ -358,22 +361,25 @@ export default function HotspotProfilePage() {
   }
 
   return (
-    <div className="bg-background relative">
-      <div className="relative z-10 space-y-6">
+    <div dir="rtl" className="bg-background relative min-w-0">
+      <div className="relative z-10 space-y-4 min-w-0">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="ao-card p-4 flex flex-col gap-3">
           <div>
             <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground flex items-center gap-3 tracking-tight">
               <span aria-hidden className="ao-gradient-primary hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:inline-flex"><Ticket className="h-5 w-5" /></span>
-              {t('hotspot.profiles')}
+              إدارة الباقات ({profiles.length})
             </h1>
-            <p className="text-xs sm:text-sm text-muted-foreground mt-1">{t('hotspot.profilesSubtitle')}</p>
+            <p className="text-xs sm:text-sm text-muted-foreground mt-1">الباقات، حدود الرصيد، وقوالب الكروت</p>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <HotspotDisplayMode value={view} onChange={setView} />
+            <Link href="/admin/hotspot/template" className="rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium text-foreground hover:bg-muted">القوالب</Link>
+            <Link href="/admin/hotspot/template#voucher-visual-editor" className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">تصميم قالب</Link>
             <button
               onClick={() => queryClient.invalidateQueries({ queryKey: buildQueryKey('/api/hotspot/profiles') })}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-card border border-border rounded-md hover:bg-muted"
-              title="Perbarui Data"
+              title="تحديث البيانات"
             >
               <RefreshCw className="w-3.5 h-3.5" />
             </button>
@@ -381,7 +387,7 @@ export default function HotspotProfilePage() {
               onClick={handleSyncAll}
               disabled={syncing || profiles.length === 0}
               className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-card border border-border rounded-md hover:bg-muted disabled:opacity-50"
-              title="Sync semua profil ke router local-only"
+              title="مزامنة الباقات إلى الراوترات المحلية"
             >
               {syncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
               مزامنة الراوترات
@@ -430,7 +436,7 @@ export default function HotspotProfilePage() {
         </div>
 
         {/* Mobile Card View */}
-        <div className="block md:hidden space-y-3">
+        <div hidden={view!=='cards'} className="space-y-3">
           {profiles.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground"><Wifi className="w-8 h-8 mx-auto mb-2 opacity-40" /><p className="text-xs">{t('hotspot.noProfiles')}</p></div>
           ) : (
@@ -474,13 +480,13 @@ export default function HotspotProfilePage() {
                   </div>
                 </div>
                 <div className="flex justify-end gap-1 border-t border-border pt-2">
-                  <button onClick={() => handleSyncProfile(profile.id)} disabled={syncingProfileId === profile.id} className="p-2 text-info hover:bg-info/10 rounded disabled:opacity-50" title="Sync ke Router Local">
+                  <button onClick={() => handleSyncProfile(profile.id)} disabled={syncingProfileId === profile.id} className="p-2 text-info hover:bg-info/10 rounded disabled:opacity-50" title="مزامنة الراوتر المحلي">
                     {syncingProfileId === profile.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <UploadCloud className="w-4 h-4" />}
                   </button>
-                  <button onClick={() => handleEdit(profile)} className="p-2 text-muted-foreground hover:bg-muted rounded" title="Edit Paket">
+                  <button onClick={() => handleEdit(profile)} className="p-2 text-muted-foreground hover:bg-muted rounded" title="تعديل الباقة">
                     <Edit className="w-4 h-4" />
                   </button>
-                  <button onClick={() => setDeleteProfileId(profile.id)} className="p-2 text-destructive hover:bg-destructive/10 rounded" title="Hapus Paket">
+                  <button onClick={() => setDeleteProfileId(profile.id)} className="p-2 text-destructive hover:bg-destructive/10 rounded" title="حذف الباقة">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
@@ -490,20 +496,20 @@ export default function HotspotProfilePage() {
         </div>
 
         {/* Table - Desktop */}
-        <div className="hidden md:block bg-card rounded-lg border border-border overflow-hidden">
+        <div hidden={view!=='table'} className="bg-card rounded-xl border border-border overflow-hidden min-w-0">
           <div className="overflow-x-auto">
-            <table className="ao-table w-full">
+            <table dir="rtl" className="ao-table w-full min-w-[760px] [&_th]:border-e [&_td]:border-e [&_th]:border-border [&_td]:border-border [&_th]:text-start [&_td]:text-start">
               <thead className="bg-muted border-b border-border">
                 <tr>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('hotspot.profile')}</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('hotspot.speed')}</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('hotspot.validity')}</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground hidden md:table-cell">حصة البيانات</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground hidden md:table-cell">مدة الاستخدام</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground hidden sm:table-cell">{t('hotspot.costPrice')}</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('hotspot.sellingPrice')}</th>
-                  <th className="px-3 py-2 text-left text-[11px] font-semibold text-muted-foreground">{t('common.status')}</th>
-                  <th className="px-3 py-2 text-right text-[11px] font-semibold text-muted-foreground">{t('common.actions')}</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.profile')}</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">السعر</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.validity')}</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">الوقت الكلي المسموح</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">حصة البيانات</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.speed')}</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('hotspot.costPrice')}</th>
+                  <th className="px-3 py-2 text-start text-[11px] font-semibold text-muted-foreground">{t('common.status')}</th>
+                  <th className="px-3 py-2 text-end text-[11px] font-semibold text-muted-foreground">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -522,12 +528,12 @@ export default function HotspotProfilePage() {
                           <span className="ml-1 text-[11px] text-muted-foreground">({profile.groupProfile})</span>
                         )}
                       </td>
-                      <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{profile.speed.trim() || 'مفتوحة'}</td>
-                      <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatValidity(profile.validityValue, profile.validityUnit)}</td>
-                      <td className="px-3 py-2 text-[11px] text-muted-foreground hidden md:table-cell">{formatQuota(profile.usageQuota)}</td>
-                      <td className="px-3 py-2 text-[11px] text-muted-foreground hidden md:table-cell">{formatDuration(profile.usageDuration, profile.usageDurationUnit)}</td>
-                      <td className="px-3 py-2 text-[11px] text-muted-foreground hidden sm:table-cell">{formatCurrency(profile.costPrice)}</td>
                       <td className="px-3 py-2 text-xs font-medium text-success">{formatCurrency(profile.sellingPrice)}</td>
+                      <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatValidity(profile.validityValue, profile.validityUnit)}</td>
+                      <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatDuration(profile.usageDuration, profile.usageDurationUnit)}</td>
+                      <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatQuota(profile.usageQuota)}</td>
+                      <td className="px-3 py-2 font-mono text-[11px] text-muted-foreground">{profile.speed.trim() || 'مفتوحة'}</td>
+                      <td className="px-3 py-2 text-[11px] text-muted-foreground">{formatCurrency(profile.costPrice)}</td>
                       <td className="px-3 py-2">
                         <span className={`px-1.5 py-0.5 rounded text-[11px] font-medium ${profile.isActive
                             ? 'bg-success/10 text-success'
@@ -536,27 +542,27 @@ export default function HotspotProfilePage() {
                           {profile.isActive ? t('common.active') : t('common.inactive')}
                         </span>
                       </td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-3 py-2 text-end">
                         <div className="flex justify-end gap-1">
                           <button
                             onClick={() => handleSyncProfile(profile.id)}
                             disabled={syncingProfileId === profile.id}
                             className="p-1 text-info hover:bg-info/10 rounded disabled:opacity-50"
-                            title="Sync ke Router Local"
+                            title="مزامنة الراوتر المحلي"
                           >
                             {syncingProfileId === profile.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <UploadCloud className="w-3.5 h-3.5" />}
                           </button>
                           <button
                             onClick={() => handleEdit(profile)}
                             className="p-1 text-muted-foreground hover:bg-muted rounded"
-                            title="Edit Paket"
+                            title="تعديل الباقة"
                           >
                             <Edit className="w-3.5 h-3.5" />
                           </button>
                           <button
                             onClick={() => setDeleteProfileId(profile.id)}
                             className="p-1 text-destructive hover:bg-destructive/10 rounded"
-                            title="Hapus Paket"
+                            title="حذف الباقة"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -662,7 +668,7 @@ export default function HotspotProfilePage() {
                     {/* Burst Section */}
                     <div className="border border-border rounded-lg overflow-hidden">
                       <button type="button" onClick={() => setShowBurst(!showBurst)}
-                        className="w-full flex items-center gap-2 px-4 py-3 text-xs font-medium hover:bg-muted/50 transition-colors text-left">
+                        className="w-full flex items-center gap-2 px-4 py-3 text-xs font-medium hover:bg-muted/50 transition-colors text-start">
                         {showBurst ? <ChevronDown className="h-3.5 w-3.5 text-brand-500" /> : <ChevronRight className="h-3.5 w-3.5 text-muted-foreground" />}
                         <span>Burst + Priority + Limit-at</span>
                         <span className="text-[11px] font-normal text-muted-foreground ml-1">اختياري</span>
