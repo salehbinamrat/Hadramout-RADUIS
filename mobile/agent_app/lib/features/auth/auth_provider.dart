@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:salfanet_shared_ui/salfanet_shared_ui.dart' show hadramoutServerConfigured;
 
 import '../../core/api/api_client.dart';
 import '../../core/push/push_service.dart';
@@ -13,6 +14,11 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> bootstrap() async {
     await ApiClient.instance.init();
+    if (!hadramoutServerConfigured(ApiClient.instance.baseUrl)) {
+      status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return;
+    }
     var ok = false;
     if (ApiClient.instance.hasToken) {
       try {
@@ -60,7 +66,7 @@ class AuthProvider extends ChangeNotifier {
 
   Future<void> _finish(Map<String, dynamic> res) async {
     final token = res['token']?.toString();
-    if (token == null || token.isEmpty) throw ApiException('Login gagal, token tidak diterima.');
+    if (token == null || token.isEmpty) throw ApiException('فشل تسجيل الدخول؛ لم يصل رمز الجلسة.');
     await ApiClient.instance.setToken(token);
     final a = res['agent'];
     user = a is Map ? AgentUser.fromJson(Map<String, dynamic>.from(a)) : null;
