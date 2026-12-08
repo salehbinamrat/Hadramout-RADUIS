@@ -10,13 +10,13 @@ import { useApiQuery, useQueryClient, buildQueryKey } from '@/lib/api/hooks';
 import { usePermissions } from '@/hooks/usePermissions';
 import { PERMISSIONS } from '@/lib/permissions';
 import {
-  EMPLOYEE_TYPE_LABEL,
   type Employee,
   type EmployeeListResponse,
   type EmployeeType,
   type WorkShift,
 } from '@/types/api/kepegawaian';
 
+const EMPLOYEE_TYPE_LABEL: Record<EmployeeType,string> = { TECHNICIAN: 'فني', COLLECTOR: 'محصل', OFFICE: 'موظف مكتب' };
 const TYPES: EmployeeType[] = ['TECHNICIAN', 'COLLECTOR', 'OFFICE'];
 
 const emptyForm = {
@@ -106,7 +106,7 @@ export default function KaryawanPage() {
 
   const submit = async () => {
     if (!editing && !form.account) {
-      showError('Pilih akun karyawan');
+      showError('اختر حساب الموظف');
       return;
     }
     const common = {
@@ -125,7 +125,7 @@ export default function KaryawanPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...common, trackingEnabled: form.trackingEnabled, notes: form.notes.trim() }),
         });
-        showSuccess('Profil karyawan diperbarui');
+        showSuccess('تم تحديث ملف الموظف');
       } else {
         const isTech = form.account.startsWith('t:');
         await apiAdmin('/api/admin/employees', {
@@ -136,12 +136,12 @@ export default function KaryawanPage() {
             ...(isTech ? { technicianId: form.account.slice(2) } : { adminUserId: form.account.slice(2) }),
           }),
         });
-        showSuccess('Profil karyawan dibuat');
+        showSuccess('تم إنشاء ملف الموظف');
       }
       setModal(false);
       invalidate();
     } catch (err: any) {
-      showError(err?.message || 'Gagal menyimpan profil karyawan');
+      showError(err?.message || 'تعذر حفظ ملف الموظف');
     } finally {
       setSaving(false);
     }
@@ -150,38 +150,38 @@ export default function KaryawanPage() {
   const resetFace = async (e: Employee) => {
     if (!canManage) return;
     const ok = await showConfirm(
-      `Reset foto wajah "${e.name}"? Karyawan harus mendaftarkan foto wajah baru di aplikasi sebelum bisa absen lagi.`,
-      'Reset foto wajah'
+      `إعادة ضبط صورة وجه «${e.name}»؟ يجب على الموظف تسجيل صورة جديدة في التطبيق قبل تسجيل الحضور مجددًا.`,
+      'إعادة ضبط صورة الوجه'
     );
     if (!ok) return;
     try {
       await apiAdmin(`/api/admin/employees/${e.id}/face`, { method: 'DELETE' });
-      showSuccess('Foto wajah direset');
+      showSuccess('تمت إعادة ضبط صورة الوجه');
       invalidate();
     } catch (err: any) {
-      showError(err?.message || 'Gagal mereset foto wajah');
+      showError(err?.message || 'تعذرت إعادة ضبط صورة الوجه');
     }
   };
 
   const faceCell = (e: Employee) =>
     e.faceRefPhoto ? (
       <span className="inline-flex items-center gap-2">
-        <a href={e.faceRefPhoto} target="_blank" rel="noreferrer" aria-label={`Foto wajah ${e.name}`}>
+        <a href={e.faceRefPhoto} target="_blank" rel="noreferrer" aria-label={`صورة الوجه ${e.name}`}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={e.faceRefPhoto} alt="" className="h-8 w-8 rounded-full border border-border object-cover" />
         </a>
-        {canManage && <button type="button" onClick={() => resetFace(e)} className="text-xs font-medium text-muted-foreground hover:text-red-600">Reset</button>}
+        {canManage && <button type="button" onClick={() => resetFace(e)} className="text-xs font-medium text-muted-foreground hover:text-red-600">إعادة ضبط</button>}
       </span>
     ) : (
-      <StatusPill tone="warn">Belum didaftarkan</StatusPill>
+      <StatusPill tone="warn">لم تسجل بعد</StatusPill>
     );
 
   const toggleActive = async (e: Employee) => {
     if (!canManage) return;
     if (e.isActive) {
       const ok = await showConfirm(
-        `Nonaktifkan "${e.name}"? Riwayat tetap tersimpan. Akun login tidak diubah.`,
-        'Nonaktifkan Karyawan'
+        `تعطيل «${e.name}»؟ يبقى السجل محفوظًا ولا يتغير حساب الدخول.`,
+        'تعطيل الموظف'
       );
       if (!ok) return;
     }
@@ -191,10 +191,10 @@ export default function KaryawanPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ isActive: !e.isActive }),
       });
-      showSuccess(e.isActive ? 'Karyawan dinonaktifkan' : 'Karyawan diaktifkan');
+      showSuccess(e.isActive ? 'تم تعطيل الموظف' : 'تم تفعيل الموظف');
       invalidate();
     } catch (err: any) {
-      showError(err?.message || 'Gagal mengubah status karyawan');
+      showError(err?.message || 'تعذر تغيير حالة الموظف');
     }
   };
 
@@ -202,26 +202,26 @@ export default function KaryawanPage() {
     <button
       onClick={() => toggleActive(e)}
       disabled={!canManage}
-      title={canManage ? (e.isActive ? 'Nonaktifkan' : 'Aktifkan') : undefined}
+      title={canManage ? (e.isActive ? 'تعطيل' : 'تفعيل') : undefined}
       className="rounded-md px-1 py-0.5 -mx-1 hover:bg-muted disabled:pointer-events-none"
     >
-      <StatusPill tone={e.isActive ? 'good' : 'neutral'}>{e.isActive ? 'Aktif' : 'Nonaktif'}</StatusPill>
+      <StatusPill tone={e.isActive ? 'good' : 'neutral'}>{e.isActive ? 'نشط' : 'معطل'}</StatusPill>
     </button>
   );
 
   return (
-    <div className="space-y-5">
+    <div dir="rtl" className="space-y-5">
       <PageHeader
-        title="Karyawan"
-        description="Profil kepegawaian teknisi, kolektor, dan karyawan kantor. Akun login tetap dikelola di Kelola Teknisi, Kelola Kolektor, atau Admin & Role."
+        title="إدارة الموظفين"
+        description="ملفات الفنيين والمحصلين وموظفي المكتب. تُدار حسابات الدخول من إدارة الفنيين أو المحصلين أو الإدارة والصلاحيات."
         actions={
           <>
-            <button onClick={invalidate} aria-label="Muat ulang" className={btnIcon}>
+            <button onClick={invalidate} aria-label="إعادة التحميل" className={btnIcon}>
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
             {canManage && (
               <button onClick={openCreate} className={btnPrimary}>
-                <Plus className="h-4 w-4" /> Tambah karyawan
+                <Plus className="h-4 w-4" /> إضافة موظف
               </button>
             )}
           </>
@@ -231,45 +231,45 @@ export default function KaryawanPage() {
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Search className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari nama, username, kode, atau jabatan"
-            aria-label="Cari karyawan"
-            className={`${inputCls} pl-9`}
+            placeholder="بحث بالاسم أو المستخدم أو الرمز أو المسمى الوظيفي"
+            aria-label="البحث عن موظف"
+            className={`${inputCls} ps-9`}
           />
         </div>
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value as 'ALL' | EmployeeType)}
-          aria-label="Filter jenis karyawan"
+          aria-label="تصفية حسب نوع الموظف"
           className={`${inputCls} sm:w-44`}
         >
-          <option value="ALL">Semua jenis</option>
+          <option value="ALL">جميع الأنواع</option>
           {TYPES.map((t) => <option key={t} value={t}>{EMPLOYEE_TYPE_LABEL[t]}</option>)}
         </select>
         <label className="flex h-10 items-center gap-2 text-sm text-muted-foreground">
           <input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} className="h-4 w-4" />
-          Tampilkan nonaktif
+          عرض المعطلين
         </label>
       </div>
 
       {!showInactive && inactiveProfiles.length > 0 && (
         <p className="text-sm text-muted-foreground">
-          {inactiveProfiles.length} profil nonaktif disembunyikan.{' '}
-          <button type="button" onClick={() => setShowInactive(true)} className="font-medium text-primary hover:underline">Tampilkan</button>
+          {inactiveProfiles.length} ملف معطل مخفي.{' '}
+          <button type="button" onClick={() => setShowInactive(true)} className="font-medium text-primary hover:underline">عرض</button>
         </p>
       )}
 
       {loading ? (
         <LoadingBlock />
-      ) : filtered.length === 0 ? (
+      ) : loadError ? null : filtered.length === 0 ? (
         <Panel>
           <EmptyState
-            title={employees.length === 0 ? 'Belum ada profil karyawan' : 'Tidak ada karyawan yang cocok'}
-            hint={employees.length === 0 ? 'Pilih dari akun teknisi, kolektor, atau admin yang sudah ada.' : 'Ubah kata kunci atau filter pencarian.'}
-            action={employees.length === 0 && canManage ? <button onClick={openCreate} className={btnPrimary}><Plus className="h-4 w-4" /> Tambah karyawan</button> : undefined}
+            title={employees.length === 0 ? 'لا توجد ملفات موظفين' : 'لا يوجد موظفون مطابقون'}
+            hint={employees.length === 0 ? 'اختر من حسابات الفنيين أو المحصلين أو الإدارة الموجودة.' : 'غيّر عبارة البحث أو التصفية.'}
+            action={employees.length === 0 && canManage ? <button onClick={openCreate} className={btnPrimary}><Plus className="h-4 w-4" /> إضافة موظف</button> : undefined}
           />
         </Panel>
       ) : (
@@ -278,16 +278,16 @@ export default function KaryawanPage() {
           <Panel className="hidden overflow-hidden md:block">
             <table className="ao-table w-full text-sm">
               <thead>
-                <tr className="border-b border-border text-left">
-                  <th className="px-4 py-2.5">Karyawan</th>
-                  <th className="px-4 py-2.5">Jenis</th>
-                  <th className="px-4 py-2.5">Jabatan</th>
-                  <th className="px-4 py-2.5">Shift bawaan</th>
-                  <th className="hidden px-4 py-2.5 lg:table-cell">Atasan</th>
-                  <th className="hidden px-4 py-2.5 lg:table-cell">Pelacakan</th>
-                  <th className="px-4 py-2.5">Foto wajah</th>
-                  <th className="px-4 py-2.5">Status</th>
-                  {canManage && <th className="w-12 px-2 py-2.5"><span className="sr-only">Aksi</span></th>}
+                <tr className="border-b border-border text-start">
+                  <th className="px-4 py-2.5">الموظف</th>
+                  <th className="px-4 py-2.5">النوع</th>
+                  <th className="px-4 py-2.5">المسمى الوظيفي</th>
+                  <th className="px-4 py-2.5">الوردية الافتراضية</th>
+                  <th className="hidden px-4 py-2.5 lg:table-cell">المشرف</th>
+                  <th className="hidden px-4 py-2.5 lg:table-cell">التتبع</th>
+                  <th className="px-4 py-2.5">صورة الوجه</th>
+                  <th className="px-4 py-2.5">الحالة</th>
+                  {canManage && <th className="w-12 px-2 py-2.5"><span className="sr-only">الإجراءات</span></th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -299,20 +299,20 @@ export default function KaryawanPage() {
                         {e.username ? `@${e.username}` : '-'}
                         {e.employeeCode ? ` · ${e.employeeCode}` : ''}
                       </div>
-                      {!e.accountActive && <div className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">Akun login nonaktif atau dihapus</div>}
+                      {!e.accountActive && <div className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">حساب الدخول معطل أو محذوف</div>}
                     </td>
                     <td className="px-4 py-3 text-muted-foreground">{EMPLOYEE_TYPE_LABEL[e.employeeType]}</td>
                     <td className="px-4 py-3 text-muted-foreground">{e.position || '-'}</td>
                     <td className="px-4 py-3 text-muted-foreground">{e.defaultShiftName || '-'}</td>
                     <td className="hidden px-4 py-3 text-muted-foreground lg:table-cell">{e.supervisorName || '-'}</td>
                     <td className="hidden px-4 py-3 lg:table-cell">
-                      <StatusPill tone={e.trackingEnabled ? 'good' : 'neutral'}>{e.trackingEnabled ? 'Diaktifkan' : 'Mati'}</StatusPill>
+                      <StatusPill tone={e.trackingEnabled ? 'good' : 'neutral'}>{e.trackingEnabled ? 'مفعل' : 'متوقف'}</StatusPill>
                     </td>
                     <td className="px-4 py-3">{faceCell(e)}</td>
                     <td className="px-4 py-3">{statusBtn(e)}</td>
                     {canManage && (
-                      <td className="px-2 py-2 text-right">
-                        <button onClick={() => openEdit(e)} aria-label={`Edit ${e.name}`} className={btnIcon}><Pencil className="h-4 w-4" /></button>
+                      <td className="px-2 py-2 text-end">
+                        <button onClick={() => openEdit(e)} aria-label={`تعديل ${e.name}`} className={btnIcon}><Pencil className="h-4 w-4" /></button>
                       </td>
                     )}
                   </tr>
@@ -336,16 +336,16 @@ export default function KaryawanPage() {
                   {statusBtn(e)}
                 </div>
                 <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
-                  <KV label="Akun">{e.username ? `@${e.username}` : '-'}{e.employeeCode ? ` · ${e.employeeCode}` : ''}</KV>
-                  <KV label="Shift bawaan">{e.defaultShiftName || '-'}</KV>
-                  <KV label="Atasan">{e.supervisorName || '-'}</KV>
-                  <KV label="Pelacakan">{e.trackingEnabled ? 'Diaktifkan' : 'Mati'}</KV>
-                  <KV label="Foto wajah">{faceCell(e)}</KV>
+                  <KV label="الحساب">{e.username ? `@${e.username}` : '-'}{e.employeeCode ? ` · ${e.employeeCode}` : ''}</KV>
+                  <KV label="الوردية الافتراضية">{e.defaultShiftName || '-'}</KV>
+                  <KV label="المشرف">{e.supervisorName || '-'}</KV>
+                  <KV label="التتبع">{e.trackingEnabled ? 'مفعل' : 'متوقف'}</KV>
+                  <KV label="صورة الوجه">{faceCell(e)}</KV>
                 </dl>
-                {!e.accountActive && <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">Akun login nonaktif atau dihapus</p>}
+                {!e.accountActive && <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">حساب الدخول معطل أو محذوف</p>}
                 {canManage && (
                   <button onClick={() => openEdit(e)} className={`${btnSecondary} mt-3 w-full`}>
-                    <Pencil className="h-4 w-4" /> Edit
+                    <Pencil className="h-4 w-4" /> تعديل
                   </button>
                 )}
               </li>
@@ -357,39 +357,39 @@ export default function KaryawanPage() {
       <Sheet
         open={modal}
         onClose={() => setModal(false)}
-        title={editing ? `Edit ${editing.name}` : 'Tambah karyawan'}
+        title={editing ? `تعديل ${editing.name}` : 'إضافة موظف'}
         footer={
           <>
-            <button onClick={() => setModal(false)} className={btnSecondary}>Batal</button>
-            <button disabled={saving} onClick={submit} className={btnPrimary}>{saving ? 'Menyimpan...' : editing ? 'Simpan' : 'Tambah'}</button>
+            <button onClick={() => setModal(false)} className={btnSecondary}>إلغاء</button>
+            <button disabled={saving} onClick={submit} className={btnPrimary}>{saving ? 'جارٍ الحفظ...' : editing ? 'حفظ' : 'إضافة'}</button>
           </>
         }
       >
         {!editing && (
           <div>
-            <label className={labelCls}>Akun</label>
+            <label className={labelCls}>الحساب</label>
             <select value={form.account} onChange={(e) => pickAccount(e.target.value)} className={inputCls}>
-              <option value="">Pilih akun</option>
+              <option value="">اختر حسابًا</option>
               {candidates && candidates.technicians.length > 0 && (
-                <optgroup label="Teknisi">
+                <optgroup label="الفنيون">
                   {candidates.technicians.map((t) => <option key={t.id} value={`t:${t.id}`}>{t.name}{t.username ? ` (@${t.username})` : ''}</option>)}
                 </optgroup>
               )}
               {candidates && candidates.adminUsers.length > 0 && (
-                <optgroup label="Pengguna admin (kolektor, kantor)">
+                <optgroup label="حسابات الإدارة (المحصلون والمكتب)">
                   {candidates.adminUsers.map((u) => <option key={u.id} value={`a:${u.id}`}>{u.name} (@{u.username}, {u.role})</option>)}
                 </optgroup>
               )}
             </select>
-            {noCandidates && <p className={hintCls}>Semua akun aktif sudah punya profil. Buat akun baru di Kelola Teknisi, Kelola Kolektor, atau Admin & Role.</p>}
+            {noCandidates && <p className={hintCls}>جميع الحسابات النشطة مرتبطة بملفات. أنشئ حسابًا جديدًا من الإدارة المختصة.</p>}
             {inactiveProfiles.length > 0 && (
               <div className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-foreground">
-                <p className="font-medium">Akun yang tidak ada di daftar ini?</p>
+                <p className="font-medium">هل الحساب غير موجود في القائمة؟</p>
                 <p className="mt-1 text-muted-foreground">
-                  Akun yang profilnya nonaktif tidak muncul di sini: {inactiveProfiles.map((e) => e.name).join(', ')}. Aktifkan lagi lewat daftar karyawan, tidak perlu ditambah ulang.
+                  الحسابات ذات الملفات المعطلة لا تظهر هنا: {inactiveProfiles.map((e) => e.name).join(', ')}. أعد تفعيلها من قائمة الموظفين دون إضافة مكررة.
                 </p>
                 <button type="button" onClick={() => { setShowInactive(true); setModal(false); }} className="mt-2 text-sm font-medium text-primary hover:underline">
-                  Tampilkan profil nonaktif
+                  عرض الملفات المعطلة
                 </button>
               </div>
             )}
@@ -397,7 +397,7 @@ export default function KaryawanPage() {
         )}
 
         <div>
-          <label className={labelCls}>Jenis</label>
+          <label className={labelCls}>النوع</label>
           <select value={form.employeeType} onChange={(e) => setForm((f) => ({ ...f, employeeType: e.target.value as EmployeeType }))} className={inputCls}>
             {TYPES.map((t) => <option key={t} value={t}>{EMPLOYEE_TYPE_LABEL[t]}</option>)}
           </select>
@@ -405,32 +405,32 @@ export default function KaryawanPage() {
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className={labelCls}>Kode karyawan</label>
-            <input value={form.employeeCode} onChange={(e) => setForm((f) => ({ ...f, employeeCode: e.target.value }))} placeholder="Opsional" className={inputCls} />
+            <label className={labelCls}>رمز الموظف</label>
+            <input value={form.employeeCode} onChange={(e) => setForm((f) => ({ ...f, employeeCode: e.target.value }))} placeholder="اختياري" className={inputCls} />
           </div>
           <div>
-            <label className={labelCls}>Tanggal masuk</label>
+            <label className={labelCls}>تاريخ الالتحاق</label>
             <input type="date" value={form.joinDate} onChange={(e) => setForm((f) => ({ ...f, joinDate: e.target.value }))} className={inputCls} />
           </div>
         </div>
 
         <div>
-          <label className={labelCls}>Jabatan</label>
-          <input value={form.position} onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))} placeholder="Contoh: Teknisi lapangan" className={inputCls} />
+          <label className={labelCls}>المسمى الوظيفي</label>
+          <input value={form.position} onChange={(e) => setForm((f) => ({ ...f, position: e.target.value }))} placeholder="مثال: فني ميداني" className={inputCls} />
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className={labelCls}>Shift bawaan</label>
+            <label className={labelCls}>الوردية الافتراضية</label>
             <select value={form.defaultShiftId} onChange={(e) => setForm((f) => ({ ...f, defaultShiftId: e.target.value }))} className={inputCls}>
-              <option value="">Tanpa shift bawaan</option>
+              <option value="">بدون وردية افتراضية</option>
               {shifts.map((s) => <option key={s.id} value={s.id}>{s.name} ({s.startTime}-{s.endTime})</option>)}
             </select>
           </div>
           <div>
-            <label className={labelCls}>Atasan</label>
+            <label className={labelCls}>المشرف</label>
             <select value={form.supervisorId} onChange={(e) => setForm((f) => ({ ...f, supervisorId: e.target.value }))} className={inputCls}>
-              <option value="">Tanpa atasan</option>
+              <option value="">بدون مشرف</option>
               {supervisorOptions.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </select>
           </div>
@@ -441,12 +441,12 @@ export default function KaryawanPage() {
             <label className="flex items-start gap-3 rounded-lg border border-border p-3 text-sm text-foreground">
               <input type="checkbox" className="mt-0.5 h-4 w-4" checked={form.trackingEnabled} onChange={(e) => setForm((f) => ({ ...f, trackingEnabled: e.target.checked }))} />
               <span>
-                Aktifkan pelacakan lokasi saat bertugas
-                <span className="mt-0.5 block text-xs text-muted-foreground">Baru berjalan setelah karyawan menyetujui di aplikasi, dan hanya selama shift.</span>
+                تفعيل تتبع الموقع أثناء العمل
+                <span className="mt-0.5 block text-xs text-muted-foreground">يبدأ بعد موافقة الموظف في التطبيق، وخلال الوردية فقط.</span>
               </span>
             </label>
             <div>
-              <label className={labelCls}>Catatan</label>
+              <label className={labelCls}>ملاحظات</label>
               <textarea value={form.notes} onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))} rows={3} className={textareaCls} />
             </div>
           </>
