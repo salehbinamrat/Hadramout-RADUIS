@@ -2450,3 +2450,24 @@ test('agent report preserves calendar key and OLT alert empty state is filter-sc
  const olt=read('frontend/src/app/admin/olt/alerts/page.tsx');
  for(const term of ['loadError || !validList','حسب التصفية (حتى 100)','لا توجد تنبيهات مطابقة','outcomes.filter','value="high_errors"'])assert.ok(olt.includes(term),term);
 });
+
+
+test('Arabic cron display covers every registered job and preserves technical schedule values', async()=>{
+ const {cronJobName,cronJobDescription,cronScheduleLabel}=await import('../src/lib/cron-display-ar.ts');
+ const source=read('backend/src/server/cron/jobs.ts');
+ const definitions=[...source.matchAll(/\{ type: '([^']+)',\s*name: '([^']+)',\s*description: '([^']+)',\s*defaultSchedule: '([^']+)',\s*defaultScheduleLabel: '([^']+)'/g)];
+ assert.ok(definitions.length>=28);
+ for(const [,type,name,description,,label] of definitions){
+   assert.notEqual(cronJobName(type,name),name,type);
+   assert.notEqual(cronJobDescription(type,description),description,type);
+   assert.match(cronJobName(type,name),/[\u0600-\u06ff]/);
+   assert.match(cronScheduleLabel(label),/[\u0600-\u06ff]/,label);
+ }
+ assert.equal(cronScheduleLabel('*/5 * * * *'),'*/5 * * * *');
+ assert.equal(cronJobName('__proto__','unknown'),'unknown');
+ assert.equal(cronJobDescription('future_job','raw description'),'raw description');
+ const page=read('frontend/src/app/admin/settings/cron/page.tsx');
+ for(const term of ['الحالة والتشغيل','جدولة المهام','سجل التنفيذ','cronJobName(job.type, job.name)','cronJobDescription(job.type, job.description)','cronScheduleLabel(job.scheduleLabel)','dir="ltr"','JSON.stringify({ jobType, schedule, enabled })','type: jobType','duration !== null'])assert.ok(page.includes(term),term);
+ const layout=read('frontend/src/app/admin/AdminClientLayout.tsx');
+ for(const term of ['dir="rtl"','fixed top-0 right-0','translate-x-full lg:translate-x-0','lg:pr-[76px]','lg:pr-[264px]'])assert.ok(layout.includes(term),term);
+});
