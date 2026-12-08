@@ -2471,3 +2471,25 @@ test('Arabic cron display covers every registered job and preserves technical sc
  const layout=read('frontend/src/app/admin/AdminClientLayout.tsx');
  for(const term of ['dir="rtl"','fixed top-0 right-0','translate-x-full lg:translate-x-0','lg:pr-[76px]','lg:pr-[264px]'])assert.ok(layout.includes(term),term);
 });
+
+
+test('Starlink inventory validates records and only allows operator-approved private endpoints',async()=>{
+ const {parseTerminal,approvedStarlinkEndpoint}=await import('../../backend/src/lib/network/starlink-inventory.ts');
+ const data={name:'صحن 1',site:'الموقع الأول',kitNumber:'KIT123',endpointKey:'wan1',latitude:15.8,longitude:48.8,notes:null};
+ assert.deepEqual(parseTerminal(data),data);
+ for(const bad of [{...data,name:''},{...data,latitude:91},{...data,longitude:null},{...data,endpointKey:'http://example.com'},{...data,password:'secret'},{...data,site:123}])assert.throws(()=>parseTerminal(bad));
+ assert.equal(approvedStarlinkEndpoint('wan1','{"wan1":"192.168.100.1"}'),'192.168.100.1');
+ for(const host of ['127.0.0.1','169.254.169.254','8.8.8.8','example.com','192.168.100.1:9200','::1'])assert.equal(approvedStarlinkEndpoint('wan1',JSON.stringify({wan1:host})),null);
+ assert.equal(approvedStarlinkEndpoint('toString','{}'),null);
+ assert.equal(approvedStarlinkEndpoint('wan2','{"wan1":"192.168.100.1"}'),null);
+ const api=read('backend/src/app/api/network/starlink/route.ts');
+ for(const term of ["requirePermission('network.view')","requirePermission('network.edit')",'approvedStarlinkEndpoint(terminal.endpointKey)','connect({host,port:9200})','activeProbes.size >= 4',"'port-reachable'","'port-unreachable'"])assert.ok(api.includes(term),term);
+ const layout=read('frontend/src/app/admin/AdminClientLayout.tsx');
+ assert.ok(layout.includes("href: '/admin/network/starlink'"));
+ assert.ok(!layout.includes("titleKey: 'nav.fiberManagement'"));
+ const schema=read('backend/prisma/schema.prisma');
+ assert.ok(schema.includes('model starlinkTerminal {'));assert.ok(schema.includes('model fiber_cables {'));
+ const page=read('frontend/src/app/admin/network/starlink/page.tsx');
+ assert.ok(page.includes("الموقع المسجل يدوي وليس تتبع GPS حياً"));
+ assert.ok(page.includes('https://www.starlink.com/account'));
+});
