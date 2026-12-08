@@ -93,7 +93,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     opacity: _titleIn,
                     child: SlideTransition(
                       position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(_titleIn),
-                      child: const Text('Salfanet Agen', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.2)),
+                      child: const Text('حضرموت راديوس - الموزع', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.2)),
                     ),
                   ),
                   const SizedBox(height: Gap.xs),
@@ -101,7 +101,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                     opacity: _subIn,
                     child: SlideTransition(
                       position: Tween<Offset>(begin: const Offset(0, 0.35), end: Offset.zero).animate(_subIn),
-                      child: Text('Jual voucher dari saldo Anda', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
+                      child: Text('بيع كروت الهوتسبوت من رصيدك', style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant)),
                     ),
                   ),
                   const SizedBox(height: Gap.xl + Gap.sm),
@@ -130,7 +130,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               child: FadeTransition(
                 opacity: _footIn,
                 child: Text(
-                  'Powered by Salfanet Radius',
+                  'حضرموت راديوس',
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 11, letterSpacing: 0.4, color: scheme.outline),
                 ),
