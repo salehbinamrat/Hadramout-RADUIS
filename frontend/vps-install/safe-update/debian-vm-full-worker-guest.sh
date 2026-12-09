@@ -93,7 +93,8 @@ wait_terminal(){
   done
   return 1
 }
-trap 'echo "Full worker fixture failure at line $LINENO" >&2; cat "$state/status.json" >&2 || true; systemctl status hadramout-update.service --no-pager >&2 || true; bash "$tool/lab-build-diagnostics.sh" report >&2 || true' ERR
+checkpoint=worker-request
+trap 'echo "Full worker fixture failure at checkpoint $checkpoint line $LINENO" >&2; cat "$state/status.json" >&2 || true; systemctl status hadramout-update.service --no-pager >&2 || true; bash "$tool/lab-build-diagnostics.sh" report >&2 || true' ERR
 /usr/local/sbin/hadramout-update-request "$target" "$wrong"
 wait_terminal
 grep -q '"phase":"error"' "$state/status.json"
@@ -109,23 +110,61 @@ printf 'vm-shared-fixture\n' >/var/data/salfanet/uploads/ci-worker-marker.txt
 chown "$user:$user" /var/data/salfanet/uploads/ci-worker-marker.txt
 /usr/local/sbin/hadramout-update-request "$target" "$digest"
 wait_terminal
+checkpoint=terminal-status
+echo "CHECK: $checkpoint"
 grep -q '"phase":"done"' "$state/status.json"
 grep -q '"step":"complete"' "$state/status.json"
 grep -q "\"newCommit\":\"$target\"" "$state/status.json"
+checkpoint=journal-cleared
+echo "CHECK: $checkpoint"
 [ ! -e "$private/swap.journal" ]
+checkpoint=installed-git-identity
+echo "CHECK: $checkpoint"
 [ "$(as_app git -C "$app" rev-parse HEAD)" = "$target" ]
-verify_proxy_health "$target" http://127.0.0.1
-curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:3000/api/hadramout-health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{if(JSON.parse(s).commit!==process.argv[1])process.exit(1)})' "$target"
+# In TCG, a single read-only HTTP sample can time out even after worker health.
+# Require two consecutive complete samples, not just a reachable endpoint.
+checkpoint=post-switch-http-health
+echo "CHECK: $checkpoint"
+frontend_health() {
+  curl --noproxy '*' -fsS --max-time 5 http://127.0.0.1:3000/api/hadramout-health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{if(JSON.parse(s).commit!==process.argv[1])process.exit(1)}catch{process.exit(1)}})' "$target"
+}
+healthy=0
+for attempt in $(seq 1 20); do
+  if verify_proxy_health "$target" http://127.0.0.1 && frontend_health; then
+    healthy=$((healthy+1))
+    if [ "$healthy" = 2 ]; then break; fi
+  else
+    healthy=0
+    echo "CHECK: HTTP health sample $attempt unsuccessful"
+  fi
+  sleep 3
+done
+[ "$healthy" = 2 ]
+checkpoint=radius-auth-record
+echo "CHECK: $checkpoint"
 [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radcheck WHERE username='ci_vm_card' AND value='vm-fixture-only'")" = 1 ]
+checkpoint=radius-reply-record
+echo "CHECK: $checkpoint"
 [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radreply WHERE username='ci_vm_card' AND value='full-worker-fixture'")" = 1 ]
+checkpoint=shared-upload-marker
+echo "CHECK: $checkpoint"
 [ "$(cat /var/data/salfanet/uploads/ci-worker-marker.txt)" = vm-shared-fixture ]
+checkpoint=actual-radius-authentication
+echo "CHECK: $checkpoint"
 result=$(timeout 10 radtest -t pap hadramout_vm vm-radius-only 127.0.0.1 0 testing123 2>&1 || true)
 grep -q Access-Accept <<<"$result"
+checkpoint=backup-and-previous-counts
+echo "CHECK: $checkpoint"
 shopt -s nullglob
 backups=("$private"/backup-"$baseline"-*)
 previous=("/var/www/.hadramout-previous-$baseline-"*)
+echo "CHECK: backups=${#backups[@]} previous=${#previous[@]}"
 [ "${#backups[@]}" = 1 ] && [ "${#previous[@]}" = 1 ]
+checkpoint=backup-integrity
+echo "CHECK: $checkpoint"
 (cd "${backups[0]}";sha256sum -c database.sha256;sha256sum -c files.sha256;[ -s database-restored-tables ])
+checkpoint=previous-git-identity
+echo "CHECK: $checkpoint"
 [ "$(as_app git -C "${previous[0]}" rev-parse HEAD)" = "$baseline" ]
 echo 'PASS: real full worker staged canonical main target, verified backup and restore, switched and health-checked services, retained old release and fixture data.'
 echo 'Approval transport is synthetic, not a published release; no real panel request yet.'
