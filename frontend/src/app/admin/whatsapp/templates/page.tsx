@@ -411,7 +411,7 @@ export default function WhatsAppTemplatesPage() {
           </p>
           {!template ? (
             <div className="flex items-center justify-center h-40 rounded-lg bg-[#0B141A]/60">
-              <p className="text-xs text-white/30">Belum ada template</p>
+              <p className="text-xs text-white/30">لا توجد قوالب بعد</p>
             </div>
           ) : (
             <div className="bg-[#0B141A] rounded-xl min-h-[220px] p-3 relative overflow-hidden">
@@ -528,13 +528,13 @@ export default function WhatsAppTemplatesPage() {
             <div className="space-y-1.5 sm:space-y-2 flex-1 min-w-0">
               <p className="text-xs sm:text-sm font-semibold text-blue-900 dark:text-blue-100">{t('whatsapp.howToUse')}</p>
               <ul className="text-[11px] sm:text-xs text-blue-800 dark:text-blue-200 space-y-0.5 sm:space-y-1">
-                <li>• <strong>Persetujuan Pendaftaran</strong>: Dikirim saat admin approve registrasi baru</li>
-                <li>• <strong>Admin Create User</strong>: Dikirim saat admin create user manual</li>
-                <li>• <strong>Invoice Instalasi</strong>: Dikirim saat mark installed dan invoice dibuat</li>
-                <li>• <strong>Invoice Jatuh Tempo</strong>: Dikirim via cron untuk reminder invoice (H-5, H-3, H-1, H-0)</li>
-                <li>• <strong>Pembayaran Berhasil</strong>: Dikirim otomatis saat invoice dibayar</li>
-                <li>• <strong>Informasi Gangguan</strong>: Template untuk broadcast maintenance</li>
-                <li>• <strong>Perbaikan Selesai</strong>: Template untuk broadcast perbaikan selesai</li>
+                <li>• <strong>الموافقة على التسجيل</strong>: يُرسل عند اعتماد التسجيل الجديد</li>
+                <li>• <strong>إنشاء مشترك بواسطة الإدارة</strong>: يُرسل عند إنشاء المشترك يدويًا</li>
+                <li>• <strong>فاتورة التركيب</strong>: تُرسل عند اكتمال التركيب وإنشاء الفاتورة</li>
+                <li>• <strong>استحقاق الفاتورة</strong>: تذكير عبر المهام المجدولة (قبل 5 و3 ويوم واحد، ويوم الاستحقاق)</li>
+                <li>• <strong>نجاح الدفع</strong>: يُرسل تلقائيًا عند دفع الفاتورة</li>
+                <li>• <strong>معلومات الأعطال</strong>: قالب للإبلاغ عن الصيانة</li>
+                <li>• <strong>اكتمال الإصلاح</strong>: قالب للإبلاغ عن انتهاء الإصلاح</li>
                 <li className="break-words">• المتغير <code className="bg-primary/20 dark:bg-blue-800 px-1 rounded text-[11px] sm:text-[11px]">{'{{nama}}'}</code> يُستبدل تلقائيًا بالبيانات الفعلية</li>
               </ul>
             </div>
