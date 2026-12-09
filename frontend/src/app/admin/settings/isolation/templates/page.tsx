@@ -203,14 +203,14 @@ export default function TemplatesPage() {
             <button
               onClick={() => setViewMode('tablet')}
               className={`p-2 rounded ${viewMode === 'tablet' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground dark:text-muted-foreground'}`}
-              title="Tablet view"
+              title="معاينة الجهاز اللوحي"
             >
               <Tablet className="w-4 h-4" />
             </button>
             <button
               onClick={() => setViewMode('mobile')}
               className={`p-2 rounded ${viewMode === 'mobile' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground dark:text-muted-foreground'}`}
-              title="Mobile view"
+              title="معاينة الهاتف"
             >
               <Smartphone className="w-4 h-4" />
             </button>
@@ -224,7 +224,7 @@ export default function TemplatesPage() {
                 srcDoc={preview}
                 className="w-full bg-card border-0 rounded"
                 style={{ minHeight: '400px' }}
-                title="Preview"
+                title="معاينة"
               />
             </div>
           </div>
@@ -431,7 +431,7 @@ export default function TemplatesPage() {
                 {editingTemplate.type === 'whatsapp' && (
                   <>
                     <li>{t('isolation.tipsWhatsapp')}</li>
-                    <li>*bold* / _italic_</li>
+                    <li>*عريض* / _مائل_</li>
                   </>
                 )}
                 {(editingTemplate.type === 'email' || editingTemplate.type === 'html_page') && (
