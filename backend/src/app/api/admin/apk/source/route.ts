@@ -13,7 +13,7 @@ async function superAdmin() {
   const auth = await requirePermission('settings.edit');
   if (!auth.authorized) return { error: auth.response };
   if (auth.session.user.role !== 'SUPER_ADMIN') {
-    return { error: NextResponse.json({ success: false, error: 'Hanya Super Admin yang bisa mengubah sumber pembaruan APK.' }, { status: 403 }) };
+    return { error: NextResponse.json({ success: false, error: 'تغيير مصدر تحديث التطبيقات متاح للمدير العام فقط.' }, { status: 403 }) };
   }
   return {};
 }
@@ -29,7 +29,7 @@ export async function PUT(request: NextRequest) {
   if (check.error) return check.error;
   const body = (await request.json().catch(() => ({}))) as { source?: string };
   if (body.source !== 'upload' && body.source !== 'github') {
-    return NextResponse.json({ success: false, error: 'source harus upload atau github' }, { status: 400 });
+    return NextResponse.json({ success: false, error: 'مصدر التحديث يجب أن يكون الرفع الخاص أو GitHub.' }, { status: 400 });
   }
   setApkSource(body.source);
   return NextResponse.json({ success: true, source: body.source });
