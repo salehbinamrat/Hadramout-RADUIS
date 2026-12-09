@@ -453,9 +453,9 @@ export default function WhatsAppProvidersPage() {
                     className="flex-shrink-0 h-7 px-2.5 ao-gradient-primary hover:brightness-110 text-white text-[11px] font-medium rounded flex items-center gap-1 transition-colors"
                   >
                     {copiedWebhook ? (
-                      <><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg> Copied!</>
+                      <><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg> تم النسخ</>
                     ) : (
-                      <><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg> Copy</>
+                      <><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg> نسخ</>
                     )}
                   </button>
                 </div>
@@ -712,7 +712,7 @@ export default function WhatsAppProvidersPage() {
               )}
               {formData.type === 'kirimi' && (
                 <div>
-                  <ModalLabel required>Device ID</ModalLabel>
+                  <ModalLabel required>معرّف الجهاز</ModalLabel>
                   <ModalInput type="text" value={formData.senderNumber} onChange={(e) => setFormData({ ...formData, senderNumber: e.target.value })} placeholder="معرّف الجهاز من لوحة Kirimi.id" required />
                 </div>
               )}
