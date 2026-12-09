@@ -28,158 +28,158 @@ interface TemplateUpdateResponse {
 
 const templateConfig = {
   'registration-confirmation': {
-    title: 'Konfirmasi Pendaftaran',
-    description: 'Dikirim otomatis saat customer submit form pendaftaran',
+    title: 'تأكيد التسجيل',
+    description: 'تُرسل تلقائيًا عند تقديم طلب التسجيل',
     variables: ['{{customerName}}', '{{phone}}', '{{email}}', '{{address}}', '{{profileName}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'registration-approval': {
-    title: 'Persetujuan Pendaftaran',
-    description: 'Dikirim saat admin menyetujui pendaftaran customer baru',
+    title: 'الموافقة على التسجيل',
+    description: 'تُرسل عند موافقة الإدارة على تسجيل مشترك جديد',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{password}}', '{{phone}}', '{{email}}', '{{address}}', '{{profileName}}', '{{ipAddress}}', '{{expiredAt}}', '{{installationFee}}', '{{subscriptionType}}', '{{invoiceNumber}}', '{{paymentLink}}', '{{paymentToken}}', '{{baseUrl}}', '{{bankAccounts}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'admin-create-user': {
-    title: '👤 Admin Create User',
-    description: 'Dikirim saat admin membuat user manual (tanpa flow registrasi)',
+    title: '👤 إنشاء مشترك بواسطة الإدارة',
+    description: 'تُرسل عند إنشاء المشترك يدويًا دون التسجيل',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{password}}', '{{phone}}', '{{email}}', '{{address}}', '{{profileName}}', '{{area}}', '{{ipAddress}}', '{{expiredDate}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'installation-invoice': {
-    title: 'Invoice Instalasi',
-    description: 'Dikirim saat instalasi selesai dan invoice dibuat',
+    title: 'فاتورة التركيب',
+    description: 'تُرسل عند اكتمال التركيب وإنشاء الفاتورة',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{phone}}', '{{email}}', '{{address}}', '{{invoiceNumber}}', '{{amount}}', '{{dueDate}}', '{{installationFee}}', '{{paymentLink}}', '{{paymentToken}}', '{{baseUrl}}', '{{bankAccounts}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'invoice-reminder': {
-    title: 'Invoice Bulanan / Jatuh Tempo',
-    description: 'Dikirim via cron untuk invoice bulanan yang mendekati jatuh tempo',
+    title: 'الفاتورة الشهرية / الاستحقاق',
+    description: 'تُرسل عبر المجدول عند اقتراب موعد استحقاق الفاتورة الشهرية',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{customerUsername}}', '{{phone}}', '{{email}}', '{{address}}', '{{profileName}}', '{{area}}', '{{invoiceNumber}}', '{{amount}}', '{{dueDate}}', '{{daysRemaining}}', '{{paymentLink}}', '{{paymentToken}}', '{{baseUrl}}', '{{bankAccounts}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'payment-success': {
-    title: 'Pembayaran Berhasil',
-    description: 'Dikirim otomatis saat pembayaran invoice berhasil',
+    title: 'نجاح الدفع',
+    description: 'تُرسل تلقائيًا عند نجاح دفع الفاتورة',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{password}}', '{{phone}}', '{{email}}', '{{address}}', '{{profileName}}', '{{ipAddress}}', '{{expiredDate}}', '{{invoiceNumber}}', '{{amount}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'maintenance-outage': {
-    title: 'Informasi Gangguan',
-    description: 'Template untuk broadcast informasi maintenance atau gangguan jaringan',
+    title: 'معلومات الأعطال',
+    description: 'قالب لإبلاغ المشتركين بالصيانة أو أعطال الشبكة',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{phone}}', '{{email}}', '{{address}}', '{{issueType}}', '{{description}}', '{{estimatedTime}}', '{{affectedArea}}', '{{status}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{baseUrl}}'],
   },
   'maintenance-resolved': {
-    title: 'Perbaikan Selesai',
-    description: 'Template untuk broadcast informasi perbaikan selesai dan layanan kembali normal',
+    title: 'اكتمال الإصلاح',
+    description: 'قالب لإبلاغ المشتركين باكتمال الإصلاح وعودة الخدمة',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{phone}}', '{{email}}', '{{address}}', '{{description}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{baseUrl}}'],
   },
   'voucher-purchase': {
-    title: '🎫 Pembelian Voucher (cadangan)',
-    description: 'Dipakai hanya bila template Voucher Terbayar tidak ada atau nonaktif',
+    title: '🎫 شراء الكرت (احتياطي)',
+    description: 'يُستخدم فقط عند غياب قالب الكرت المدفوع أو تعطيله',
     variables: ['{{customerName}}', '{{phone}}', '{{email}}', '{{orderNumber}}', '{{profileName}}', '{{duration}}', '{{quantity}}', '{{price}}', '{{totalAmount}}', '{{paymentLink}}', '{{expiryTime}}', '{{voucherCodes}}', '{{purchaseDate}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'voucher-payment-link': {
-    title: '💳 Link Pembayaran Voucher',
-    description: 'Dikirim saat pembeli membuat pesanan e-voucher. Link berlaku 24 jam',
+    title: '💳 رابط دفع الكرت',
+    description: 'يُرسل عند طلب كرت إلكتروني؛ الرابط صالح 24 ساعة',
     variables: ['{{customerName}}', '{{phone}}', '{{email}}', '{{orderNumber}}', '{{profileName}}', '{{duration}}', '{{quantity}}', '{{price}}', '{{totalAmount}}', '{{paymentLink}}', '{{expiryTime}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'manual-extension': {
-    title: 'Perpanjangan Manual',
-    description: 'Dikirim saat admin melakukan perpanjangan langganan customer secara manual',
+    title: 'التجديد اليدوي',
+    description: 'تُرسل عند تجديد الإدارة اشتراك المشترك يدويًا',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{profileName}}', '{{area}}', '{{amount}}', '{{newExpiredAt}}', '{{invoiceNumber}}', '{{profileChanged}}', '{{companyName}}', '{{companyPhone}}'],
   },
   'manual-payment-approval': {
-    title: 'Pembayaran Manual Disetujui',
-    description: 'Dikirim otomatis saat admin menyetujui konfirmasi pembayaran manual',
+    title: 'قبول الدفع اليدوي',
+    description: 'تُرسل تلقائيًا عند قبول تأكيد الدفع اليدوي',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{invoiceNumber}}', '{{amount}}', '{{profileName}}', '{{area}}', '{{expiredDate}}', '{{companyName}}', '{{companyPhone}}'],
   },
   'manual-payment-rejection': {
-    title: 'Pembayaran Manual Ditolak',
-    description: 'Dikirim otomatis saat admin menolak konfirmasi pembayaran manual',
+    title: 'رفض الدفع اليدوي',
+    description: 'تُرسل تلقائيًا عند رفض تأكيد الدفع اليدوي',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{invoiceNumber}}', '{{profileName}}', '{{area}}', '{{rejectionReason}}', '{{paymentLink}}', '{{companyName}}', '{{companyPhone}}'],
   },
   'account-info': {
-    title: 'Informasi Akun Pelanggan',
-    description: 'Mengirimkan informasi akun pelanggan seperti username, password, dan detail lainnya',
+    title: 'معلومات حساب المشترك',
+    description: 'إرسال معلومات الحساب مثل اسم المستخدم وكلمة المرور والتفاصيل الأخرى',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{password}}', '{{phone}}', '{{email}}', '{{address}}', '{{profileName}}', '{{area}}', '{{ipAddress}}', '{{expiredDate}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'auto-renewal-success': {
-    title: 'Auto-Renewal Berhasil',
-    description: 'Dikirim otomatis saat sistem berhasil melakukan auto-renewal langganan',
+    title: 'نجاح التجديد التلقائي',
+    description: 'تُرسل تلقائيًا عند نجاح التجديد التلقائي',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{profileName}}', '{{area}}', '{{amount}}', '{{expiredDate}}', '{{newBalance}}', '{{invoiceNumber}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'general-broadcast': {
-    title: '📢 Broadcast Umum ke Pelanggan',
-    description: 'Template untuk broadcast pengumuman atau informasi umum ke pelanggan',
+    title: '📢 إعلان عام للمشتركين',
+    description: 'قالب للإعلانات والمعلومات العامة للمشتركين',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{message}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'invoice-created': {
-    title: 'Notifikasi Invoice Baru',
-    description: 'Dikirim saat invoice baru dibuat oleh sistem',
+    title: 'إشعار فاتورة جديدة',
+    description: 'تُرسل عند إنشاء فاتورة جديدة',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{phone}}', '{{email}}', '{{address}}', '{{invoiceNumber}}', '{{amount}}', '{{dueDate}}', '{{paymentLink}}', '{{paymentToken}}', '{{baseUrl}}', '{{bankAccounts}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'otp-login': {
-    title: 'Kode OTP Login',
-    description: 'Dikirim saat pelanggan atau agen login dengan OTP. Nama perusahaan diambil dari Pengaturan Perusahaan',
+    title: 'رمز التحقق OTP',
+    description: 'تُرسل عند دخول المشترك أو الموزع برمز OTP؛ اسم الشركة من إعدادات الشركة',
     variables: ['{{otpCode}}', '{{expiryMinutes}}', '{{companyName}}'],
   },
   'invoice-overdue': {
-    title: 'Invoice Overdue Reminder',
-    description: 'Dikirim saat invoice sudah melewati tanggal jatuh tempo',
+    title: 'التذكير بالفاتورة المتأخرة',
+    description: 'تُرسل عند تجاوز موعد استحقاق الفاتورة',
     variables: ['{{customerId}}', '{{customerName}}', '{{username}}', '{{phone}}', '{{email}}', '{{invoiceNumber}}', '{{amount}}', '{{dueDate}}', '{{daysOverdue}}', '{{paymentLink}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'maintenance-info': {
-    title: 'Pemberitahuan Maintenance',
-    description: 'Template untuk broadcast informasi maintenance terjadwal',
+    title: 'إشعار الصيانة',
+    description: 'قالب للإبلاغ عن الصيانة المجدولة',
     variables: ['{{customerName}}', '{{maintenanceDate}}', '{{maintenanceTime}}', '{{duration}}', '{{affectedArea}}', '{{description}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'manual_payment_admin': {
-    title: 'Notifikasi Admin Manual Payment',
-    description: 'Dikirim ke admin saat ada konfirmasi pembayaran manual dari customer',
+    title: 'إشعار الإدارة بالدفع اليدوي',
+    description: 'تُرسل للإدارة عند تأكيد المشترك الدفع اليدوي',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{invoiceNumber}}', '{{amount}}', '{{paymentDate}}', '{{paymentMethod}}', '{{bankName}}', '{{accountNumber}}', '{{proofImage}}'],
   },
   'outage_notification': {
-    title: 'Notifikasi Gangguan',
-    description: 'Dikirim otomatis saat terdeteksi gangguan jaringan atau layanan',
+    title: 'إشعار العطل',
+    description: 'تُرسل تلقائيًا عند اكتشاف عطل في الشبكة أو الخدمة',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{outageType}}', '{{affectedArea}}', '{{description}}', '{{estimatedTime}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'payment_receipt': {
-    title: '🧾 Bukti Pembayaran',
-    description: 'Dikirim sebagai bukti pembayaran yang telah diterima',
+    title: '🧾 إثبات الدفع',
+    description: 'تُرسل كإثبات لاستلام الدفع',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{invoiceNumber}}', '{{amount}}', '{{paymentDate}}', '{{paymentMethod}}', '{{receiptNumber}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'payment-confirmed': {
-    title: 'Konfirmasi Pembayaran Diterima',
-    description: 'Dikirim saat pembayaran telah dikonfirmasi dan diterima',
+    title: 'تأكيد استلام الدفع',
+    description: 'تُرسل عند تأكيد الدفع واستلامه',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{invoiceNumber}}', '{{amount}}', '{{paymentDate}}', '{{newExpiredAt}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'payment-reminder-general': {
-    title: '💰 Pengingat Pembayaran Umum',
-    description: 'Template umum untuk mengingatkan pembayaran yang akan jatuh tempo',
+    title: '💰 تذكير عام بالدفع',
+    description: 'قالب عام للتذكير بقرب استحقاق الدفع',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{invoiceNumber}}', '{{amount}}', '{{dueDate}}', '{{daysRemaining}}', '{{paymentLink}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'payment-warning': {
-    title: 'Peringatan Pembayaran Tertunda',
-    description: 'Dikirim sebagai peringatan untuk pembayaran yang tertunda',
+    title: 'تحذير من تأخر الدفع',
+    description: 'تُرسل للتحذير من تأخر الدفع',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{invoiceNumber}}', '{{amount}}', '{{dueDate}}', '{{paymentLink}}', '{{suspensionDate}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'promo-offer': {
-    title: 'Promo & Penawaran Khusus',
-    description: 'Template untuk broadcast promo atau penawaran khusus kepada pelanggan',
+    title: 'العروض الخاصة',
+    description: 'قالب للعروض الترويجية والخاصة بالمشتركين',
     variables: ['{{customerName}}', '{{promoTitle}}', '{{promoDescription}}', '{{discount}}', '{{validUntil}}', '{{termsConditions}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'thank-you': {
-    title: 'Ucapan Terima Kasih',
-    description: 'Template ucapan terima kasih kepada pelanggan',
+    title: 'رسالة شكر',
+    description: 'قالب لشكر المشتركين',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{message}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'upgrade-notification': {
-    title: 'Pemberitahuan Upgrade Paket',
-    description: 'Dikirim saat customer melakukan upgrade paket langganan',
+    title: 'إشعار ترقية الباقة',
+    description: 'تُرسل عند ترقية المشترك باقته',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{oldProfile}}', '{{newProfile}}', '{{newSpeed}}', '{{newPrice}}', '{{effectiveDate}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}'],
   },
   'voucher-purchase-success': {
-    title: '🎫 Voucher Terbayar',
-    description: 'Dikirim otomatis setelah pembayaran e-voucher masuk, berisi kode voucher',
+    title: '🎫 الكرت المدفوع',
+    description: 'تُرسل تلقائيًا بعد دفع الكرت الإلكتروني وتحتوي على رمزه',
     variables: ['{{customerName}}', '{{phone}}', '{{email}}', '{{orderNumber}}', '{{profileName}}', '{{duration}}', '{{quantity}}', '{{price}}', '{{totalAmount}}', '{{paymentLink}}', '{{expiryTime}}', '{{voucherCodes}}', '{{purchaseDate}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
   'welcome-message': {
-    title: 'Selamat Datang Pelanggan Baru',
-    description: 'Pesan selamat datang untuk pelanggan baru yang baru bergabung',
+    title: 'الترحيب بالمشترك الجديد',
+    description: 'رسالة ترحيب للمشتركين الجدد',
     variables: ['{{customerName}}', '{{customerUsername}}', '{{profileName}}', '{{expiredAt}}', '{{supportContact}}', '{{companyName}}', '{{companyPhone}}', '{{companyEmail}}', '{{companyAddress}}'],
   },
 };
@@ -277,7 +277,7 @@ export default function WhatsAppTemplatesPage() {
             </div>
             {template && (
               <span className={`px-1.5 sm:px-2 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold rounded shrink-0 border ${template.isActive ? 'bg-success/20 text-success border-success/40 ' : 'bg-muted/20 text-muted-foreground border-muted/40'}`}>
-                {template.isActive ? 'Aktif' : 'Nonaktif'}
+                {template.isActive ? 'مفعّل' : 'معطّل'}
               </span>
             )}
           </div>
@@ -306,7 +306,7 @@ export default function WhatsAppTemplatesPage() {
                   onChange={(e) => setMessage(e.target.value)}
                   className="w-full px-2.5 sm:px-3 py-2 sm:py-2.5 text-xs sm:text-sm font-mono bg-card border border-border rounded-md focus:ring-2 focus:ring-primary focus:border-teal-500 text-foreground resize-none"
                   rows={12}
-                  placeholder="Tulis template WhatsApp Anda di sini..."
+                  placeholder="اكتب قالب رسالة واتساب هنا…"
                 />
                 <p className="text-[11px] sm:text-xs text-muted-foreground dark:text-muted-foreground mt-1 sm:mt-2">{message.length} {t('whatsapp.characters')}</p>
               </div>
@@ -422,25 +422,25 @@ export default function WhatsAppTemplatesPage() {
                     className="text-[11px] sm:text-xs leading-relaxed whitespace-pre-wrap break-words"
                     dangerouslySetInnerHTML={{ __html: (() => {
                       const sampleVars: Record<string, string> = {
-                        '{{customerName}}': 'Budi Santoso', '{{namaPelanggan}}': 'Budi Santoso', '{{nama}}': 'Budi Santoso', '{{name}}': 'Budi Santoso',
+                        '{{customerName}}': 'مشترك تجريبي', '{{namaPelanggan}}': 'مشترك تجريبي', '{{nama}}': 'مشترك تجريبي', '{{name}}': 'مشترك تجريبي',
                         '{{customerUsername}}': 'budi123', '{{username}}': 'budi123',
                         '{{amount}}': 'Rp 150.000', '{{jumlah}}': 'Rp 150.000', '{{totalAmount}}': 'Rp 150.000', '{{harga}}': 'Rp 150.000',
                         '{{invoiceNumber}}': 'INV-202501-001', '{{nomorInvoice}}': 'INV-202501-001',
-                        '{{dueDate}}': '31 Januari 2025', '{{tanggalJatuhTempo}}': '31 Januari 2025',
+                        '{{dueDate}}': '31 يناير 2025', '{{tanggalJatuhTempo}}': '31 يناير 2025',
                         '{{packageName}}': 'Paket 20 Mbps', '{{paket}}': 'Paket 20 Mbps', '{{package}}': 'Paket 20 Mbps',
                         '{{phone}}': '08123456789', '{{telepon}}': '08123456789',
                         '{{address}}': 'Jl. Merdeka No. 10, RT 05/RW 03', '{{alamat}}': 'Jl. Merdeka No. 10',
-                        '{{date}}': '15 Januari 2025', '{{tanggal}}': '15 Januari 2025', '{{tanggalBayar}}': '15 Januari 2025',
-                        '{{companyName}}': 'PT. Internet Anda', '{{perusahaan}}': 'PT. Internet Anda',
+                        '{{date}}': '15 يناير 2025', '{{tanggal}}': '15 يناير 2025', '{{tanggalBayar}}': '15 يناير 2025',
+                        '{{companyName}}': 'شركة إنترنت تجريبية', '{{perusahaan}}': 'شركة إنترنت تجريبية',
                         '{{technicianName}}': 'Ahmad (Teknisi)', '{{teknisi}}': 'Ahmad (Teknisi)',
                         '{{issueDescription}}': 'Gangguan pada kabel backbone', '{{masalah}}': 'Gangguan kabel backbone',
                         '{{estimatedTime}}': '2-3 jam', '{{estimasi}}': '2-3 jam',
-                        '{{status}}': 'AKTIF', '{{period}}': 'Januari 2025', '{{periode}}': 'Januari 2025',
+                        '{{status}}': 'نشط', '{{period}}': 'يناير 2025', '{{periode}}': 'يناير 2025',
                         '{{remainingDays}}': '5', '{{sisaHari}}': '5',
                         '{{speedUp}}': '20 Mbps', '{{speedDown}}': '20 Mbps', '{{kecepatan}}': '20 Mbps',
                         '{{paymentMethod}}': 'Transfer Bank BCA', '{{metodeBayar}}': 'Transfer Bank',
-                        '{{activationDate}}': '15 Januari 2025', '{{tanggalAktif}}': '15 Januari 2025',
-                        '{{installationDate}}': '10 Januari 2025', '{{tanggalPasang}}': '10 Januari 2025',
+                        '{{activationDate}}': '15 يناير 2025', '{{tanggalAktif}}': '15 يناير 2025',
+                        '{{installationDate}}': '10 يناير 2025', '{{tanggalPasang}}': '10 يناير 2025',
                         '{{notes}}': 'Terima kasih atas pembayarannya', '{{catatan}}': '-',
                         '{{otp}}': '123456', '{{kode}}': '123456', '{{token}}': 'TKN-ABC123',
                         '{{link}}': 'https://yourdomain.com/pay', '{{url}}': 'https://yourdomain.com',
@@ -535,7 +535,7 @@ export default function WhatsAppTemplatesPage() {
                 <li>• <strong>Pembayaran Berhasil</strong>: Dikirim otomatis saat invoice dibayar</li>
                 <li>• <strong>Informasi Gangguan</strong>: Template untuk broadcast maintenance</li>
                 <li>• <strong>Perbaikan Selesai</strong>: Template untuk broadcast perbaikan selesai</li>
-                <li className="break-words">• Variabel <code className="bg-primary/20 dark:bg-blue-800 px-1 rounded text-[11px] sm:text-[11px]">{'{{nama}}'}</code> akan diganti otomatis dengan data real</li>
+                <li className="break-words">• المتغير <code className="bg-primary/20 dark:bg-blue-800 px-1 rounded text-[11px] sm:text-[11px]">{'{{nama}}'}</code> يُستبدل تلقائيًا بالبيانات الفعلية</li>
               </ul>
             </div>
           </div>
