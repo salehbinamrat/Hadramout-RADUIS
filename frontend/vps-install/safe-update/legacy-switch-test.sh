@@ -4,10 +4,8 @@
 [ "${GITHUB_ACTIONS:-}" = true ] && [ -f /etc/debian_version ] && [ "$(id -u)" = 0 ] || exit 2
 [ -n "${DIR:-}" ] && [ -n "${target:-}" ] && [ -n "${tool:-}" ] && [ -n "${origin:-}" ] || exit 2
 [ "$(ps -p 1 -o comm=)" != systemd ] && [ ! -e /var/www/salfanet-radius ] || exit 2
-baseline=6a8104a611262669222a7cf8bb647d1cf0716038
-git -C "$ROOT" cat-file -e "$baseline^{commit}"
-git -C "$ROOT" merge-base --is-ancestor "$baseline" "$target"
-git -C "$ROOT" diff --quiet "$baseline" "$target" -- backend/prisma frontend/prisma deploy/freeradius
+# Recheck exact allowlisted compatibility; never relax the production worker.
+source "$tool/schema-compat-fixture.sh"
 legacy="$DIR/legacy-source"
 app="$DIR/switch-app"
 stage="$DIR/switch-stage"
@@ -91,6 +89,15 @@ assert_new_write() {
   [ "$(sql "SELECT COUNT(*) FROM radreply WHERE username='ci_switch_card' AND value='post-switch-write'")" = 1 ]
 }
 assert_new_write
+assert_starlink_write() {
+  if [ "$schema_mode" = starlink-additive ]; then
+    [ "$(sql "SELECT COUNT(*) FROM starlink_terminals WHERE id='ci-starlink' AND name='Fixture dish' AND site='Fixture site'")" = 1 ]
+  fi
+}
+if [ "$schema_mode" = starlink-additive ]; then
+  sql "INSERT INTO starlink_terminals (id,name,site,createdAt,updatedAt) VALUES ('ci-starlink','Fixture dish','Fixture site',NOW(3),NOW(3))"
+fi
+assert_starlink_write
 echo "PASS: candidate artifact live after switch; new write recorded"
 stop_apps
 bash "$tool/swap-dirs.sh" restore "$app" "$stage" "$previous"
@@ -99,6 +106,7 @@ start_apps
 wait_for legacy_health
 assert_card
 assert_new_write
+assert_starlink_write
 echo "PASS: old release restored without restoring over newer database writes"
 # Reapply using the same stable path. No old backup is imported into the live DB.
 stop_apps
@@ -108,6 +116,7 @@ start_apps
 wait_for candidate_health
 assert_card
 assert_new_write
+assert_starlink_write
 result=$(timeout 5 radtest -t pap hadramout_ci fixture-radius-only 127.0.0.1 0 testing123 2>&1 || true)
 grep -q 'Access-Accept' <<<"$result"
 rm -f "$DIR/fixture-journal"

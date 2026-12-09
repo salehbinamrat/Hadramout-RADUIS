@@ -3520,3 +3520,20 @@ model cashAdvanceRepayment {
   @@index([payslipId])
   @@map("cash_advance_repayments")
 }
+
+
+// Independent inventory: no foreign keys or modifications to existing fiber data.
+model starlinkTerminal {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(100)
+  site        String   @db.VarChar(120)
+  kitNumber   String?  @unique @db.VarChar(100)
+  endpointKey String?  @unique @db.VarChar(60)
+  latitude    Float?
+  longitude   Float?
+  notes       String?  @db.Text
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("starlink_terminals")
+}

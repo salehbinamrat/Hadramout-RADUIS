@@ -25,6 +25,7 @@ trap cleanup EXIT
 trap 'echo "Runtime fixture failed at line $LINENO" >&2; if [ -S "$PM2_HOME/rpc.sock" ]; then pm2 list || true;pm2 logs --nostream --lines 15 || true;fi' ERR
 target=$(git -C "$ROOT" rev-parse HEAD)
 [[ "$target" =~ ^[a-f0-9]{40}$ ]]
+source "$tool/schema-compat-fixture.sh"
 export NEXTAUTH_SECRET="$(openssl rand -hex 32)"
 export CRON_SECRET="$(openssl rand -hex 32)"
 export NEXTAUTH_URL=http://127.0.0.1:18080
@@ -39,8 +40,18 @@ SQL
 pnpm install --frozen-lockfile
 pnpm --filter @salfanet/shared-types build
 pnpm --filter @salfanet/backend exec prisma generate
-# Only the fresh fixture database: never apply DDL during a production upgrade.
+# Only the disposable fixture DB: prove the additive change on the old schema first.
+if [ "$schema_mode" = starlink-additive ]; then
+  pnpm --filter @salfanet/backend exec prisma db push --schema "$DIR/legacy-schema.prisma" --skip-generate
+  mariadb -uroot hadramout_runtime -e "INSERT INTO radcheck (username,attribute,op,value) VALUES ('ci_schema_card','Cleartext-Password',':=','schema-fixture-only')"
+  [ "$(mariadb -uroot -N -B hadramout_runtime -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='hadramout_runtime' AND table_name='starlink_terminals'")" = 0 ]
+fi
 pnpm --filter @salfanet/backend exec prisma db push --skip-generate
+if [ "$schema_mode" = starlink-additive ]; then
+  [ "$(mariadb -uroot -N -B hadramout_runtime -e "SELECT COUNT(*) FROM radcheck WHERE username='ci_schema_card' AND value='schema-fixture-only'")" = 1 ]
+  [ "$(mariadb -uroot -N -B hadramout_runtime -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='hadramout_runtime' AND table_name='starlink_terminals'")" = 1 ]
+  echo 'PASS: additive Starlink table created from legacy schema; existing RADIUS row retained.'
+fi
 pnpm --filter @salfanet/backend exec prisma migrate diff --from-schema-datasource prisma/schema.prisma --to-schema-datamodel prisma/schema.prisma --exit-code
 # Match the worker: use unreachable build database; runtime must connect to fixture.
 NEXT_PUBLIC_HADRAMOUT_BUILD_COMMIT="$target" DATABASE_URL=mysql://build:build@127.0.0.1:1/build pnpm --filter @salfanet/backend build
