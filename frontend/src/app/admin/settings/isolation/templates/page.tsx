@@ -151,15 +151,15 @@ export default function TemplatesPage() {
       customerName: 'John Doe',
       username: 'user001',
       customerId: 'CUST-001',
-      profileName: 'Paket 10 Mbps',
-      area: 'Area Pusat',
-      address: 'Jl. Contoh No. 1',
+      profileName: 'باقة 10 Mbps',
+      area: 'المنطقة الرئيسية',
+      address: 'عنوان تجريبي',
       rateLimit: '64k/64k',
       qrCode: `${companyBaseUrl}/pay/xxx`,
       companyPhoneClean: '6281234567890',
       phoneNumber: '081234567890',
-      expiredDate: '15 Desember 2024',
-      gracePeriodEnd: '20 Desember 2024',
+      expiredDate: '15 ديسمبر 2024',
+      gracePeriodEnd: '20 ديسمبر 2024',
       totalUnpaid: 'Rp 500.000',
       paymentLink: `${companyBaseUrl}/pay/xxx`,
       companyPhone: '0812-3456-7890',
@@ -196,7 +196,7 @@ export default function TemplatesPage() {
             <button
               onClick={() => setViewMode('desktop')}
               className={`p-2 rounded ${viewMode === 'desktop' ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground dark:text-muted-foreground'}`}
-              title="Desktop view"
+              title="معاينة الكمبيوتر"
             >
               <Monitor className="w-4 h-4" />
             </button>
@@ -214,7 +214,7 @@ export default function TemplatesPage() {
             >
               <Smartphone className="w-4 h-4" />
             </button>
-            <div className="ml-auto text-xs text-muted-foreground">
+            <div className="ms-auto text-xs text-muted-foreground">
               {viewMode === 'mobile' ? '375px' : viewMode === 'tablet' ? '768px' : 'Full Width'}
             </div>
           </div>
@@ -236,26 +236,26 @@ export default function TemplatesPage() {
   };
 
   const availableVariables = [
-    { key: 'companyName', desc: 'Nama perusahaan' },
-    { key: 'customerName', desc: 'Nama customer' },
-    { key: 'username', desc: 'Username PPPoE' },
-    { key: 'phoneNumber', desc: 'Nomor HP customer' },
-    { key: 'expiredDate', desc: 'Tanggal expired' },
-    { key: 'gracePeriodEnd', desc: 'Akhir grace period' },
-    { key: 'totalUnpaid', desc: 'Total tagihan belum dibayar' },
-    { key: 'paymentLink', desc: 'Link pembayaran' },
-    { key: 'companyPhone', desc: 'Telepon perusahaan' },
-    { key: 'companyWhatsapp', desc: 'WhatsApp perusahaan' },
-    { key: 'companyEmail', desc: 'Email perusahaan' },
-    { key: 'companyWebsite', desc: 'Website perusahaan' },
-    { key: 'qrCodeImage', desc: 'URL QR Code image' },
-    { key: 'customerId', desc: 'ID pelanggan' },
-    { key: 'profileName', desc: 'Nama paket' },
-    { key: 'area', desc: 'Area pelanggan' },
-    { key: 'address', desc: 'Alamat pelanggan' },
-    { key: 'rateLimit', desc: 'Batas kecepatan saat isolir' },
-    { key: 'qrCode', desc: 'Link pembayaran untuk QR' },
-    { key: 'companyPhoneClean', desc: 'Telepon perusahaan format 62... (untuk wa.me)' },
+    { key: 'companyName', desc: 'اسم الشركة' },
+    { key: 'customerName', desc: 'اسم المشترك' },
+    { key: 'username', desc: 'اسم مستخدم PPPoE' },
+    { key: 'phoneNumber', desc: 'رقم هاتف المشترك' },
+    { key: 'expiredDate', desc: 'تاريخ انتهاء الاشتراك' },
+    { key: 'gracePeriodEnd', desc: 'نهاية فترة السماح' },
+    { key: 'totalUnpaid', desc: 'إجمالي الفواتير غير المدفوعة' },
+    { key: 'paymentLink', desc: 'رابط الدفع' },
+    { key: 'companyPhone', desc: 'هاتف الشركة' },
+    { key: 'companyWhatsapp', desc: 'واتساب الشركة' },
+    { key: 'companyEmail', desc: 'بريد الشركة الإلكتروني' },
+    { key: 'companyWebsite', desc: 'موقع الشركة' },
+    { key: 'qrCodeImage', desc: 'رابط صورة رمز QR' },
+    { key: 'customerId', desc: 'معرّف المشترك' },
+    { key: 'profileName', desc: 'اسم الباقة' },
+    { key: 'area', desc: 'منطقة المشترك' },
+    { key: 'address', desc: 'عنوان المشترك' },
+    { key: 'rateLimit', desc: 'حد السرعة أثناء العزل' },
+    { key: 'qrCode', desc: 'رابط الدفع لرمز QR' },
+    { key: 'companyPhoneClean', desc: 'هاتف الشركة بالصيغة الدولية دون علامة الجمع (لرابط wa.me)' },
   ];
 
   if (loading) {
@@ -274,9 +274,9 @@ export default function TemplatesPage() {
           <div className="flex items-center justify-between mb-4">
             <div>
               <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">
-                {editingTemplate.type === 'whatsapp' && <MessageCircle className="w-6 h-6 text-brand-500 dark:text-brand-500 dark:drop- inline mr-2" />}
-                {editingTemplate.type === 'email' && <Mail className="w-6 h-6 text-brand-500 dark:text-brand-500 dark:drop- inline mr-2" />}
-                {editingTemplate.type === 'html_page' && <Globe className="w-6 h-6 text-brand-500 dark:text-brand-500 dark:drop- inline mr-2" />}
+                {editingTemplate.type === 'whatsapp' && <MessageCircle className="w-6 h-6 text-brand-500 dark:text-brand-500 dark:drop- inline me-2" />}
+                {editingTemplate.type === 'email' && <Mail className="w-6 h-6 text-brand-500 dark:text-brand-500 dark:drop- inline me-2" />}
+                {editingTemplate.type === 'html_page' && <Globe className="w-6 h-6 text-brand-500 dark:text-brand-500 dark:drop- inline me-2" />}
                 {t('isolation.editTemplate')} {editingTemplate.name}
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground mt-1">
@@ -356,14 +356,14 @@ export default function TemplatesPage() {
                       value={editingTemplate.subject || ''}
                       onChange={(e) => setEditingTemplate({ ...editingTemplate, subject: e.target.value })}
                       className="w-full px-3 py-2 border border-border rounded-lg bg-card text-foreground"
-                      placeholder="Subject email..."
+                      placeholder="موضوع البريد الإلكتروني…"
                     />
                   </div>
                 )}
 
                 <div>
                   <label className="block text-sm font-medium text-foreground mb-2">
-                    {editingTemplate.type === 'whatsapp' ? t('isolation.whatsappTemplateDesc') : 'HTML Template'}
+                    {editingTemplate.type === 'whatsapp' ? t('isolation.whatsappTemplateDesc') : 'قالب HTML'}
                   </label>
                   <textarea
                     value={editingTemplate.message}
@@ -372,7 +372,7 @@ export default function TemplatesPage() {
                     rows={editingTemplate.type === 'whatsapp' ? 15 : 20}
                     placeholder={
                       editingTemplate.type === 'whatsapp'
-                        ? 'Ketik pesan template...'
+                        ? 'اكتب نص رسالة القالب…'
                         : '<!DOCTYPE html>\n<html>...'
                     }
                   />
@@ -486,7 +486,7 @@ export default function TemplatesPage() {
                 {getTemplateIcon(template.type)}
                 <div>
                   <h3 className="text-sm font-semibold text-foreground">{template.name}</h3>
-                  <p className="text-[11px] text-muted-foreground capitalize">{template.type.replace('_', ' ')}</p>
+                  <p className="text-[11px] text-muted-foreground capitalize">{({whatsapp:'واتساب',email:'البريد الإلكتروني',html_page:'صفحة HTML'} as Record<string,string>)[template.type] ?? template.type}</p>
                 </div>
               </div>
               {template.isActive ? (
@@ -536,7 +536,7 @@ export default function TemplatesPage() {
                 <div>
                   <h3 className="font-semibold text-foreground">{template.name}</h3>
                   <p className="text-xs text-muted-foreground dark:text-muted-foreground capitalize mt-1">
-                    {template.type.replace('_', ' ')}
+                    {({whatsapp:'واتساب',email:'البريد الإلكتروني',html_page:'صفحة HTML'} as Record<string,string>)[template.type] ?? template.type}
                   </p>
                 </div>
               </div>
