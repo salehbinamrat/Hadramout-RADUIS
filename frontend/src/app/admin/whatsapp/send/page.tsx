@@ -579,21 +579,21 @@ export default function SendMessagePage() {
                   Variabel yang tersedia untuk broadcast:
                 </p>
                 <div className="mt-1 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground dark:text-muted-foreground">
-                  <div><code className="bg-muted px-1 rounded">{'{{customerName}}'}</code> atau <code className="bg-muted px-1 rounded">{'{{name}}'}</code></div>
+                  <div><code className="bg-muted px-1 rounded">{'{{customerName}}'}</code> أو <code className="bg-muted px-1 rounded">{'{{name}}'}</code></div>
                   <div><code className="bg-muted px-1 rounded">{'{{username}}'}</code></div>
-                  <div><code className="bg-muted px-1 rounded">{'{{profileName}}'}</code> atau <code className="bg-muted px-1 rounded">{'{{paket}}'}</code></div>
-                  <div><code className="bg-muted px-1 rounded">{'{{price}}'}</code> atau <code className="bg-muted px-1 rounded">{'{{harga}}'}</code></div>
+                  <div><code className="bg-muted px-1 rounded">{'{{profileName}}'}</code> أو <code className="bg-muted px-1 rounded">{'{{paket}}'}</code></div>
+                  <div><code className="bg-muted px-1 rounded">{'{{price}}'}</code> أو <code className="bg-muted px-1 rounded">{'{{harga}}'}</code></div>
                   <div><code className="bg-muted px-1 rounded">{'{{phone}}'}</code></div>
                   <div><code className="bg-muted px-1 rounded">{'{{email}}'}</code></div>
-                  <div><code className="bg-muted px-1 rounded">{'{{address}}'}</code> atau <code className="bg-muted px-1 rounded">{'{{alamat}}'}</code></div>
+                  <div><code className="bg-muted px-1 rounded">{'{{address}}'}</code> أو <code className="bg-muted px-1 rounded">{'{{alamat}}'}</code></div>
                   <div><code className="bg-muted px-1 rounded">{'{{companyName}}'}</code></div>
                   <div><code className="bg-muted px-1 rounded">{'{{companyPhone}}'}</code></div>
                   <div><code className="bg-muted px-1 rounded">{'{{companyAddress}}'}</code></div>
                 </div>
                 <div className="mt-2 p-2 bg-warning/10 border border-warning/30 rounded text-[11px] text-yellow-800 dark:text-yellow-200">
-                  <p className="font-medium mb-1">Catatan Penting:</p>
-                  <p>Variabel invoice seperti <code className="bg-warning/20 dark:bg-yellow-800 px-1 rounded">{'{{invoiceNumber}}'}</code>, <code className="bg-warning/20 dark:bg-yellow-800 px-1 rounded">{'{{amount}}'}</code>, <code className="bg-warning/20 dark:bg-yellow-800 px-1 rounded">{'{{dueDate}}'}</code>, <code className="bg-warning/20 dark:bg-yellow-800 px-1 rounded">{'{{paymentLink}}'}</code> TIDAK tersedia di broadcast manual.</p>
-                  <p className="mt-1">Untuk mengirim pesan invoice, gunakan fitur <strong>WhatsApp Notifications</strong> yang otomatis mengirim saat invoice dibuat.</p>
+                  <p className="font-medium mb-1">ملاحظة مهمة:</p>
+                  <p>متغيرات الفواتير مثل <code className="bg-warning/20 dark:bg-yellow-800 px-1 rounded">{'{{invoiceNumber}}'}</code>, <code className="bg-warning/20 dark:bg-yellow-800 px-1 rounded">{'{{amount}}'}</code>, <code className="bg-warning/20 dark:bg-yellow-800 px-1 rounded">{'{{dueDate}}'}</code>, <code className="bg-warning/20 dark:bg-yellow-800 px-1 rounded">{'{{paymentLink}}'}</code> غير متاحة في الإرسال الجماعي اليدوي.</p>
+                  <p className="mt-1">لإرسال رسائل الفواتير، استخدم ميزة <strong>إشعارات واتساب</strong> التي ترسل الرسالة تلقائيًا عند إنشاء الفاتورة.</p>
                 </div>
               </div>
               <div className="p-3 space-y-3">
