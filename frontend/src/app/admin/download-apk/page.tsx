@@ -327,13 +327,15 @@ function ReleasePanel() {
   const sourceQuery = useApiQuery<{ success: boolean; source: 'upload' | 'github' }>('/api/admin/apk/source');
   const [savingSource, setSavingSource] = useState(false);
   const [sourceError, setSourceError] = useState<string | null>(null);
-  const source = sourceQuery.data?.source ?? 'upload';
+  const source = !sourceQuery.isError && sourceQuery.data?.success === true && (sourceQuery.data.source === 'upload' || sourceQuery.data.source === 'github') ? sourceQuery.data.source : null;
   const changeSource = async (next: 'upload' | 'github') => {
     setSavingSource(true);
     setSourceError(null);
     try {
-      await apiAdmin('/api/admin/apk/source', { method: 'PUT', body: JSON.stringify({ source: next }) });
-      await sourceQuery.refetch();
+      const result = await apiAdmin<{success:boolean;source:string}>('/api/admin/apk/source', { method: 'PUT', body: JSON.stringify({ source: next }) });
+      if(result?.success !== true || result.source !== next) throw new Error('لم يؤكد الخادم حفظ المصدر.');
+      const refreshed = await sourceQuery.refetch();
+      if(refreshed.isError || refreshed.data?.source !== next) throw new Error('تعذر التحقق من المصدر بعد الحفظ.');
     } catch (e) {
       setSourceError(e instanceof Error ? e.message : 'تعذر حفظ مصدر التحديث.');
     } finally {
@@ -394,7 +396,7 @@ function ReleasePanel() {
         <Upload className="w-3.5 h-3.5 text-primary" /> نشر إصدارات التطبيقات
       </div>
       <p className="text-[11px] text-muted-foreground mb-3">
-        انشر هنا إصدار التطبيق الأصلي الموقّع، وليس غلاف WebView المبني أدناه. الحد الأقصى {formatBytes(maxBytes)}.
+        انشر هنا إصدار التطبيق الأصلي الموقّع، وليس غلاف WebView. التطبيقات الأصلية الخمسة تتصل بعنوان خادم حضرموت راديوس من إعدادات الخادم داخل التطبيق. الحد الأقصى {formatBytes(maxBytes)}.
         يجب أن يكون رقم البناء أعلى وأن يكون توقيع الإصدار متوافقًا مع التطبيق المثبت.
       </p>
       <div className="rounded-lg border border-border bg-muted p-3 mb-3">
@@ -410,7 +412,7 @@ function ReleasePanel() {
               key={key}
               type="button"
               aria-pressed={source === key}
-              disabled={savingSource || sourceQuery.isLoading}
+              disabled={savingSource || sourceQuery.isLoading || source === null}
               onClick={() => source !== key && changeSource(key)}
               className={`px-3 py-1.5 rounded-md text-xs font-medium disabled:opacity-60 ${source === key ? 'bg-primary text-white' : 'text-muted-foreground hover:text-foreground'}`}
             >
@@ -418,6 +420,7 @@ function ReleasePanel() {
             </button>
           ))}
         </div>
+        {source === null && !sourceQuery.isLoading && <p role="alert" className="text-xs text-destructive">لم يتم التحقق من مصدر التحديث. <button type="button" className="underline" onClick={()=>void sourceQuery.refetch()}>إعادة الفحص</button></p>}
         {sourceError && <p className="text-xs text-red-700 dark:text-red-400 mt-2">{sourceError}</p>}
       </div>
       {query.isLoading && (
@@ -443,7 +446,7 @@ function ReleasePanel() {
                       <a href={r.url} className="text-primary hover:underline">تنزيل للفحص</a>
                     </p>
                   ) : (
-                    <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">لا يوجد إصدار مرفوع؛ زر التنزيل في صفحة الدخول مخفي.</p>
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5">لا يوجد إصدار خاص مرفوع لهذا الدور؛ توفر نسخة GitHub يعتمد على المصدر المحدد والإصدار المنشور.</p>
                   )}
                   {r.available && r.note && <p className="text-[11px] text-muted-foreground mt-0.5 break-words">الملاحظات: {r.note}</p>}
                   {r.available && r.minVersionCode !== undefined && (
@@ -792,7 +795,7 @@ export default function DownloadApkPage() {
 
       <div className="ao-card p-4 text-sm text-muted-foreground space-y-2">
         <h2 className="font-bold text-foreground">دليل الاستخدام</h2>
-        <p>ابنِ نسخة WebView للتجربة، أو انشر إصدارًا أصليًا موقّعًا للتحديثات. لا يتطلب تشغيل نظام راديوس بناء تطبيقات Android.</p>
+        <p>التطبيقات الأصلية الخمسة هي الخيار المستهدف للتشغيل. اختر إعدادات الخادم داخل التطبيق، وأدخل عنوان النظام الأساسي دون مسار /admin أو /api. استخدم HTTPS موثوقًا للوصول الخارجي. يمكن بناء WebView للتجربة، لكنه ليس بديلًا متوافقًا للتحديث فوق التطبيق الأصلي.</p>
         <div className="flex flex-wrap gap-2 text-xs"><a href="#apk-build" className="rounded-lg border border-border px-3 py-2 text-primary">بناء التطبيقات</a><a href="#apk-release" className="rounded-lg border border-border px-3 py-2 text-primary">نشر الإصدارات</a><a href="#apk-push" className="rounded-lg border border-border px-3 py-2 text-primary">الإشعارات</a></div>
       </div>
       <h2 id="apk-build" className="text-lg font-bold text-foreground scroll-mt-24">1. بناء تطبيقات WebView</h2>
