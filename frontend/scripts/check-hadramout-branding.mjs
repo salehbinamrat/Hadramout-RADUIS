@@ -2494,3 +2494,13 @@ test('Starlink inventory validates records and only allows operator-approved pri
  assert.ok(page.includes("الموقع المسجل يدوي وليس تتبع GPS حياً"));
  assert.ok(page.includes('https://www.starlink.com/account'));
 });
+
+
+test('Starlink diagnostics stays read-only and identity-gated',()=>{
+ const api=read('backend/src/app/api/network/starlink/route.ts');
+ const helper=read('backend/src/lib/network/starlink-diagnostics.ts');
+ const ui=read('frontend/src/app/admin/network/starlink/page.tsx');
+ for(const term of ["requirePermission('network.edit')",'approvedStarlinkEndpoint(terminal.endpointKey)','expectedStarlinkIdentity(terminal.endpointKey)','readStarlinkDiagnostics(host,expected)','activeProbes.size >= 4'])assert.ok(api.includes(term),term);
+ for(const term of ["dish.id!==expected","'identity-mismatch'","'getDiagnostics'".replaceAll("'",""),"timeout:5000","maxBuffer:64*1024","'/usr/local/bin/grpcurl'"])assert.ok(helper.includes(term),term);
+ assert.ok(ui.includes('قراءة التشخيص'));assert.ok(ui.includes("state==='diagnostics-verified'"));
+});

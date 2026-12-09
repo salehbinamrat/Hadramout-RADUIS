@@ -4,6 +4,8 @@ import { prisma } from '@/server/db/client';
 import { requirePermission } from '@/server/middleware/api-auth';
 import { approvedStarlinkEndpoint, parseTerminal } from '@/lib/network/starlink-inventory';
 
+import { expectedStarlinkIdentity, readStarlinkDiagnostics } from '@/lib/network/starlink-diagnostics';
+
 export const runtime = 'nodejs';
 const select = { id:true,name:true,site:true,kitNumber:true,endpointKey:true,latitude:true,longitude:true,notes:true,updatedAt:true } as const;
 const fail = (error: string,status: number) => NextResponse.json({success:false,error},{status});
@@ -50,13 +52,13 @@ export async function PUT(request: Request) {
   }
 }
 
-// A manual TCP reachability check only. No arbitrary destinations from the browser.
+// Manual read-only checks only; both actions share the bounded per-host concurrency.
 const activeProbes = new Set<string>();
 export async function PATCH(request: Request) {
   const auth = await requirePermission('network.edit');
   if (!auth.authorized) return auth.response;
-  let id: string;
-  try { const body = await request.json(); if (!idValid(body?.id)) throw new Error('invalid'); id=body.id; }
+  let id: string; let action: 'reachability'|'diagnostics';
+  try { const body = await request.json(); if (!idValid(body?.id)||Object.keys(body).some(k=>k!=='id'&&k!=='action')||(body.action!==undefined&&body.action!=='reachability'&&body.action!=='diagnostics')) throw new Error('invalid'); id=body.id; action=body.action??'reachability'; }
   catch { return fail('معرّف الجهاز غير صالح.',400); }
   try {
     const terminal = await prisma.starlinkTerminal.findUnique({where:{id},select:{endpointKey:true}});
@@ -66,6 +68,11 @@ export async function PATCH(request: Request) {
     if (activeProbes.has(host) || activeProbes.size >= 4) return fail('يوجد فحص جارٍ. أعد المحاولة.',429);
     activeProbes.add(host);
     try {
+      if(action==='diagnostics'){
+        const expected=expectedStarlinkIdentity(terminal.endpointKey);
+        const result=await readStarlinkDiagnostics(host,expected);
+        return NextResponse.json({success:true,...result,checkedAt:new Date().toISOString()});
+      }
       const reachable = await new Promise<boolean>(resolve => {
         const socket = connect({host,port:9200});
         const finish = (value:boolean) => { socket.destroy(); resolve(value); };
