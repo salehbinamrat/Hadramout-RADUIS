@@ -140,6 +140,8 @@ jobs:
         run: pnpm --filter @salfanet/backend... install --frozen-lockfile
       - name: Generate Prisma client
         run: pnpm --filter @salfanet/backend exec prisma generate
+      - name: Test Starlink read-only diagnostics and identity gates
+        run: pnpm --filter @salfanet/backend exec tsx --test tests/starlink-diagnostics.test.ts
       - name: Build backend
         run: pnpm --filter @salfanet/backend build
 
