@@ -15,18 +15,23 @@ class InvoiceProvider extends ChangeNotifier {
   }
 
   Future<void> load({bool force = false}) async {
-    if (_loadedOnce && !force) return;
+    if (loading || (_loadedOnce && !force)) return;
     loading = true;
     error = null;
     notifyListeners();
     try {
       final res = await ApiClient.instance.get('/api/customer/invoices', query: {'page': 1, 'limit': 50});
-      final data = res['data'] as Map<String, dynamic>? ?? const {};
+      if (res['success'] != true || res['data'] is! Map<String, dynamic> || (res['data'] as Map<String, dynamic>)['invoices'] is! List) {
+        throw ApiException('لم يؤكد الخادم قائمة الفواتير.');
+      }
+      final data = res['data'] as Map<String, dynamic>;
       final page = InvoicePage.fromJson(data);
       invoices = page.invoices;
       _loadedOnce = true;
     } on ApiException catch (e) {
       error = e.message;
+    } catch (_) {
+      error = 'تعذر قراءة بيانات الفواتير.';
     } finally {
       loading = false;
       notifyListeners();
