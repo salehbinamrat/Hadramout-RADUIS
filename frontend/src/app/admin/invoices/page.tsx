@@ -27,7 +27,6 @@ import { Pagination } from '@/components/Pagination';
 import { PageHeader, StatCard, ActionButton, SearchField, Skeleton, SkeletonRows, EmptyState } from '@/components/ao';
 import { InstallerFilter, InstallerSummaryBar, groupHeading, type InstallerGroup } from '@/components/InstallerFilter';
 import { InvoiceLoadFailure } from '@/components/invoices/InvoiceLoadFailure';
-import { INSTALLER_UNSET_LABEL } from '@/lib/api/installers';
 import Link from 'next/link';
 import { invoiceApi, pppoeApi, apiAdmin, buildUrl } from '@/lib/api';
 import { useApiQuery, useApiMutation, useQueryClient, buildQueryKey } from '@/lib/api/hooks';
@@ -197,7 +196,7 @@ export default function InvoicesPage() {
   const listFailed = !loading && (isError || !Array.isArray(invoicesData?.invoices) || !invoicesData?.stats);
   const installerSummary = invoicesData?.installerSummary;
   // API Invoice type lacks nested `user` relation; local Invoice includes it
-  const invoices = (invoicesData?.invoices as unknown as Invoice[]) || [];
+  const invoices = Array.isArray(invoicesData?.invoices) ? invoicesData.invoices as unknown as Invoice[] : [];
   const totalCount = invoicesData?.total || 0;
   const totalPages = invoicesData?.totalPages || 1;
   const stats = invoicesData?.stats || {
@@ -375,7 +374,7 @@ export default function InvoicesPage() {
 
   const handleDeleteInvoice = async (invoice: Invoice) => {
     const confirmed = await showConfirm(
-      `${t('invoices.deleteConfirm', { number: invoice.invoiceNumber })}\n\n${invoice.customerName || invoice.customerUsername || 'Unknown'}\n${formatCurrency(Number(invoice.amount))}`,
+      `${t('invoices.deleteConfirm', { number: invoice.invoiceNumber })}\n\n${invoice.customerName || invoice.customerUsername || 'غير معروف'}\n${formatCurrency(Number(invoice.amount))}`,
       t('invoices.deleteInvoice')
     );
     if (!confirmed) return;
@@ -852,7 +851,7 @@ export default function InvoicesPage() {
   const isGroupStart = (idx: number) =>
     groupByInstaller && (idx === 0 || installerKey(filteredInvoices[idx]) !== installerKey(filteredInvoices[idx - 1]));
   const renderGroupHeading = (installerId: string | null) => {
-    const h = groupHeading(installerSummary, { installerId });
+    const h = groupHeading(installerSummary, { installerId }, true);
     return (
       <div className="flex items-baseline justify-between gap-2">
         <span className={`text-[11px] font-semibold ${installerId ? 'text-foreground' : 'text-muted-foreground'}`}>{h.name}</span>
@@ -877,7 +876,7 @@ export default function InvoicesPage() {
   const dateInputClass = 'h-9 rounded-xl border border-border bg-card px-2 text-xs text-foreground transition hover:border-primary/40 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15';
 
   return (
-    <div>
+    <div dir="rtl">
       <div className="space-y-5 sm:space-y-6">
         <PageHeader
           icon={<FileText />}
@@ -941,7 +940,7 @@ export default function InvoicesPage() {
           </div>
 
           <div className="flex flex-col gap-2.5 px-4 pt-3 sm:px-5 md:flex-row md:flex-wrap md:items-center">
-            <InstallerFilter value={filterInstaller} onChange={setFilterInstaller} className="md:w-56" />
+            <InstallerFilter value={filterInstaller} onChange={setFilterInstaller} className="md:w-56" arabic />
             <label className="flex cursor-pointer select-none items-center gap-2 text-xs text-muted-foreground">
               <input
                 type="checkbox"
@@ -972,7 +971,7 @@ export default function InvoicesPage() {
 
           <div className="mt-3 border-t border-border" />
           {groupByInstaller && installerSummary && (
-            <InstallerSummaryBar groups={installerSummary} selected={filterInstaller} onSelect={setFilterInstaller} unit="فاتورة" />
+            <InstallerSummaryBar groups={installerSummary} selected={filterInstaller} onSelect={setFilterInstaller} unit="فاتورة" arabic />
           )}
 
           {/* Table */}
@@ -995,10 +994,10 @@ export default function InvoicesPage() {
                   <TableHead className="text-[11px] py-2 hidden lg:table-cell">{t('nav.profile')}</TableHead>
                   <TableHead className="text-[11px] py-2 hidden xl:table-cell">{t('common.area')}</TableHead>
                   {!groupByInstaller && <TableHead className="text-[11px] py-2 hidden lg:table-cell">فني التركيب</TableHead>}
-                  <TableHead className="text-[11px] py-2 text-right">{t('invoices.amount')}</TableHead>
+                  <TableHead className="text-[11px] py-2 text-end">{t('invoices.amount')}</TableHead>
                   <TableHead className="text-[11px] py-2">{t('invoices.status')}</TableHead>
                   <TableHead className="text-[11px] py-2 hidden sm:table-cell">{t('invoices.dueDate')}</TableHead>
-                  <TableHead className="text-[11px] py-2 text-right">{t('common.actions')}</TableHead>
+                  <TableHead className="text-[11px] py-2 text-end">{t('common.actions')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -1044,13 +1043,13 @@ export default function InvoicesPage() {
                       </TableCell>
                       {!groupByInstaller && (
                         <TableCell className="py-2 hidden lg:table-cell text-[11px] text-muted-foreground">
-                          {invoice.user?.installer?.name || INSTALLER_UNSET_LABEL}
+                          {invoice.user?.installer?.name || 'غير محدد'}
                         </TableCell>
                       )}
-                      <TableCell className="py-2 text-right font-medium text-xs">{formatCurrency(Number(invoice.amount))}</TableCell>
+                      <TableCell className="py-2 text-end font-medium text-xs">{formatCurrency(Number(invoice.amount))}</TableCell>
                       <TableCell className="py-2">{getStatusBadge(invoice.status)}</TableCell>
                       <TableCell className="py-2 hidden sm:table-cell text-[11px] text-muted-foreground">{formatDate(invoice.dueDate)}</TableCell>
-                      <TableCell className="py-2 text-right">
+                      <TableCell className="py-2 text-end">
                         <div className="flex items-center justify-end gap-1">
                           {invoice.paymentLink && (
                             <button onClick={() => handleCopyPaymentLink(invoice)} className="p-1 hover:bg-muted rounded" title="نسخ رابط الدفع">
@@ -1146,7 +1145,7 @@ export default function InvoicesPage() {
                     {!groupByInstaller && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">فني التركيب:</span>
-                        <span className="text-muted-foreground">{invoice.user?.installer?.name || INSTALLER_UNSET_LABEL}</span>
+                        <span className="text-muted-foreground">{invoice.user?.installer?.name || 'غير محدد'}</span>
                       </div>
                     )}
                     <div className="flex justify-between">
@@ -1204,7 +1203,7 @@ export default function InvoicesPage() {
 
         {/* Detail Dialog */}
         <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent dir="rtl" className="max-w-md">
             <DialogHeader>
               <DialogTitle className="text-sm">{t('common.details')}</DialogTitle>
               <DialogDescription className="text-xs">{selectedInvoice?.invoiceNumber}</DialogDescription>
@@ -1278,7 +1277,7 @@ export default function InvoicesPage() {
 
         {/* Print Dialog */}
         <Dialog open={printDialogInvoice !== null} onOpenChange={(open) => { if (!open) setPrintDialogInvoice(null); }}>
-          <DialogContent className="max-w-xs p-0 overflow-y-auto gap-0">
+          <DialogContent dir="rtl" className="max-w-xs p-0 overflow-y-auto gap-0">
             <div className="h-1 w-full bg-primary" />
             <div className="p-5">
               <DialogHeader className="mb-4">
@@ -1300,7 +1299,7 @@ export default function InvoicesPage() {
                   className="flex items-center gap-3 w-full px-4 py-3 rounded-xl ao-gradient-primary text-white hover:brightness-110 transition-colors"
                 >
                   <FileText className="w-5 h-5 flex-shrink-0" />
-                  <div className="text-left">
+                  <div className="text-start">
                     <div className="text-sm font-bold">طابعة عادية</div>
                     <div className="text-[11px] opacity-80">A4 / Letter &mdash; فاتورة كاملة</div>
                   </div>
@@ -1310,7 +1309,7 @@ export default function InvoicesPage() {
                   className="flex items-center gap-3 w-full px-4 py-3 rounded-xl bg-card text-foreground border border-border hover:bg-muted transition-colors"
                 >
                   <Printer className="w-5 h-5 flex-shrink-0" />
-                  <div className="text-left">
+                  <div className="text-start">
                     <div className="text-sm font-bold">طابعة حرارية</div>
                     <div className="text-[11px] opacity-80">58mm / 80mm &mdash; إيصال</div>
                   </div>
@@ -1331,7 +1330,7 @@ export default function InvoicesPage() {
 
         {/* Payment Dialog */}
         <Dialog open={isPaymentDialogOpen} onOpenChange={setIsPaymentDialogOpen}>
-          <DialogContent className="max-w-xs p-0 overflow-y-auto gap-0">
+          <DialogContent dir="rtl" className="max-w-xs p-0 overflow-y-auto gap-0">
             {/* Coloured header strip */}
             <div className="h-1 w-full bg-success" />
             <div className="p-5">
@@ -1414,7 +1413,7 @@ export default function InvoicesPage() {
 
         {/* Generate Invoice Dialog */}
         <Dialog open={showGenerateDialog} onOpenChange={(open) => { if (!open) { setShowGenerateDialog(false); setGenResult(null); } }}>
-          <DialogContent className="max-w-sm p-0 overflow-y-auto gap-0">
+          <DialogContent dir="rtl" className="max-w-sm p-0 overflow-y-auto gap-0">
             <div className="h-1 w-full bg-blue-500" />
             <div className="p-5">
               <DialogHeader className="mb-4">
@@ -1514,7 +1513,7 @@ export default function InvoicesPage() {
                               key={u.id}
                               type="button"
                               onClick={() => { setGenUserId(u.id); setGenUserSearch(`${u.name} (${u.username})`); setGenUsers([]); }}
-                              className="w-full flex items-start gap-2 px-3 py-2 hover:bg-muted/50 text-left border-b border-border/40 last:border-0"
+                              className="w-full flex items-start gap-2 px-3 py-2 hover:bg-muted/50 text-start border-b border-border/40 last:border-0"
                             >
                               <div className="min-w-0">
                                 <p className="text-xs font-medium truncate">{u.name}</p>
