@@ -52,13 +52,15 @@ jobs:
           set -Eeuo pipefail
           PORT=3001 HOSTNAME=127.0.0.1 node backend/.next/standalone/backend/server.js >"$RUNNER_TEMP/customer-backend.log" 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          trap 'rc=$?; if [ "$rc" != 0 ]; then echo "Customer lab failed; check the readiness or Dart assertion above"; fi; kill "$pid" 2>/dev/null || true; exit "$rc"' EXIT
           ready=0
           for i in $(seq 1 60); do
-            if curl -fsS --max-time 3 http://127.0.0.1:3001/api/hadramout-health >/dev/null; then ready=1; break; fi
+            kill -0 "$pid"
+            if curl --noproxy '*' -fsS --max-time 3 --max-filesize 16384 --write-out '\n%{http_code}' http://127.0.0.1:3001/api/health | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const i=s.lastIndexOf("\n");const v=JSON.parse(s.slice(0,i));if(s.slice(i+1)!=="200"||v.status!=="ok"||v.dbReady!==true||v.commit!==process.env.GITHUB_SHA)process.exit(1)}catch{process.exit(1)}})'; then ready=1; break; fi
             sleep 2
           done
           test "$ready" = 1
+          echo "PASS: real backend /api/health confirms database and exact candidate commit"
           cd mobile/customer_app
           flutter pub get
           flutter test test/customer_backend_lab_test.dart
