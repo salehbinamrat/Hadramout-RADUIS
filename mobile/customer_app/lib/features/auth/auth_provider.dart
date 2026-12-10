@@ -8,6 +8,13 @@ import '../../models/customer.dart';
 enum AuthStatus { unknown, authenticated, unauthenticated }
 
 class AuthProvider extends ChangeNotifier {
+  AuthProvider({Future<void> Function()? afterSignIn}) : _afterSignIn = afterSignIn ?? _registerPush;
+  final Future<void> Function() _afterSignIn;
+  static Future<void> _registerPush() async {
+    await PushService.instance.ensureNotificationPermission();
+    await PushService.instance.registerTokenIfReady();
+  }
+  Future<void> _notifySignIn() async { try { await _afterSignIn(); } catch (_) { /* optional push cannot invalidate login */ } }
   AuthStatus status = AuthStatus.unknown;
   CustomerProfile? customer;
   String? error;
@@ -67,8 +74,7 @@ class AuthProvider extends ChangeNotifier {
       await SecureStorage.instance.saveToken(token);
       customer = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
       status = AuthStatus.authenticated;
-      PushService.instance.ensureNotificationPermission();
-      PushService.instance.registerTokenIfReady();
+      _notifySignIn();
       return true;
     } on ApiException catch (e) {
       error = e.message;
@@ -105,8 +111,7 @@ class AuthProvider extends ChangeNotifier {
       customer = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
       pendingPhone = null;
       status = AuthStatus.authenticated;
-      PushService.instance.ensureNotificationPermission();
-      PushService.instance.registerTokenIfReady();
+      _notifySignIn();
     } on ApiException catch (e) {
       error = e.message;
       rethrow;
