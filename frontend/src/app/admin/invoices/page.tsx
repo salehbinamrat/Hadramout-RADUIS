@@ -26,6 +26,7 @@ import { Loader2, DollarSign, FileText, CheckCircle, CheckCircle2, Clock, Eye, A
 import { Pagination } from '@/components/Pagination';
 import { PageHeader, StatCard, ActionButton, SearchField, Skeleton, SkeletonRows, EmptyState } from '@/components/ao';
 import { InstallerFilter, InstallerSummaryBar, groupHeading, type InstallerGroup } from '@/components/InstallerFilter';
+import { InvoiceLoadFailure } from '@/components/invoices/InvoiceLoadFailure';
 import { INSTALLER_UNSET_LABEL } from '@/lib/api/installers';
 import Link from 'next/link';
 import { invoiceApi, pppoeApi, apiAdmin, buildUrl } from '@/lib/api';
@@ -190,10 +191,10 @@ export default function InvoicesPage() {
     groupBy: groupByInstaller ? 'installer' : '',
   };
   const invoicesQueryKey = buildQueryKey('/api/invoices', invoiceParams);
-  const { data: invoicesData, isLoading: loading } = useApiQuery<InvoiceListResponse & { installerSummary?: InstallerGroup[] }>('/api/invoices', {
+  const { data: invoicesData, isLoading: loading, isError, refetch } = useApiQuery<InvoiceListResponse & { installerSummary?: InstallerGroup[] }>('/api/invoices', {
     params: invoiceParams,
-    placeholderData: 'keepPreviousData',
   });
+  const listFailed = !loading && (isError || !Array.isArray(invoicesData?.invoices) || !invoicesData?.stats);
   const installerSummary = invoicesData?.installerSummary;
   // API Invoice type lacks nested `user` relation; local Invoice includes it
   const invoices = (invoicesData?.invoices as unknown as Invoice[]) || [];
@@ -227,9 +228,9 @@ export default function InvoicesPage() {
 
   const isSendingWA = (invoiceId: string) => sendReminderMutation.isPending && sendReminderMutation.variables?.invoiceId === invoiceId;
 
-  const MONTH_NAMES_ID = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+  const MONTH_NAMES_ID = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
   const getMonthLabel = (ym: string) => {
-    if (!ym) return 'Semua';
+    if (!ym) return 'جميع الأشهر';
     const [y, m] = ym.split('-').map(Number);
     return `${MONTH_NAMES_ID[m - 1]} ${y}`;
   };
@@ -251,6 +252,7 @@ export default function InvoicesPage() {
 
   // Reset to first page when tab or month changes
   useEffect(() => { setCurrentPage(1); }, [activeTab, invoiceMonth, filterInstaller, groupByInstaller]);
+  useEffect(() => { setSelectedInvoices(new Set()); }, [activeTab, invoiceMonth, filterInstaller, groupByInstaller, debouncedSearch, currentPage, pageSize]);
 
   const getFilteredInvoices = () => {
     return invoices;
@@ -617,7 +619,7 @@ export default function InvoicesPage() {
         <div class="meta-card">
           <div class="section-title">Kepada</div>
           <div class="info-row"><strong>${inv.customer.name}</strong></div>
-          ${inv.customer.customerId ? `<div class="info-row"><span class="info-label">ID Pelanggan: </span>${inv.customer.customerId}</div>` : ''}
+          ${inv.customer.customerId ? `<div class="info-row"><span class="info-label">معرّف المشترك: </span>${inv.customer.customerId}</div>` : ''}
           ${inv.customer.phone ? `<div class="info-row"><span class="info-label">Telp: </span>${inv.customer.phone}</div>` : ''}
           ${inv.customer.username ? `<div class="info-row"><span class="info-label">Username: </span>${inv.customer.username}</div>` : ''}
           ${inv.customer.area ? `<div class="info-row"><span class="info-label">Area: </span>${inv.customer.area}</div>` : ''}
@@ -799,7 +801,7 @@ export default function InvoicesPage() {
   };
 
   const handleGenerate = async () => {
-    if (genScope === 'single' && !genUserId) { await showError('Pilih pelanggan terlebih dahulu'); return; }
+    if (genScope === 'single' && !genUserId) { await showError('اختر المشترك أولًا'); return; }
     setGenResult(null);
     try {
       const data = await generateMutation.mutateAsync({
@@ -815,9 +817,9 @@ export default function InvoicesPage() {
         // digenerate langsung terlihat di list
         setInvoiceMonth(genMonth);
       } else {
-        await showError(data.error || 'Gagal generate tagihan');
+        await showError(data.error || 'تعذر إنشاء الفواتير');
       }
-    } catch { await showError('Gagal generate tagihan'); }
+    } catch { await showError('تعذر إنشاء الفواتير'); }
   };
 
   const formatCurrency = (amount: number) => {
@@ -859,9 +861,10 @@ export default function InvoicesPage() {
     );
   };
 
+  if (listFailed) return <InvoiceLoadFailure onRetry={()=>void refetch()} />;
   if (loading && invoices.length === 0) {
     return (
-      <div className="space-y-6" aria-busy="true">
+      <div dir="rtl" className="space-y-6" aria-busy="true"><p role="status" className="sr-only">جارٍ تحميل الفواتير…</p>
         <div className="space-y-2"><Skeleton className="h-7 w-40" /><Skeleton className="h-4 w-32" /></div>
         <div className="grid grid-cols-2 gap-3 lg:grid-cols-4 sm:gap-4">
           {[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[124px] rounded-[18px]" />)}
@@ -883,9 +886,9 @@ export default function InvoicesPage() {
           actions={
             <>
               <Link href="/admin/invoices/import" className="contents">
-                <ActionButton icon={<Upload />}>Import CSV</ActionButton>
+                <ActionButton icon={<Upload />}>استيراد CSV</ActionButton>
               </Link>
-              <ActionButton variant="primary" icon={<PlusSquare />} onClick={() => { setShowGenerateDialog(true); setGenResult(null); }}>Generate Tagihan</ActionButton>
+              <ActionButton variant="primary" icon={<PlusSquare />} onClick={() => { setShowGenerateDialog(true); setGenResult(null); }}>إنشاء الفواتير</ActionButton>
             </>
           }
         />
@@ -923,14 +926,14 @@ export default function InvoicesPage() {
             </div>
             <div className="flex min-w-0 flex-1 items-center gap-2 lg:max-w-md">
               <div className="flex h-9 shrink-0 items-center rounded-xl border border-border bg-card">
-                <button onClick={() => shiftInvoiceMonth(-1)} aria-label="Bulan sebelumnya" className="flex h-full w-8 items-center justify-center rounded-l-xl text-muted-foreground hover:bg-muted hover:text-foreground">
-                  <ChevronLeft className="h-4 w-4" />
+                <button onClick={() => shiftInvoiceMonth(-1)} aria-label="الشهر السابق" className="flex h-full w-8 items-center justify-center rounded-s-xl text-muted-foreground hover:bg-muted hover:text-foreground">
+                  <ChevronRight className="h-4 w-4" />
                 </button>
-                <button onClick={() => setInvoiceMonth('')} title="Klik untuk reset ke semua" className="min-w-[96px] px-1 text-center text-xs font-semibold text-foreground hover:text-primary">
+                <button onClick={() => setInvoiceMonth('')} title="عرض جميع الأشهر" className="min-w-[96px] px-1 text-center text-xs font-semibold text-foreground hover:text-primary">
                   {getMonthLabel(invoiceMonth)}
                 </button>
-                <button onClick={() => shiftInvoiceMonth(1)} aria-label="Bulan berikutnya" className="flex h-full w-8 items-center justify-center rounded-r-xl text-muted-foreground hover:bg-muted hover:text-foreground">
-                  <ChevronRight className="h-4 w-4" />
+                <button onClick={() => shiftInvoiceMonth(1)} aria-label="الشهر التالي" className="flex h-full w-8 items-center justify-center rounded-e-xl text-muted-foreground hover:bg-muted hover:text-foreground">
+                  <ChevronLeft className="h-4 w-4" />
                 </button>
               </div>
               <SearchField value={searchQuery} onChange={setSearchQuery} placeholder={t('common.search')} />
@@ -946,13 +949,13 @@ export default function InvoicesPage() {
                 onChange={(e) => toggleGrouping(e.target.checked)}
                 className="h-3.5 w-3.5 rounded border-border accent-primary"
               />
-              Kelompokkan per instalatur
+              تجميع حسب فني التركيب
             </label>
-            <div className="flex flex-wrap items-center gap-1.5 md:ml-auto">
-              <span className="text-xs text-muted-foreground">Ekspor periode</span>
-              <input type="date" aria-label="Periode dari" value={exportDateFrom} onChange={e => setExportDateFrom(e.target.value)} className={dateInputClass} />
+            <div className="flex flex-wrap items-center gap-1.5 md:ms-auto">
+              <span className="text-xs text-muted-foreground">تصدير الفترة</span>
+              <input type="date" aria-label="الفترة من" value={exportDateFrom} onChange={e => setExportDateFrom(e.target.value)} className={dateInputClass} />
               <span className="text-xs text-muted-foreground">–</span>
-              <input type="date" aria-label="Periode sampai" value={exportDateTo} onChange={e => setExportDateTo(e.target.value)} className={dateInputClass} />
+              <input type="date" aria-label="الفترة إلى" value={exportDateTo} onChange={e => setExportDateTo(e.target.value)} className={dateInputClass} />
               <ActionButton size="sm" variant="success" icon={<Download />} onClick={handleExportExcel}>Excel</ActionButton>
               <ActionButton size="sm" variant="danger" icon={<Download />} onClick={handleExportPDF}>PDF</ActionButton>
             </div>
@@ -960,7 +963,7 @@ export default function InvoicesPage() {
 
           {selectedInvoices.size > 0 && (
             <div className="mx-4 mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/25 bg-primary/5 p-2 sm:mx-5">
-              <span className="px-1.5 text-xs font-semibold text-primary">{selectedInvoices.size} dipilih</span>
+              <span className="px-1.5 text-xs font-semibold text-primary">{selectedInvoices.size} محددة</span>
               <ActionButton size="sm" variant="primary" icon={broadcastMutation.isPending ? <Loader2 className="animate-spin" /> : <MessageCircle />} onClick={handleBroadcastInvoices} disabled={broadcastMutation.isPending}>
                 {t('invoices.broadcast')} ({selectedInvoices.size})
               </ActionButton>
@@ -969,7 +972,7 @@ export default function InvoicesPage() {
 
           <div className="mt-3 border-t border-border" />
           {groupByInstaller && installerSummary && (
-            <InstallerSummaryBar groups={installerSummary} selected={filterInstaller} onSelect={setFilterInstaller} unit="tagihan" />
+            <InstallerSummaryBar groups={installerSummary} selected={filterInstaller} onSelect={setFilterInstaller} unit="فاتورة" />
           )}
 
           {/* Table */}
@@ -991,7 +994,7 @@ export default function InvoicesPage() {
                   <TableHead className="text-[11px] py-2 hidden lg:table-cell">{t('common.email')}</TableHead>
                   <TableHead className="text-[11px] py-2 hidden lg:table-cell">{t('nav.profile')}</TableHead>
                   <TableHead className="text-[11px] py-2 hidden xl:table-cell">{t('common.area')}</TableHead>
-                  {!groupByInstaller && <TableHead className="text-[11px] py-2 hidden lg:table-cell">Instalatur</TableHead>}
+                  {!groupByInstaller && <TableHead className="text-[11px] py-2 hidden lg:table-cell">فني التركيب</TableHead>}
                   <TableHead className="text-[11px] py-2 text-right">{t('invoices.amount')}</TableHead>
                   <TableHead className="text-[11px] py-2">{t('invoices.status')}</TableHead>
                   <TableHead className="text-[11px] py-2 hidden sm:table-cell">{t('invoices.dueDate')}</TableHead>
@@ -1050,14 +1053,14 @@ export default function InvoicesPage() {
                       <TableCell className="py-2 text-right">
                         <div className="flex items-center justify-end gap-1">
                           {invoice.paymentLink && (
-                            <button onClick={() => handleCopyPaymentLink(invoice)} className="p-1 hover:bg-muted rounded" title="Salin Link Pembayaran">
+                            <button onClick={() => handleCopyPaymentLink(invoice)} className="p-1 hover:bg-muted rounded" title="نسخ رابط الدفع">
                               {copiedId === invoice.id ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3 text-muted-foreground" />}
                             </button>
                           )}
-                          <button onClick={() => setPrintDialogInvoice(invoice)} className="p-1 hover:bg-muted rounded" title="Cetak Invoice">
+                          <button onClick={() => setPrintDialogInvoice(invoice)} className="p-1 hover:bg-muted rounded" title="طباعة الفاتورة">
                             <Printer className="h-3 w-3 text-muted-foreground" />
                           </button>
-                          <button onClick={() => handleViewDetail(invoice)} className="p-1 hover:bg-muted rounded" title="Lihat Detail">
+                          <button onClick={() => handleViewDetail(invoice)} className="p-1 hover:bg-muted rounded" title="عرض التفاصيل">
                             <Eye className="h-3 w-3 text-muted-foreground" />
                           </button>
                           {(invoice.status === 'PENDING' || invoice.status === 'OVERDUE') && invoice.customerPhone && (
@@ -1070,7 +1073,7 @@ export default function InvoicesPage() {
                               {t('invoices.markAsPaid')}
                             </button>
                           )}
-                          <button onClick={() => handleDeleteInvoice(invoice)} disabled={deleting === invoice.id} className="p-1 hover:bg-destructive/10 rounded text-destructive" title="Hapus">
+                          <button onClick={() => handleDeleteInvoice(invoice)} disabled={deleting === invoice.id} className="p-1 hover:bg-destructive/10 rounded text-destructive" title="حذف">
                             {deleting === invoice.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <Trash2 className="h-3 w-3" />}
                           </button>
                         </div>
@@ -1120,12 +1123,12 @@ export default function InvoicesPage() {
                     </div>
                     {(invoice.user?.customerId) && (
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">ID Pelanggan:</span>
+                        <span className="text-muted-foreground">معرّف المشترك:</span>
                         <span className="font-mono text-brand-500">{invoice.user.customerId}</span>
                       </div>
                     )}
                     <div className="flex justify-between">
-                      <span className="text-muted-foreground">Phone:</span>
+                      <span className="text-muted-foreground">الهاتف:</span>
                       <span className="text-muted-foreground">{invoice.user?.phone || invoice.customerPhone || '-'}</span>
                     </div>
                     {invoice.user?.profile?.name && (
@@ -1142,7 +1145,7 @@ export default function InvoicesPage() {
                     )}
                     {!groupByInstaller && (
                       <div className="flex justify-between">
-                        <span className="text-muted-foreground">Instalatur:</span>
+                        <span className="text-muted-foreground">فني التركيب:</span>
                         <span className="text-muted-foreground">{invoice.user?.installer?.name || INSTALLER_UNSET_LABEL}</span>
                       </div>
                     )}
@@ -1153,14 +1156,14 @@ export default function InvoicesPage() {
                   </div>
                   <div className="flex items-center justify-end gap-1 mt-2 ml-6">
                     {invoice.paymentLink && (
-                      <button onClick={() => handleCopyPaymentLink(invoice)} className="p-1.5 hover:bg-muted rounded" title="Salin Link Pembayaran">
+                      <button onClick={() => handleCopyPaymentLink(invoice)} className="p-1.5 hover:bg-muted rounded" title="نسخ رابط الدفع">
                         {copiedId === invoice.id ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5 text-muted-foreground" />}
                       </button>
                     )}
-                    <button onClick={() => setPrintDialogInvoice(invoice)} className="p-1.5 hover:bg-muted rounded" title="Cetak Invoice">
+                    <button onClick={() => setPrintDialogInvoice(invoice)} className="p-1.5 hover:bg-muted rounded" title="طباعة الفاتورة">
                       <Printer className="h-3.5 w-3.5 text-muted-foreground" />
                     </button>
-                    <button onClick={() => handleViewDetail(invoice)} className="p-1.5 hover:bg-muted rounded" title="Lihat Detail">
+                    <button onClick={() => handleViewDetail(invoice)} className="p-1.5 hover:bg-muted rounded" title="عرض التفاصيل">
                       <Eye className="h-3.5 w-3.5 text-muted-foreground" />
                     </button>
                     {(invoice.status === 'PENDING' || invoice.status === 'OVERDUE') && invoice.customerPhone && (
@@ -1173,7 +1176,7 @@ export default function InvoicesPage() {
                         {t('invoices.markAsPaid')}
                       </button>
                     )}
-                    <button onClick={() => handleDeleteInvoice(invoice)} disabled={deleting === invoice.id} className="p-1.5 hover:bg-destructive/10 rounded text-destructive" title="Hapus">
+                    <button onClick={() => handleDeleteInvoice(invoice)} disabled={deleting === invoice.id} className="p-1.5 hover:bg-destructive/10 rounded text-destructive" title="حذف">
                       {deleting === invoice.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                     </button>
                   </div>
@@ -1259,7 +1262,7 @@ export default function InvoicesPage() {
                       <button onClick={() => handleCopyPaymentLink(selectedInvoice)} className="p-1.5 hover:bg-muted rounded">
                         {copiedId === selectedInvoice.id ? <Check className="h-3.5 w-3.5 text-success" /> : <Copy className="h-3.5 w-3.5" />}
                       </button>
-                      <button onClick={() => window.open(selectedInvoice.paymentLink!, '_blank')} className="p-1.5 hover:bg-muted rounded" aria-label="Buka di tab baru">
+                      <button onClick={() => window.open(selectedInvoice.paymentLink!, '_blank')} className="p-1.5 hover:bg-muted rounded" aria-label="فتح في تبويب جديد">
                         <ExternalLink className="h-3.5 w-3.5" />
                       </button>
                     </div>
@@ -1284,7 +1287,7 @@ export default function InvoicesPage() {
                     <Printer className="w-4 h-4 text-primary" />
                   </div>
                   <div>
-                    <DialogTitle className="text-sm font-bold">Pilih Jenis Printer</DialogTitle>
+                    <DialogTitle className="text-sm font-bold">اختيار نوع الطابعة</DialogTitle>
                     <DialogDescription className="text-[11px] font-mono mt-0.5">
                       {printDialogInvoice?.invoiceNumber}
                     </DialogDescription>
@@ -1298,8 +1301,8 @@ export default function InvoicesPage() {
                 >
                   <FileText className="w-5 h-5 flex-shrink-0" />
                   <div className="text-left">
-                    <div className="text-sm font-bold">Standar Printer</div>
-                    <div className="text-[11px] opacity-80">A4 / Letter &mdash; invoice lengkap</div>
+                    <div className="text-sm font-bold">طابعة عادية</div>
+                    <div className="text-[11px] opacity-80">A4 / Letter &mdash; فاتورة كاملة</div>
                   </div>
                 </button>
                 <button
@@ -1308,8 +1311,8 @@ export default function InvoicesPage() {
                 >
                   <Printer className="w-5 h-5 flex-shrink-0" />
                   <div className="text-left">
-                    <div className="text-sm font-bold">Thermal Printer</div>
-                    <div className="text-[11px] opacity-80">58mm / 80mm &mdash; struk kasir</div>
+                    <div className="text-sm font-bold">طابعة حرارية</div>
+                    <div className="text-[11px] opacity-80">58mm / 80mm &mdash; إيصال</div>
                   </div>
                 </button>
                 <Button
@@ -1400,7 +1403,7 @@ export default function InvoicesPage() {
                     {t('common.cancel')}
                   </Button>
                   <Button type="submit" disabled={markAsPaidMutation.isPending} size="sm" className="flex-1 h-9 text-xs bg-success hover:bg-success/90 text-white">
-                    {markAsPaidMutation.isPending ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />}
+                    {markAsPaidMutation.isPending ? <Loader2 className="h-3.5 w-3.5 me-1.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5 me-1.5" />}
                     {t('common.confirm')}
                   </Button>
                 </div>
@@ -1420,9 +1423,9 @@ export default function InvoicesPage() {
                     <PlusSquare className="w-4 h-4 text-primary" />
                   </div>
                   <div>
-                    <DialogTitle className="text-sm font-bold">Generate Tagihan Manual</DialogTitle>
+                    <DialogTitle className="text-sm font-bold">إنشاء الفواتير يدويًا</DialogTitle>
                     <DialogDescription className="text-[11px] mt-0.5">
-                      Buat tagihan untuk pelanggan POSTPAID dan PREPAID
+                      إنشاء الفواتير للمشتركين بالدفع الآجل والمسبق
                     </DialogDescription>
                   </div>
                 </div>
@@ -1436,21 +1439,21 @@ export default function InvoicesPage() {
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       <div className="text-center">
                         <p className="text-lg font-bold text-success">{genResult.generated}</p>
-                        <p className="text-[11px] text-muted-foreground">Dibuat</p>
+                        <p className="text-[11px] text-muted-foreground">تم الإنشاء</p>
                       </div>
                       <div className="text-center">
                         <p className="text-lg font-bold text-muted-foreground">{genResult.skipped}</p>
-                        <p className="text-[11px] text-muted-foreground">Dilewati</p>
+                        <p className="text-[11px] text-muted-foreground">تم التجاوز</p>
                       </div>
                       <div className="text-center">
                         <p className="text-lg font-bold text-destructive">{genResult.errors.length}</p>
-                        <p className="text-[11px] text-muted-foreground">Gagal</p>
+                        <p className="text-[11px] text-muted-foreground">فشل</p>
                       </div>
                     </div>
                   </div>
                   {genResult.errors.length > 0 && (
                     <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 max-h-32 overflow-y-auto">
-                      <p className="text-[11px] font-semibold text-destructive mb-1.5">Error detail:</p>
+                      <p className="text-[11px] font-semibold text-destructive mb-1.5">تفاصيل الأخطاء:</p>
                       {genResult.errors.map((e, i) => (
                         <p key={i} className="text-[11px] text-muted-foreground"><span className="font-mono text-foreground">{e.username}</span>: {e.error}</p>
                       ))}
@@ -1461,7 +1464,7 @@ export default function InvoicesPage() {
                       Generate Lagi
                     </Button>
                     <Button type="button" size="sm" className="flex-1 h-9 text-xs" onClick={() => setShowGenerateDialog(false)}>
-                      Selesai
+                      تم
                     </Button>
                   </div>
                 </div>
@@ -1470,21 +1473,21 @@ export default function InvoicesPage() {
                 <div className="space-y-3">
                   {/* Scope toggle */}
                   <div>
-                    <label className="text-[11px] font-medium text-muted-foreground mb-1.5 block">Target</label>
+                    <label className="text-[11px] font-medium text-muted-foreground mb-1.5 block">النطاق</label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <button
                         type="button"
                         onClick={() => { setGenScope('all'); setGenUserId(''); setGenUserSearch(''); setGenUsers([]); }}
                         className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs transition ${genScope === 'all' ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border text-muted-foreground hover:border-border/80'}`}
                       >
-                        <Users className="w-3.5 h-3.5 flex-shrink-0" />Semua Pelanggan
+                        <Users className="w-3.5 h-3.5 flex-shrink-0" />جميع المشتركين
                       </button>
                       <button
                         type="button"
                         onClick={() => setGenScope('single')}
                         className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs transition ${genScope === 'single' ? 'border-primary bg-primary/10 text-primary font-medium' : 'border-border text-muted-foreground hover:border-border/80'}`}
                       >
-                        <UserIcon className="w-3.5 h-3.5 flex-shrink-0" />Satu Pelanggan
+                        <UserIcon className="w-3.5 h-3.5 flex-shrink-0" />مشترك واحد
                       </button>
                     </div>
                   </div>
@@ -1492,18 +1495,18 @@ export default function InvoicesPage() {
                   {/* User search (single mode) */}
                   {genScope === 'single' && (
                     <div>
-                      <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Cari Pelanggan</label>
+                      <label className="text-[11px] font-medium text-muted-foreground mb-1 block">بحث عن مشترك</label>
                       <div className="relative">
                         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                         <input
                           type="text"
-                          placeholder="Nama / username / no. HP..."
+                          placeholder="الاسم / اسم المستخدم / رقم الهاتف…"
                           value={genUserSearch}
                           onChange={e => { setGenUserSearch(e.target.value); setGenUserId(''); searchUsersForGenerate(e.target.value); }}
                           className="w-full pl-8 pr-3 py-2 text-xs bg-muted/50 border border-border rounded-xl focus:outline-none focus:border-primary/60"
                         />
                       </div>
-                      {genLoadingUsers && <p className="text-[11px] text-muted-foreground mt-1">Mencari...</p>}
+                      {genLoadingUsers && <p className="text-[11px] text-muted-foreground mt-1">جارٍ البحث…</p>}
                       {genUsers.length > 0 && !genUserId && (
                         <div className="mt-1 rounded-xl border border-border bg-card shadow-lg max-h-36 overflow-y-auto">
                           {genUsers.map(u => (
@@ -1522,14 +1525,14 @@ export default function InvoicesPage() {
                         </div>
                       )}
                       {genUserId && (
-                        <p className="text-[11px] text-success mt-1">✓ Pelanggan dipilih</p>
+                        <p className="text-[11px] text-success mt-1">✓ تم اختيار المشترك</p>
                       )}
                     </div>
                   )}
 
                   {/* Month picker */}
                   <div>
-                    <label className="text-[11px] font-medium text-muted-foreground mb-1 block">Bulan Tagihan</label>
+                    <label className="text-[11px] font-medium text-muted-foreground mb-1 block">شهر الفوترة</label>
                     <input
                       type="month"
                       value={genMonth}
@@ -1547,7 +1550,7 @@ export default function InvoicesPage() {
                         onChange={e => setGenSkipExisting(e.target.checked)}
                         className="rounded border-border"
                       />
-                      <span className="text-xs">Lewati jika tagihan bulan ini sudah ada</span>
+                      <span className="text-xs">تجاوز الفاتورة الموجودة لهذا الشهر</span>
                     </label>
                     <label className="flex items-center gap-2 cursor-pointer">
                       <input
@@ -1556,7 +1559,7 @@ export default function InvoicesPage() {
                         onChange={e => setGenSendWa(e.target.checked)}
                         className="rounded border-border"
                       />
-                      <span className="text-xs">Kirim notifikasi WhatsApp setelah generate</span>
+                      <span className="text-xs">إرسال إشعار واتساب بعد الإنشاء</span>
                     </label>
                   </div>
 
@@ -1564,7 +1567,7 @@ export default function InvoicesPage() {
                     <div className="flex items-start gap-2 bg-primary/10 border border-primary/20 rounded-xl px-3 py-2.5">
                       <AlertCircle className="w-3.5 h-3.5 text-primary flex-shrink-0 mt-0.5" />
                       <p className="text-[11px] text-primary leading-snug">
-                        Generate untuk <strong>semua pelanggan aktif (POSTPAID &amp; PREPAID)</strong>. Pelanggan yang sudah punya tagihan bulan tersebut akan dilewati secara otomatis.
+                        إنشاء الفواتير <strong>لجميع المشتركين النشطين (الدفع الآجل والمسبق)</strong>. يتم تجاوز المشتركين الذين لديهم فاتورة للشهر المحدد وفق الإعداد أعلاه.
                       </p>
                     </div>
                   )}
@@ -1580,7 +1583,7 @@ export default function InvoicesPage() {
                       onClick={handleGenerate}
                       disabled={generateMutation.isPending || (genScope === 'single' && !genUserId)}
                     >
-                      {generateMutation.isPending ? <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />Generating...</> : <><PlusSquare className="h-3.5 w-3.5 mr-1.5" />Generate Tagihan</>}
+                      {generateMutation.isPending ? <><Loader2 className="h-3.5 w-3.5 me-1.5 animate-spin" />جارٍ الإنشاء…</> : <><PlusSquare className="h-3.5 w-3.5 me-1.5" />إنشاء الفواتير</>}
                     </Button>
                   </div>
                 </div>
