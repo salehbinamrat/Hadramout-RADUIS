@@ -24,7 +24,7 @@ export async function stageApprovedArchive(options:{
   const destination=join(dir,'approved.tar');
   const handle=await open(incoming,'wx',0o600).catch(()=>{throw new QuarantineError(409,'يوجد رفع جارٍ أو ملف مؤقت يحتاج مراجعة مسؤول الخادم.');});
   let reader:ReadableStreamDefaultReader<Uint8Array>|undefined;
-  let closed=false;
+  let closed=false, published=false;
   const timer=AbortSignal.timeout(120000);
   const abort=AbortSignal.any(signal?[timer,signal]:[timer]);
   const cancel=()=>{void reader?.cancel().catch(()=>{});};
@@ -47,12 +47,12 @@ export async function stageApprovedArchive(options:{
     const fresh=await recheck();
     if(abort.aborted||!matchesApproval(fresh,commit,digest)||fresh?.tree!==approval?.tree)throw new QuarantineError(409,'تغير الاعتماد أثناء الرفع؛ لم تُقبل الحزمة.');
     await handle.sync();await handle.close();closed=true;
-    await rename(incoming,destination);
+    await rename(incoming,destination);published=true;
     return {commit,archiveSha256:digest,bytes:received};
   }finally{
     abort.removeEventListener('abort',cancel);
     if(reader){await reader.cancel().catch(()=>{});reader.releaseLock();}
     if(!closed)await handle.close().catch(()=>{});
-    await unlink(incoming).catch(()=>{});
+    if(!published)await unlink(incoming).catch(()=>{});
   }
 }
