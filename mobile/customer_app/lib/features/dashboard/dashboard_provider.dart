@@ -10,11 +10,14 @@ class DashboardProvider extends ChangeNotifier {
   /// When [data] was last actually fetched — shown to the customer so "live"
   /// connection status is a claim backed by a real timestamp, not decoration.
   DateTime? lastUpdated;
+  bool _requestActive = false;
 
   /// [silent] skips the loading flag so a background poll (see
   /// DashboardScreen's periodic refresh) doesn't swap the screen to a spinner
   /// while data the customer is already looking at is still valid.
   Future<void> load({bool silent = false}) async {
+    if (_requestActive) return;
+    _requestActive = true;
     if (!silent) {
       loading = true;
       error = null;
@@ -26,12 +29,17 @@ class DashboardProvider extends ChangeNotifier {
         data = DashboardData.fromJson(res['data']);
         lastUpdated = DateTime.now();
         error = null;
+      } else {
+        error = 'لم يؤكد الخادم حالة الاشتراك والاتصال.';
       }
     } on ApiException catch (e) {
       // A background poll that fails leaves the last-known data on screen
       // rather than replacing it with an error the customer didn't ask for.
-      if (!silent) error = e.message;
+      error = e.message;
+    } catch (_) {
+      error = 'تعذر قراءة بيانات الاتصال من الخادم.';
     } finally {
+      _requestActive = false;
       loading = false;
       notifyListeners();
     }
