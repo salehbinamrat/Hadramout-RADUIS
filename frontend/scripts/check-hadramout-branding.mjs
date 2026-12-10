@@ -2383,7 +2383,7 @@ test('visual voucher editor physical geometry and bounded local image preview', 
  assert.equal(cardImageDimensionsAllowed(4000,4000),true);
  assert.equal(cardImageDimensionsAllowed(8192,8192),false);
  const page=read('frontend/src/app/admin/hotspot/template/page.tsx');
- assert.ok(page.includes('<VoucherVisualEditor />'));
+ assert.ok(page.includes('<VoucherVisualEditor onValidateDesign='));
  const editor=read('frontend/src/components/hotspot/VoucherVisualEditor.tsx');
  for(const term of ['URL.createObjectURL(file)','URL.revokeObjectURL','probe.decode()','imageGeneration.current','setPointerCapture','moveCardElement','onPointerCancel','onLostPointerCapture','dir="rtl"','لا تحفظ القوالب'])assert.ok(editor.includes(term),term);
  assert.ok(!editor.includes('apiAdmin('));assert.ok(!editor.includes('dangerouslySetInnerHTML'));
@@ -2559,4 +2559,17 @@ test('RadCheck never invents records or acknowledges mock writes',()=>{
  assert.doesNotMatch(api,/mock_user|Mock Created|Mock Deleted|returning mock data/);
  const page=read('frontend/src/app/admin/freeradius/radcheck/page.tsx');
  for(const term of ['تعذر تحميل سجلات المصادقة','إعادة المحاولة','result?.success !== true','>السمة<','>المعرّف<','<bdi dir="ltr">{item.attribute}</bdi>','setPage(1)'])assert.ok(page.includes(term),term);
+});
+
+
+test('image design contract is identical in browser and server; validation is not storage',()=>{
+ assert.equal(read('backend/src/lib/voucher-design-file.ts'),read('frontend/src/lib/voucher-design-file.ts'));
+ const route=read('backend/src/app/api/voucher-designs/validate/route.ts');
+ for(const term of ["requirePermission('hotspot.manage')",'MAX_DESIGN_BYTES','active>=2','readBoundedDesign(request)','validateVoucherDesign(raw)'])assert.ok(route.includes(term),term);
+ assert.doesNotMatch(route,/prisma\.|writeFile|createWriteStream/);
+ const page=read('frontend/src/app/admin/hotspot/template/page.tsx');
+ assert.ok(page.includes('/api/voucher-designs/validate'));
+ assert.ok(page.includes("useAdminPermissions().includes('hotspot.manage')"));
+ const editor=read('frontend/src/components/hotspot/VoucherVisualEditor.tsx');
+ assert.ok(editor.includes('لم يتم حفظ القالب على الخادم'));
 });
