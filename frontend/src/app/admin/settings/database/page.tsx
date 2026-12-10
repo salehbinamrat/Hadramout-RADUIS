@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import {
   Database,
   Download,
@@ -324,6 +325,13 @@ export default function DatabaseSettingsPage() {
           </div>
         </div>
       )}
+
+      <section className="ao-card p-5 space-y-2" aria-label="تحديث النظام المستقل">
+        <h2 className="font-semibold flex items-center gap-2"><RefreshCw className="w-5 h-5"/> تحديث النظام</h2>
+        <p className="text-sm text-muted-foreground">تحديث برنامج حضرموت راديوس مستقل عن استعادة قاعدة البيانات. ملفات SQL وSQL.GZ مخصصة للنسخ الاحتياطية فقط.</p>
+        <p className="text-sm text-muted-foreground">رفع حزمة إصدار من الجهاز لم يُفعّل بعد. استخدم لوحة التحديث للتحقق من الإصدار المعتمد وحالة جاهزية الخادم.</p>
+        <Link href="/admin/system" className="inline-flex rounded-xl border border-primary/30 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5">فتح لوحة تحديث النظام</Link>
+      </section>
 
       {/* Backup & Restore */}
       <div className="space-y-6">
