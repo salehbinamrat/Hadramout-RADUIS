@@ -155,7 +155,7 @@ export async function listVouchers(params: ListVouchersParams) {
      LEFT JOIN nas r ON v.routerId = r.id
      LEFT JOIN agents a ON v.agentId = a.id
      ${whereClause}
-     ORDER BY CASE v.status WHEN 'ACTIVE' THEN 0 WHEN 'EXPIRED' THEN 1 WHEN 'WAITING' THEN 2 ELSE 9 END, v.createdAt DESC
+     ORDER BY CASE v.status WHEN 'ACTIVE' THEN 0 WHEN 'EXPIRED' THEN 1 WHEN 'WAITING' THEN 2 ELSE 9 END, v.createdAt DESC, v.id ASC
      LIMIT ? OFFSET ?`,
     ...sqlArgs, limit, skip
   );
