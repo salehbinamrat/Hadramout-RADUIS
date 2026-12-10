@@ -70,9 +70,11 @@ class AuthProvider extends ChangeNotifier {
       }
 
       final token = res['token']?.toString();
-      if (token == null) throw ApiException('فشل تسجيل الدخول؛ لم يصل رمز الجلسة.');
+      if (res['success'] != true || token == null || token.isEmpty || res['user'] is! Map<String, dynamic>) throw ApiException('فشل تسجيل الدخول؛ لم يصل رمز الجلسة.');
+      final profile = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
+      if (profile.id.isEmpty) throw ApiException('لم يؤكد الخادم هوية المشترك.');
       await SecureStorage.instance.saveToken(token);
-      customer = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
+      customer = profile;
       status = AuthStatus.authenticated;
       _notifySignIn();
       return true;
@@ -106,9 +108,11 @@ class AuthProvider extends ChangeNotifier {
         data: {'phone': pendingPhone, 'otpCode': otpCode},
       );
       final token = res['token']?.toString();
-      if (token == null) throw ApiException('فشل التحقق؛ لم يصل رمز الجلسة.');
+      if (res['success'] != true || token == null || token.isEmpty || res['user'] is! Map<String, dynamic>) throw ApiException('فشل التحقق؛ لم يصل رمز الجلسة.');
+      final profile = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
+      if (profile.id.isEmpty) throw ApiException('لم يؤكد الخادم هوية المشترك.');
       await SecureStorage.instance.saveToken(token);
-      customer = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
+      customer = profile;
       pendingPhone = null;
       status = AuthStatus.authenticated;
       _notifySignIn();
