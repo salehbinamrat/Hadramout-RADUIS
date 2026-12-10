@@ -39,7 +39,7 @@ try {
   const first=await get('/api/hotspot/voucher?batchCode='+batch+'&page=1&limit=2');
   const second=await get('/api/hotspot/voucher?batchCode='+batch+'&page=2&limit=2');
   assert.equal(first.total,5);assert.equal(first.totalPages,3);assert.equal(first.vouchers.length,2);assert.equal(second.vouchers.length,2);
-  // Fixture cards may share createdAt; do not assert unspecified order.
+  assert.equal(new Set([...first.vouchers,...second.vouchers].map(v=>v.id)).size,4,'no duplicates between equal-timestamp pages');
   const filtered=await get('/api/hotspot/voucher?batchCode='+batch+'&profileId='+profileIds[0]+'&status=WAITING');
   assert.equal(filtered.total,4);assert.equal(filtered.vouchers.length,4);
   const noMatch=await get('/api/hotspot/voucher?batchCode='+batch+'&status=ACTIVE');
