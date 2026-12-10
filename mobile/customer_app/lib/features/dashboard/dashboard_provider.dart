@@ -20,7 +20,6 @@ class DashboardProvider extends ChangeNotifier {
     _requestActive = true;
     if (!silent) {
       loading = true;
-      error = null;
       notifyListeners();
     }
     try {
