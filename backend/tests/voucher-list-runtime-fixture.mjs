@@ -27,6 +27,17 @@ try {
     assert.equal(res.status,200,'expected HTTP 200 at '+path);
     return res.json();
   }
+  const design={version:1,name:'CI image design',size:{width:90,height:35},mode:'different',fit:'contain',items:[],background:null};
+  const sharp=require('sharp');
+  const png=await sharp({create:{width:180,height:70,channels:3,background:'#176e61'}}).png().toBuffer();
+  const rasterDesign={...design,background:{type:'image/png',base64:png.toString('base64')}};
+  const validate=async (body,authHeaders=headers)=>fetch(origin+'/api/voucher-designs/validate',{method:'POST',headers:{...authHeaders,'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+  const before=await prisma.voucherTemplate.count();
+  const noAuth=await validate(rasterDesign,{});assert.equal(noAuth.status,401);
+  const checked=await validate(rasterDesign);assert.equal(checked.status,200);assert.deepEqual(await checked.json(),{success:true,version:1,elementCount:0,image:{width:180,height:70,type:'image/png'}});
+  const bad=await validate({...rasterDesign,background:{type:'image/png',base64:png.subarray(0,8).toString('base64')}});assert.equal(bad.status,400);assert.equal((await bad.json()).success,false);
+  assert.equal(await prisma.voucherTemplate.count(),before);
+  console.log('PASS: authenticated server design validation, valid raster, damaged raster refusal and no template writes.');
   const all=await get('/api/hotspot/voucher?batchCode='+batch);
   assert.equal(all.total,5);
   assert.equal(all.stats.waiting,5);

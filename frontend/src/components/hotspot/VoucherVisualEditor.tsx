@@ -8,7 +8,7 @@ import { parseCardDesign, decodeDesignImage, MAX_DESIGN_BYTES, type CardDesign }
 const input='w-full rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-foreground';
 const button='rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
-export default function VoucherVisualEditor(){
+export default function VoucherVisualEditor({onValidateDesign}: {onValidateDesign?: (design:CardDesign)=>Promise<void>} = {}){
  const [open,setOpen]=useState(false);
  const [previewMode,setPreviewMode]=useState<'username-only'|'same'|'different'>('different');
  const [size,setSize]=useState<CardSize>(CARD_DEFAULT_SIZE);
@@ -75,10 +75,7 @@ export default function VoucherVisualEditor(){
    }
  }
  function removeImage(){if(fileLock.current)return;imageBlob.current=null;imageGeneration.current++;if(imageRef.current)URL.revokeObjectURL(imageRef.current);imageRef.current=null;setImage(null);setError('');}
- async function exportDesign(){
-   if(fileLock.current)return;
-   fileLock.current=true;setFileBusy(true);setError('');setFileNotice('');
-   try{
+ async function snapshotDesign():Promise<CardDesign>{
      const blob=imageBlob.current;
      const snapshot={version:1,name,size,mode:previewMode,fit,items};
      let background:CardDesign['background']=null;
@@ -86,7 +83,24 @@ export default function VoucherVisualEditor(){
        const encoded=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('image'));reader.onerror=()=>reject(new Error('image'));reader.readAsDataURL(blob);});
        background={type:blob.type as NonNullable<CardDesign['background']>['type'],base64:encoded.slice(encoded.indexOf(',')+1)};
      }
-     const design=parseCardDesign({...snapshot,background});
+     return parseCardDesign({...snapshot,background});
+ }
+ async function checkDesign(){
+   if(fileLock.current||!onValidateDesign)return;
+   fileLock.current=true;setFileBusy(true);setError('');setFileNotice('');
+   try{
+     const design=await snapshotDesign();
+     if(new Blob([JSON.stringify(design)]).size>MAX_DESIGN_BYTES)throw new Error('size');
+     await onValidateDesign(design);
+     setFileNotice('اجتازت النسخة المرسلة فحص الخادم. لم يتم حفظ القالب على الخادم.');
+   }catch{setError('لم يؤكد الخادم صلاحية التصميم. تحقق من الصورة والاتصال والصلاحيات.');}
+   finally{fileLock.current=false;setFileBusy(false);}
+ }
+ async function exportDesign(){
+   if(fileLock.current)return;
+   fileLock.current=true;setFileBusy(true);setError('');setFileNotice('');
+   try{
+     const design=await snapshotDesign();
      const result=new Blob([JSON.stringify(design)],{type:'application/json'});
      if(result.size>MAX_DESIGN_BYTES)throw new Error('size');
      const url=URL.createObjectURL(result);
@@ -146,7 +160,7 @@ export default function VoucherVisualEditor(){
    {open&&<div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
      <div className="space-y-3 min-w-0">
        <label className="block text-sm">اسم التصميم<input className={input} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
-       <div className="flex flex-wrap items-center gap-2"><button type="button" className={button} disabled={fileBusy} onClick={()=>void exportDesign()}>حفظ ملف التصميم</button><label className="block text-sm">استرجاع تصميم (يستبدل المعاينة)<input type="file" accept=".json,application/json" className={input} disabled={fileBusy} onChange={importDesign}/></label></div>
+       <div className="flex flex-wrap items-center gap-2"><button type="button" className={button} disabled={fileBusy} onClick={()=>void exportDesign()}>حفظ ملف التصميم</button>{onValidateDesign&&<button type="button" className={button} disabled={fileBusy} onClick={()=>void checkDesign()}>فحص التصميم على الخادم</button>}<label className="block text-sm">استرجاع تصميم (يستبدل المعاينة)<input type="file" accept=".json,application/json" className={input} disabled={fileBusy} onChange={importDesign}/></label></div>
        {fileNotice&&<p role="status" className="text-sm text-muted-foreground">{fileNotice}</p>}
        <div className="grid gap-2 sm:grid-cols-2">
          <label className="text-sm sm:col-span-2">نمط معاينة الكرت<select aria-label="نمط معاينة الكرت" className={input} value={previewMode} onChange={e=>{drag.current=null;setPreviewMode(e.target.value as typeof previewMode);setSelected(null);setField('username');}}><option value="username-only">اسم المستخدم فقط</option><option value="same">اسم المستخدم وكلمة المرور متشابهان</option><option value="different">اسم المستخدم وكلمة المرور مختلفان</option></select></label>
