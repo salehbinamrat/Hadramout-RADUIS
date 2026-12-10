@@ -8,3 +8,5 @@ npm install --prefix "$tmp" --no-audit --no-fund --no-save --package-lock=false 
 "$tmp/node_modules/.bin/playwright" install --with-deps chromium
 cp "$root/frontend/scripts/update-panel-browser.mjs" "$tmp/test.mjs"
 node "$tmp/test.mjs" "$root"
+cp "$root/frontend/scripts/voucher-editor-browser.mjs" "$tmp/voucher-test.mjs"
+node "$tmp/voucher-test.mjs" "$root"
