@@ -2443,3 +2443,18 @@ body {
 
 /* Hadramout identity: brand-only gloss; preserve semantic success/warning/error colors. */
 .ao-gradient-primary, .ao-gradient-ocean { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25); }
+
+
+/* Hadramout daylight: a burgundy rim for administration surfaces and a
+   restrained semantic rim for stat cards. Night mode stays unchanged. */
+:root:not(.dark) .hadramout-admin .ao-card {
+  border-color: color-mix(in srgb, #941538 28%, var(--border));
+  box-shadow: 0 3px 12px -8px rgb(120 12 43 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.85);
+}
+:root:not(.dark) .hadramout-admin .ao-stat {
+  border-color: color-mix(in srgb, var(--ao-tone, #941538) 35%, var(--border));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8), 0 3px 10px -8px color-mix(in srgb, var(--ao-tone, #941538) 55%, transparent);
+}
+:root:not(.dark) .hadramout-admin .ao-hero {
+  border-color: color-mix(in srgb, #941538 37%, var(--border));
+}
