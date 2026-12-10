@@ -1,137 +1,66 @@
-﻿import { NextResponse } from 'next/server';
-import { prisma } from '@/server/db/client'; // Assuming prisma is set up
+import { NextResponse } from 'next/server';
+import { prisma } from '@/server/db/client';
 import { requirePermission } from '@/server/middleware/api-auth';
+
+const unavailable = () => NextResponse.json({success:false,error:'تعذر الوصول إلى سجلات المصادقة.'},{status:503});
+const invalid = (error:string) => NextResponse.json({success:false,error},{status:400});
 
 export async function GET(req: Request) {
     const authCheck = await requirePermission('settings.view');
     if (!authCheck.authorized) return authCheck.response;
     try {
-        const { searchParams } = new URL(req.url);
+        const {searchParams} = new URL(req.url);
         const search = searchParams.get('search') || '';
-        const page = parseInt(searchParams.get('page') || '1');
-        const limit = parseInt(searchParams.get('limit') || '10');
-        const skip = (page - 1) * limit;
-
-        // This requires prisma.radcheck definition. If not exists, will fail.
-        // Assuming user has a 'radcheck' model or similar. SALFANET-RADIUS likely uses 'radcheck' table.
-        // If not, we'll try raw query or fallback.
-
-        try {
-            // Try using prisma raw query if model is not exported type-safely, or if schema is unknown
-            // Or better, assume `prisma.radcheck` exists.
-
-            /* 
-               Note: Since I cannot see schema.prisma, I will assume a standard Freeradius schema map
-               which usually maps 'radcheck' table to 'RadCheck' model or similar.
-               However, to be safe, I'll use standard SQL via Prisma if possible, or try to access property dynamically.
-            */
-
-            // Dynamic access to avoid TS errors if types aren't generated yet
-            const db: any = prisma;
-
-            if (!db.radcheck) {
-                // Mock data if no table
-                return NextResponse.json({
-                    success: true,
-                    data: [
-                        { id: 1, username: 'testuser', attribute: 'Cleartext-Password', op: ':=', value: 'password123' },
-                        { id: 2, username: 'demo', attribute: 'Cleartext-Password', op: ':=', value: 'demo123' },
-                    ],
-                    total: 2,
-                    page,
-                    limit
-                });
-            }
-
-            const where = search ? {
-                username: { contains: search }
-            } : {};
-
-            const [data, total] = await Promise.all([
-                db.radcheck.findMany({
-                    where,
-                    skip,
-                    take: limit,
-                    orderBy: { id: 'desc' }
-                }),
-                db.radcheck.count({ where })
-            ]);
-
-            return NextResponse.json({
-                success: true,
-                data,
-                total,
-                page,
-                limit
-            });
-
-        } catch (dbError: any) {
-            // Fallback mock data
-            console.warn('DB Error accessing radcheck, returning mock data:', dbError);
-            return NextResponse.json({
-                success: true,
-                data: [
-                    { id: 1, username: 'mock_user', attribute: 'Cleartext-Password', op: ':=', value: 'mock_pass' },
-                ],
-                total: 1,
-                page,
-                limit,
-                error: 'Using mock data (database access failed)'
-            });
+        const page = Number(searchParams.get('page') || '1');
+        const limit = Number(searchParams.get('limit') || '10');
+        if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) || limit < 1 || limit > 500 || !Number.isSafeInteger((page-1)*limit)) {
+            return invalid('رقم الصفحة أو حجمها غير صالح.');
         }
-
-    } catch (error: any) {
-        console.error('Error fetching radcheck:', error);
-        return NextResponse.json(
-            { success: false, error: error.message },
-            { status: 500 }
-        );
+        const where = search ? {username:{contains:search}} : {};
+        const [data,total] = await Promise.all([
+            prisma.radcheck.findMany({where,skip:(page-1)*limit,take:limit,orderBy:{id:'desc'}}),
+            prisma.radcheck.count({where}),
+        ]);
+        return NextResponse.json({success:true,data,total,page,limit});
+    } catch {
+        // Never substitute a real record ID with fabricated data; never log credentials.
+        console.error('[RadCheck] list failed');
+        return unavailable();
     }
 }
 
 export async function POST(req: Request) {
     const authCheck = await requirePermission('settings.edit');
     if (!authCheck.authorized) return authCheck.response;
+    let body: unknown;
+    try { body = await req.json(); } catch { return invalid('بيانات الطلب غير صالحة.'); }
+    if (!body || typeof body !== 'object' || Array.isArray(body)) return invalid('بيانات الطلب غير صالحة.');
+    const {username,attribute,op,value} = body as Record<string,unknown>;
+    if (typeof username !== 'string' || !username || username.length>64 ||
+        typeof attribute !== 'string' || !attribute || attribute.length>64 ||
+        typeof op !== 'string' || !op || op.length>2 ||
+        typeof value !== 'string' || value.length>253) return invalid('تحقق من اسم المستخدم والسمة والمعامل والقيمة.');
     try {
-        const body = await req.json();
-        const { username, attribute, op, value } = body;
-
-        const db: any = prisma;
-
-        if (!db.radcheck) {
-            return NextResponse.json({ success: true, message: 'Mock Created' });
-        }
-
-        const newItem = await db.radcheck.create({
-            data: { username, attribute, op, value }
-        });
-
-        return NextResponse.json({ success: true, data: newItem });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        const data = await prisma.radcheck.create({data:{username,attribute,op,value}});
+        return NextResponse.json({success:true,data});
+    } catch {
+        console.error('[RadCheck] create failed');
+        return unavailable();
     }
 }
 
 export async function DELETE(req: Request) {
     const authCheck = await requirePermission('settings.edit');
     if (!authCheck.authorized) return authCheck.response;
+    const id = Number(new URL(req.url).searchParams.get('id'));
+    if (!Number.isSafeInteger(id) || id<1 || id>2147483647) return invalid('معرّف السجل غير صالح.');
     try {
-        const { searchParams } = new URL(req.url);
-        const id = searchParams.get('id');
-
-        if (!id) throw new Error('ID required');
-
-        const db: any = prisma;
-        if (!db.radcheck) {
-            return NextResponse.json({ success: true, message: 'Mock Deleted' });
-        }
-
-        await db.radcheck.delete({
-            where: { id: parseInt(id) }
-        });
-
-        return NextResponse.json({ success: true });
-    } catch (error: any) {
-        return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+        await prisma.radcheck.delete({where:{id}});
+        return NextResponse.json({success:true});
+    } catch(error) {
+        if (error && typeof error==='object' && 'code' in error && error.code==='P2025')
+            return NextResponse.json({success:false,error:'السجل غير موجود.'},{status:404});
+        console.error('[RadCheck] delete failed');
+        return unavailable();
     }
 }

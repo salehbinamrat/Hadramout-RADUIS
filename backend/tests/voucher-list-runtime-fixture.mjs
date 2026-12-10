@@ -49,6 +49,18 @@ try {
   const expected=await prisma.hotspotVoucher.count({where:{status:'WAITING',firstLoginAt:null}});
   assert.equal(dashboard.stats.unusedVouchers,expected);
   assert.ok(unfiltered.stats.waiting>=expected);
+  // Test RadCheck with synthetic read-only fixture data, not subscriber records.
+  const check=await prisma.radcheck.create({data:{username:'ci-radcheck-list-only',attribute:'Session-Timeout',op:':=',value:'60'}});
+  try{
+    const result=await get('/api/freeradius/radcheck?search=ci-radcheck-list-only&page=1&limit=10');
+    assert.equal(result.success,true);assert.equal(result.total,1);assert.equal(result.data[0].id,check.id);
+    assert.equal(result.data[0].attribute,'Session-Timeout');assert.equal(result.data[0].op,':=');
+    const empty=await get('/api/freeradius/radcheck?search=ci-radcheck-no-match');
+    assert.equal(empty.success,true);assert.equal(empty.total,0);assert.deepEqual(empty.data,[]);
+    const invalid=await fetch(origin+'/api/freeradius/radcheck?page=-1',{headers,signal:AbortSignal.timeout(10000)});
+    assert.equal(invalid.status,400);assert.equal((await invalid.json()).success,false);
+    console.log('PASS: real RadCheck records, confirmed empty result, and invalid pagination refusal.');
+  }finally{await prisma.radcheck.delete({where:{id:check.id}});}
   console.log('PASS: real authenticated voucher HTTP response contains five fixture cards, quota/null values, optional relations, pagination, filter states and dashboard count.');
 }finally{
   await prisma.hotspotVoucher.deleteMany({where:{id:{in:ids}}});

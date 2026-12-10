@@ -2551,3 +2551,12 @@ test('voucher list errors cannot masquerade as empty inventory; daylight styling
  const charts=read('frontend/src/components/charts/RechartsComponents.tsx');
  for(const term of ['لا توجد بيانات متاحة','الإيرادات','المصروفات'])assert.ok(charts.includes(term),term);
 });
+
+
+test('RadCheck never invents records or acknowledges mock writes',()=>{
+ const api=read('backend/src/app/api/freeradius/radcheck/route.ts');
+ for(const term of ["requirePermission('settings.view')","requirePermission('settings.edit')",'prisma.radcheck.findMany','prisma.radcheck.count','prisma.radcheck.create','prisma.radcheck.delete','status:503'])assert.ok(api.includes(term),term);
+ assert.doesNotMatch(api,/mock_user|Mock Created|Mock Deleted|returning mock data/);
+ const page=read('frontend/src/app/admin/freeradius/radcheck/page.tsx');
+ for(const term of ['تعذر تحميل سجلات المصادقة','إعادة المحاولة','result?.success !== true','>السمة<','>المعرّف<','<bdi dir="ltr">{item.attribute}</bdi>','setPage(1)'])assert.ok(page.includes(term),term);
+});
