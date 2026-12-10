@@ -2,8 +2,6 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useSession } from 'next-auth/react';
-import { ManualUpdateUpload } from '@/components/admin/ManualUpdateUpload';
 import {
   Database,
   Download,
@@ -50,7 +48,6 @@ interface DatabaseHealth {
 
 
 export default function DatabaseSettingsPage() {
-  const {data:session}=useSession();
   const { hasPermission, loading: permLoading } = usePermissions();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -332,8 +329,7 @@ export default function DatabaseSettingsPage() {
       <section className="ao-card p-5 space-y-2" aria-label="تحديث النظام المستقل">
         <h2 className="font-semibold flex items-center gap-2"><RefreshCw className="w-5 h-5"/> تحديث النظام</h2>
         <p className="text-sm text-muted-foreground">تحديث برنامج حضرموت راديوس مستقل عن استعادة قاعدة البيانات. ملفات SQL وSQL.GZ مخصصة للنسخ الاحتياطية فقط.</p>
-        {session?.user?.role==='SUPER_ADMIN' && <ManualUpdateUpload />}
-        <p className="text-sm text-muted-foreground">تثبيت الحزمة المرفوعة لم يُفعّل بعد. استخدم لوحة التحديث للإصدار المعتمد الحالي.</p>
+        <p className="text-sm text-muted-foreground">رفع حزمة إصدار من الجهاز لم يُفعّل بعد. استخدم لوحة التحديث للتحقق من الإصدار المعتمد وحالة جاهزية الخادم.</p>
         <Link href="/admin/system" className="inline-flex rounded-xl border border-primary/30 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5">فتح لوحة تحديث النظام</Link>
       </section>
 
