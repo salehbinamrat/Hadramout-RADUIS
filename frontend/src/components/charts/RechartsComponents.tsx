@@ -97,7 +97,7 @@ interface RevenueLineChartProps extends BaseChartProps {
 export function RevenueLineChart({ data, loading, height = 250, dataKey = 'revenue' }: RevenueLineChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   return (
     <ResponsiveContainer width="100%" height={h}>
@@ -118,7 +118,7 @@ export function RevenueLineChart({ data, loading, height = 250, dataKey = 'reven
           stroke={COLORS.primary}
           strokeWidth={3}
           fill="url(#revenueGradient)"
-          name="Pendapatan"
+          name="الإيرادات"
         />
       </AreaChart>
     </ResponsiveContainer>
@@ -134,7 +134,7 @@ interface CategoryBarChartProps extends BaseChartProps {
 export function CategoryBarChart({ data, loading, height = 250, dataKey = 'amount', nameKey = 'category' }: CategoryBarChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   return (
     <ResponsiveContainer width="100%" height={h}>
@@ -152,7 +152,7 @@ export function CategoryBarChart({ data, loading, height = 250, dataKey = 'amoun
         />
         <YAxis tickFormatter={formatCurrency} tick={AXIS_TICK} tickLine={false} axisLine={false} />
         <Tooltip content={<CustomTooltip valuePrefix="Rp " />} />
-        <Bar dataKey={dataKey} fill={COLORS.primary} radius={[4, 4, 0, 0]} name="Jumlah" />
+        <Bar dataKey={dataKey} fill={COLORS.primary} radius={[4, 4, 0, 0]} name="العدد" />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -164,7 +164,7 @@ interface UserStatusPieChartProps extends BaseChartProps {}
 export function UserStatusPieChart({ data, loading, height = 200 }: UserStatusPieChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   const _total = data.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
 
@@ -189,7 +189,7 @@ export function UserStatusPieChart({ data, loading, height = 200 }: UserStatusPi
             <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
           ))}
         </Pie>
-        <Tooltip formatter={(value) => [(Number(value) ?? 0).toLocaleString('id-ID'), 'User']} />
+        <Tooltip formatter={(value) => [(Number(value) ?? 0).toLocaleString('id-ID'), 'المستخدمون']} />
       </PieChart>
     </ResponsiveContainer>
   );
@@ -201,7 +201,7 @@ interface UserGrowthChartProps extends BaseChartProps {}
 export function UserGrowthChart({ data, loading, height = 200 }: UserGrowthChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   return (
     <ResponsiveContainer width="100%" height={h}>
@@ -216,7 +216,7 @@ export function UserGrowthChart({ data, loading, height = 200 }: UserGrowthChart
           stroke={COLORS.success}
           strokeWidth={3}
           dot={{ fill: COLORS.success, r: 4 }}
-          name="User Baru"
+          name="المستخدمون الجدد"
         />
         <Line
           type="monotone"
@@ -224,7 +224,7 @@ export function UserGrowthChart({ data, loading, height = 200 }: UserGrowthChart
           stroke={COLORS.secondary}
           strokeWidth={3}
           dot={{ fill: COLORS.secondary, r: 4 }}
-          name="Total User"
+          name="إجمالي المستخدمين"
         />
       </LineChart>
     </ResponsiveContainer>
@@ -237,7 +237,7 @@ interface VoucherSalesChartProps extends BaseChartProps {}
 export function VoucherSalesChart({ data, loading, height = 200 }: VoucherSalesChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   return (
     <ResponsiveContainer width="100%" height={h}>
@@ -246,7 +246,7 @@ export function VoucherSalesChart({ data, loading, height = 200 }: VoucherSalesC
         <XAxis type="number" tick={AXIS_TICK} tickLine={false} axisLine={false} />
         <YAxis dataKey="profile" type="category" tick={{ fontSize: 9 }} tickLine={false} axisLine={false} width={60} />
         <Tooltip content={<CustomTooltip />} />
-        <Bar dataKey="sold" fill={COLORS.info} radius={[0, 4, 4, 0]} name="Terjual" />
+        <Bar dataKey="sold" fill={COLORS.info} radius={[0, 4, 4, 0]} name="المبيعات" />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -258,7 +258,7 @@ interface VoucherStatusPieChartProps extends BaseChartProps {}
 export function VoucherStatusPieChart({ data, loading, height = 200 }: VoucherStatusPieChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   const statusColors: Record<string, string> = {
     'ACTIVE': COLORS.success,
@@ -284,7 +284,7 @@ export function VoucherStatusPieChart({ data, loading, height = 200 }: VoucherSt
             <Cell key={`cell-${index}`} fill={statusColors[entry.name as string] || PIE_COLORS[index % PIE_COLORS.length]} />
           ))}
         </Pie>
-        <Tooltip formatter={(value) => [(Number(value) ?? 0).toLocaleString('id-ID'), 'Voucher']} />
+        <Tooltip formatter={(value) => [(Number(value) ?? 0).toLocaleString('id-ID'), 'الكروت']} />
         <Legend
           layout="horizontal"
           verticalAlign="bottom"
@@ -302,7 +302,7 @@ interface SessionsChartProps extends BaseChartProps {}
 export function SessionsChart({ data, loading, height = 200 }: SessionsChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   return (
     <ResponsiveContainer width="100%" height={h}>
@@ -335,7 +335,7 @@ interface BandwidthChartProps extends BaseChartProps {}
 export function BandwidthChart({ data, loading, height = 200 }: BandwidthChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   const formatBandwidth = (value: number) => {
     if (value >= 1024) return `${(value / 1024).toFixed(1)} GB`;
@@ -359,8 +359,8 @@ export function BandwidthChart({ data, loading, height = 200 }: BandwidthChartPr
         <XAxis dataKey="time" tick={AXIS_TICK} tickLine={false} axisLine={false} />
         <YAxis tickFormatter={formatBandwidth} tick={AXIS_TICK} tickLine={false} axisLine={false} />
         <Tooltip formatter={(value) => [formatBandwidth(Number(value) ?? 0), '']} />
-        <Area type="monotone" dataKey="upload" stroke={COLORS.success} fill="url(#uploadGradient)" strokeWidth={3} name="Upload" />
-        <Area type="monotone" dataKey="download" stroke={COLORS.info} fill="url(#downloadGradient)" strokeWidth={3} name="Download" />
+        <Area type="monotone" dataKey="upload" stroke={COLORS.success} fill="url(#uploadGradient)" strokeWidth={3} name="الرفع" />
+        <Area type="monotone" dataKey="download" stroke={COLORS.info} fill="url(#downloadGradient)" strokeWidth={3} name="التنزيل" />
         <Legend wrapperStyle={{ fontSize: '10px' }} />
       </AreaChart>
     </ResponsiveContainer>
@@ -373,7 +373,7 @@ interface IncomeExpenseChartProps extends BaseChartProps {}
 export function IncomeExpenseChart({ data, loading, height = 250 }: IncomeExpenseChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">No data available</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   return (
     <ResponsiveContainer width="100%" height={h}>
@@ -383,8 +383,8 @@ export function IncomeExpenseChart({ data, loading, height = 250 }: IncomeExpens
         <YAxis tickFormatter={formatCurrency} tick={AXIS_TICK} tickLine={false} axisLine={false} />
         <Tooltip content={<CustomTooltip valuePrefix="Rp " />} />
         <Legend wrapperStyle={{ fontSize: '10px' }} />
-        <Bar dataKey="income" fill={COLORS.success} radius={[4, 4, 0, 0]} name="Pemasukan" />
-        <Bar dataKey="expense" fill={COLORS.danger} radius={[4, 4, 0, 0]} name="Pengeluaran" />
+        <Bar dataKey="income" fill={COLORS.success} radius={[4, 4, 0, 0]} name="الإيرادات" />
+        <Bar dataKey="expense" fill={COLORS.danger} radius={[4, 4, 0, 0]} name="المصروفات" />
       </BarChart>
     </ResponsiveContainer>
   );
@@ -403,13 +403,13 @@ export function RevenueTrendChart({
   height = 240,
   xKey = 'month',
   series = [
-    { key: 'income', name: 'Pemasukan', color: COLORS.primary },
-    { key: 'expense', name: 'Pengeluaran', color: COLORS.danger },
+    { key: 'income', name: 'الإيرادات', color: COLORS.primary },
+    { key: 'expense', name: 'المصروفات', color: COLORS.danger },
   ],
 }: RevenueTrendChartProps) {
   const h = useResponsiveHeight(height);
   if (loading) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">Belum ada data</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height: h }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
 
   return (
     <ResponsiveContainer width="100%" height={h}>
@@ -453,7 +453,7 @@ interface StatusDonutProps extends BaseChartProps {
 
 export function StatusDonut({ data, loading, height = 200, centerLabel = 'Total', colors = {} }: StatusDonutProps) {
   if (loading) return <div className="flex items-center justify-center" style={{ height }}><span className="text-xs text-muted-foreground">Memuat...</span></div>;
-  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height }}><span className="text-xs text-muted-foreground">Belum ada data</span></div>;
+  if (!data || data.length === 0) return <div className="flex items-center justify-center" style={{ height }}><span className="text-xs text-muted-foreground">لا توجد بيانات متاحة</span></div>;
   const total = data.reduce((sum, d) => sum + (Number(d.value) || 0), 0);
   const colorOf = (name: string, i: number) => colors[name] || PIE_COLORS[i % PIE_COLORS.length];
 
@@ -465,7 +465,7 @@ export function StatusDonut({ data, loading, height = 200, centerLabel = 'Total'
             <Pie data={data} dataKey="value" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={2} stroke="var(--card)" strokeWidth={2} startAngle={90} endAngle={-270}>
               {data.map((d, i) => <Cell key={String(d.name)} fill={colorOf(String(d.name), i)} />)}
             </Pie>
-            <Tooltip formatter={(value) => [(Number(value) ?? 0).toLocaleString('id-ID'), 'Pelanggan']} />
+            <Tooltip formatter={(value) => [(Number(value) ?? 0).toLocaleString('id-ID'), 'المشتركون']} />
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
