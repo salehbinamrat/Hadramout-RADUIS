@@ -298,7 +298,8 @@ export default function AdminDashboard() {
   // Sapaan: nama lengkap akun (bukan kata pertama saja, yang membuat
   // "Super Administrator" tampil sebagai "Super"), cadangan username.
   const sessionUser = session?.user as { name?: string | null; username?: string; role?: string } | undefined;
-  const displayName = sessionUser?.name?.trim() || sessionUser?.username || 'الإدارة';
+  const accountName = sessionUser?.name?.trim();
+  const displayName = sessionUser?.role === 'SUPER_ADMIN' && accountName === 'Super Administrator' ? 'المدير العام' : accountName || sessionUser?.username || 'الإدارة';
   const ROLE_LABEL: Record<string, string> = {
     SUPER_ADMIN: 'مدير عام', FINANCE: 'المالية', CUSTOMER_SERVICE: 'خدمة العملاء', TECHNICIAN: 'فني', MARKETING: 'التسويق',
   };

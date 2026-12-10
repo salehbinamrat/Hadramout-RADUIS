@@ -1,3 +1,4 @@
+import { mapVoucherListRow } from '@/lib/voucher-list-row';
 import { normalizeVoucherCreationMode } from '@/lib/voucher-creation-mode';
 import 'server-only'
 /**
@@ -154,25 +155,13 @@ export async function listVouchers(params: ListVouchersParams) {
      LEFT JOIN nas r ON v.routerId = r.id
      LEFT JOIN agents a ON v.agentId = a.id
      ${whereClause}
-     ORDER BY CASE v.status WHEN 'ACTIVE' THEN 0 WHEN 'EXPIRED' THEN 1 WHEN 'WAITING' THEN 2 ELSE 9 END, v.createdAt DESC
+     ORDER BY CASE v.status WHEN 'ACTIVE' THEN 0 WHEN 'EXPIRED' THEN 1 WHEN 'WAITING' THEN 2 ELSE 9 END, v.createdAt DESC, v.id ASC
      LIMIT ? OFFSET ?`,
     ...sqlArgs, limit, skip
   );
 
   // Normalize raw query results to match Prisma's nested structure
-  const vouchers = rawVouchers.map((v: any) => ({
-    ...v,
-    profile: {
-      name: v['profile.name'],
-      sellingPrice: v['profile.sellingPrice'],
-      validityValue: v['profile.validityValue'],
-      validityUnit: v['profile.validityUnit'],
-      usageQuota: v['profile.usageQuota'],
-      usageDuration: v['profile.usageDuration'],
-    },
-    router: v['router.id'] ? { id: v['router.id'], name: v['router.name'], shortname: v['router.shortname'] } : null,
-    agent: v['agent.id'] ? { id: v['agent.id'], name: v['agent.name'], phone: v['agent.phone'] } : null,
-  }));
+  const vouchers = rawVouchers.map(mapVoucherListRow);
 
   const batches = await prisma.hotspotVoucher.findMany({
     select: { batchCode: true },
@@ -187,10 +176,6 @@ export async function listVouchers(params: ListVouchersParams) {
 
   const vouchersWithLocalTime = vouchers.map((v) => ({
     ...v,
-    profile: {
-      ...v.profile,
-      usageQuota: v.profile.usageQuota ? Number(v.profile.usageQuota) : null,
-    },
     createdAt: formatInTimeZone(v.createdAt, WIB_TIMEZONE, "yyyy-MM-dd'T'HH:mm:ss.SSS"),
     updatedAt: formatInTimeZone(v.updatedAt, WIB_TIMEZONE, "yyyy-MM-dd'T'HH:mm:ss.SSS"),
     firstLoginAt: v.firstLoginAt ? formatInTimeZone(v.firstLoginAt, WIB_TIMEZONE, "yyyy-MM-dd'T'HH:mm:ss.SSS") : null,

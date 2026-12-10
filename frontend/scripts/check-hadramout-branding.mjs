@@ -2533,3 +2533,21 @@ test('Arabic locale covers every original dictionary key and guards translated s
  const apps=read('frontend/src/app/admin/download-apk/page.tsx');
  for(const term of ['sourceQuery.data?.success === true','result.source !== next','refreshed.data?.source !== next','source === null','لم يتم التحقق من مصدر التحديث'])assert.ok(apps.includes(term),term);
 });
+
+
+test('voucher list errors cannot masquerade as empty inventory; daylight styling stays admin-only',()=>{
+ const service=read('backend/src/server/services/hotspot.service.ts');
+ const list=service.slice(service.indexOf('export async function listVouchers'),service.indexOf('// ─── Generate'));
+ assert.ok(list.includes('rawVouchers.map(mapVoucherListRow)'));
+ const page=read('frontend/src/app/admin/hotspot/voucher/page.tsx');
+ for(const term of ['تعذر تحميل قائمة الكروت','هذا لا يعني عدم وجود كروت','عرض جميع الكروت','setFilterBatch(lastBatchCode)','voucherData?.stats','refetchVouchers()'])assert.ok(page.includes(term),term);
+ assert.ok(!page.includes('setStats(data.stats'));
+ const css=read('frontend/src/app/globals.css');
+ assert.ok(css.includes(':root:not(.dark) .hadramout-admin .ao-card'));
+ assert.ok(css.includes(':root:not(.dark) .hadramout-admin .ao-stat'));
+ const db=read('frontend/src/app/admin/settings/database/page.tsx');
+ assert.ok(db.includes('href="/admin/system"'));
+ assert.ok(db.includes('رفع حزمة إصدار من الجهاز لم يُفعّل بعد'));
+ const charts=read('frontend/src/components/charts/RechartsComponents.tsx');
+ for(const term of ['لا توجد بيانات متاحة','الإيرادات','المصروفات'])assert.ok(charts.includes(term),term);
+});

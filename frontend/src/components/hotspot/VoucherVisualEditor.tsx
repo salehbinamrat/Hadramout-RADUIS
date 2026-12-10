@@ -149,11 +149,11 @@ export default function VoucherVisualEditor(){
        <div className="flex flex-wrap items-center gap-2"><button type="button" className={button} disabled={fileBusy} onClick={()=>void exportDesign()}>حفظ ملف التصميم</button><label className="block text-sm">استرجاع تصميم (يستبدل المعاينة)<input type="file" accept=".json,application/json" className={input} disabled={fileBusy} onChange={importDesign}/></label></div>
        {fileNotice&&<p role="status" className="text-sm text-muted-foreground">{fileNotice}</p>}
        <div className="grid gap-2 sm:grid-cols-2">
-         <label className="text-sm sm:col-span-2">نمط معاينة الكرت<select className={input} value={previewMode} onChange={e=>{drag.current=null;setPreviewMode(e.target.value as typeof previewMode);setSelected(null);setField('username');}}><option value="username-only">اسم المستخدم فقط</option><option value="same">اسم المستخدم وكلمة المرور متشابهان</option><option value="different">اسم المستخدم وكلمة المرور مختلفان</option></select></label>
+         <label className="text-sm sm:col-span-2">نمط معاينة الكرت<select aria-label="نمط معاينة الكرت" className={input} value={previewMode} onChange={e=>{drag.current=null;setPreviewMode(e.target.value as typeof previewMode);setSelected(null);setField('username');}}><option value="username-only">اسم المستخدم فقط</option><option value="same">اسم المستخدم وكلمة المرور متشابهان</option><option value="different">اسم المستخدم وكلمة المرور مختلفان</option></select></label>
          <label className="text-sm">عرض الكرت (mm)<input className={input} type="number" min={20} max={210} step={0.5} value={size.width} onChange={e=>resize({...size,width:e.target.valueAsNumber})}/></label>
          <label className="text-sm">ارتفاع الكرت (mm)<input className={input} type="number" min={10} max={297} step={0.5} value={size.height} onChange={e=>resize({...size,height:e.target.valueAsNumber})}/></label>
          <label className="text-sm">صورة خلفية الكرت<input className={input} type="file" accept="image/png,image/jpeg,image/webp" disabled={fileBusy} onChange={chooseImage}/></label>
-         <label className="text-sm">ملاءمة الصورة<select className={input} value={fit} onChange={e=>setFit(e.target.value as typeof fit)}><option value="contain">احتواء</option><option value="cover">تعبئة</option><option value="fill">تمديد</option></select></label>
+         <label className="text-sm">ملاءمة الصورة<select aria-label="ملاءمة الصورة" className={input} value={fit} onChange={e=>setFit(e.target.value as typeof fit)}><option value="contain">احتواء</option><option value="cover">تعبئة</option><option value="fill">تمديد</option></select></label>
        </div>
        {image&&<button type="button" className={button} disabled={fileBusy} onClick={removeImage}>إزالة الصورة من المعاينة</button>}
        {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
@@ -172,9 +172,9 @@ export default function VoucherVisualEditor(){
        </div>
      </div>
      <div className="space-y-3">
-       <label className="block text-sm">إضافة عنصر<select className={input} value={field} onChange={e=>setField(e.target.value as CardField)}>{CARD_FIELDS.filter(f=>previewMode!=='username-only'||f.key!=='password').map(f=><option key={f.key} value={f.key}>{f.label}</option>)}</select></label>
+       <label className="block text-sm">إضافة عنصر<select aria-label="إضافة عنصر" className={input} value={field} onChange={e=>setField(e.target.value as CardField)}>{CARD_FIELDS.filter(f=>previewMode!=='username-only'||f.key!=='password').map(f=><option key={f.key} value={f.key}>{f.label}</option>)}</select></label>
        <button type="button" className={button} onClick={add} disabled={items.length>=32}>إضافة إلى الكرت</button>
-       <label className="block text-sm">العنصر المحدد<select className={input} value={selected||''} onChange={e=>setSelected(e.target.value||null)}><option value="">اختر عنصرًا</option>{visibleItems.map((e,i)=><option key={e.id} value={e.id}>{CARD_FIELDS.find(f=>f.key===e.field)?.label} {i+1}</option>)}</select></label>
+       <label className="block text-sm">العنصر المحدد<select aria-label="العنصر المحدد" className={input} value={selected||''} onChange={e=>setSelected(e.target.value||null)}><option value="">اختر عنصرًا</option>{visibleItems.map((e,i)=><option key={e.id} value={e.id}>{CARD_FIELDS.find(f=>f.key===e.field)?.label} {i+1}</option>)}</select></label>
        {active&&<div className="space-y-2">
          <div className="grid grid-cols-2 gap-2" dir="ltr">
            {([{key:'x',label:'X (mm)',min:0,max:size.width},{key:'y',label:'Y (mm)',min:0,max:size.height},{key:'width',label:'العرض (mm)',min:2,max:size.width},{key:'height',label:'الارتفاع (mm)',min:2,max:size.height},{key:'fontPt',label:'الخط (pt)',min:4,max:72}] as const).map(p=><label key={p.key} className="text-xs">{p.label}<input type="number" className={input} min={p.min} max={p.max} step={0.1} value={active[p.key]} onChange={e=>patch(active.id,{[p.key]:e.target.valueAsNumber})}/></label>)}

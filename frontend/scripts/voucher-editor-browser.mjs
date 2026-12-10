@@ -30,7 +30,7 @@ try{
  await page.goto('http://127.0.0.1:'+server.address().port+'/#voucher-visual-editor');
  const name=page.getByLabel('اسم التصميم',{exact:true});
  const width=page.getByLabel('عرض الكرت (mm)',{exact:true});
- const mode=page.getByLabel('نمط معاينة الكرت',{exact:true});
+ const mode=page.getByRole('combobox',{name:'نمط معاينة الكرت',exact:true});
  const image=page.getByAltText('خلفية الكرت',{exact:true});
  const upload=page.getByLabel('صورة خلفية الكرت',{exact:true});
  const restore=page.getByLabel('استرجاع تصميم (يستبدل المعاينة)',{exact:true});
@@ -41,8 +41,10 @@ try{
  const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=180;c.height=70;const ctx=c.getContext('2d');ctx.fillStyle='#176e61';ctx.fillRect(0,0,180,70);return c.toDataURL('image/png').split(',')[1];});
  await upload.setInputFiles({name:'fixture.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
  await image.waitFor({state:'visible'});
+ console.log('CHECK: image decoded; select accessible preview mode');
  await mode.selectOption('username-only');
  assert.equal(await page.getByRole('button',{name:'كلمة المرور',exact:true}).count(),0);
+ console.log('CHECK: export portable image design');
  const downloaded=page.waitForEvent('download');
  await page.getByRole('button',{name:'حفظ ملف التصميم',exact:true}).click();
  const download=await downloaded;
@@ -50,12 +52,18 @@ try{
  const data=await readFile(await download.path());
  const design=JSON.parse(data.toString('utf8'));
  assert.equal(design.version,1);assert.equal(design.name,'قالب صورة تجريبي');assert.equal(design.size.width,90);assert.equal(design.mode,'username-only');assert.equal(design.background.base64,png);
+ console.log('CHECK: malformed import preserves the current image and name');
+ await restore.setInputFiles({name:'bad-with-image.json',mimeType:'application/json',buffer:Buffer.from('{"version":999}')});
+ await page.getByText('ملف التصميم غير صالح أو الصورة غير قابلة للقراءة.',{exact:false}).waitFor();
+ assert.equal(await name.inputValue(),'قالب صورة تجريبي');
+ assert.equal(await image.evaluate(el=>el.naturalWidth),180);
  await name.fill('تصميم مؤقت');
  await page.getByRole('button',{name:'إزالة الصورة من المعاينة',exact:true}).click();
  await image.waitFor({state:'detached'});
  await restore.setInputFiles({name:'bad.json',mimeType:'application/json',buffer:Buffer.from('{"version":999}')});
  await page.getByText('ملف التصميم غير صالح أو الصورة غير قابلة للقراءة.',{exact:false}).waitFor();
  assert.equal(await name.inputValue(),'تصميم مؤقت');assert.equal(await image.count(),0);
+ console.log('CHECK: restore valid image design');
  await restore.setInputFiles({name:'design.json',mimeType:'application/json',buffer:data});
  await page.getByText('تم استرجاع التصميم والصورة في المعاينة المحلية.',{exact:true}).waitFor();
  assert.equal(await name.inputValue(),'قالب صورة تجريبي');assert.equal(await width.inputValue(),'90');assert.equal(await mode.inputValue(),'username-only');
