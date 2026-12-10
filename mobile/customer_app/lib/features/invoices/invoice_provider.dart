@@ -17,7 +17,6 @@ class InvoiceProvider extends ChangeNotifier {
   Future<void> load({bool force = false}) async {
     if (loading || (_loadedOnce && !force)) return;
     loading = true;
-    error = null;
     notifyListeners();
     try {
       final res = await ApiClient.instance.get('/api/customer/invoices', query: {'page': 1, 'limit': 50});
@@ -28,6 +27,7 @@ class InvoiceProvider extends ChangeNotifier {
       final page = InvoicePage.fromJson(data);
       invoices = page.invoices;
       _loadedOnce = true;
+      error = null;
     } on ApiException catch (e) {
       error = e.message;
     } catch (_) {
