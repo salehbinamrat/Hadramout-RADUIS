@@ -923,7 +923,7 @@ export default function InvoicesPage() {
                 </button>
               ))}
             </div>
-            <div className="flex min-w-0 flex-1 items-center gap-2 lg:max-w-md">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:max-w-md">
               <div className="flex h-9 shrink-0 items-center rounded-xl border border-border bg-card">
                 <button onClick={() => shiftInvoiceMonth(-1)} aria-label="الشهر السابق" className="flex h-full w-8 items-center justify-center rounded-s-xl text-muted-foreground hover:bg-muted hover:text-foreground">
                   <ChevronRight className="h-4 w-4" />
