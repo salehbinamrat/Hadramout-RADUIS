@@ -108,7 +108,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    company?.name ?? 'Salfanet',
+                    company?.name ?? 'حضرموت راديوس',
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
@@ -148,7 +148,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onRefresh: _refresh,
         child: customer == null
             ? const ScrollableCenter(
-                child: AppLoadingState(label: 'Memuat data akun...'),
+                child: AppLoadingState(label: 'جارٍ تحميل بيانات الحساب…'),
               )
             : ResponsiveContainer(
                 child: ListView(
@@ -173,12 +173,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     _StatusHeroCard(customer: customer),
                     // Urutan menurut prioritas aksi: tagihan yang belum dibayar
                     // satu-satunya hal di layar ini yang merugikan bila terlewat.
+                    if (invoiceProvider.error != null) Text('تعذر تحديث الفواتير؛ قد تكون البيانات المعروضة قديمة.'),
                     if (invoiceProvider.nextUnpaid != null) ...[
                       const SizedBox(height: 14),
                       _UnpaidInvoiceCard(invoice: invoiceProvider.nextUnpaid!),
                     ],
                     const SizedBox(height: 18),
-                    _SectionLabel('Menu Cepat'),
+                    _SectionLabel('القائمة السريعة'),
                     const SizedBox(height: 10),
                     _QuickMenu(onNavigateToTab: widget.onNavigateToTab),
                     if (banners.isNotEmpty) ...[
@@ -188,12 +189,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       PromoCarousel(banners: banners),
                     ],
                     const SizedBox(height: 18),
-                    const _SectionLabel('Status Koneksi'),
+                    const _SectionLabel('حالة الاتصال'),
                     const SizedBox(height: 10),
-                    _ConnectionCard(isOnline: dashboardProvider.data?.isOnline),
+                    _ConnectionCard(isOnline: dashboardProvider.error == null ? dashboardProvider.data?.isOnline : null),
                     const SizedBox(height: 18),
-                    const _SectionLabel('Pemakaian Internet'),
+                    const _SectionLabel('استهلاك الإنترنت'),
                     const SizedBox(height: 10),
+                    if (dashboardProvider.error != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('تعذر تحديث بيانات الاتصال. البيانات المعروضة من آخر قراءة ناجحة.', style: Theme.of(context).textTheme.bodySmall)),
                     _UsageCard(data: dashboardProvider.data),
                   ],
                 ),
@@ -741,17 +743,17 @@ class _ConnectionCard extends StatelessWidget {
     final theme = Theme.of(context);
     final (label, icon, color) = switch (isOnline) {
       true => (
-        'Terkoneksi',
+        'متصل',
         Icons.wifi_rounded,
         StatusColors.success(theme.brightness),
       ),
       false => (
-        'Terputus',
+        'غير متصل',
         Icons.wifi_off_rounded,
         StatusColors.danger(theme.brightness),
       ),
       null => (
-        'Status belum tersedia',
+        'حالة الاتصال غير مؤكدة',
         Icons.wifi_find_rounded,
         theme.colorScheme.onSurfaceVariant,
       ),

@@ -400,7 +400,7 @@ void main() {
 
   testWidgets('Beranda hides connection identifiers and opens usage history', (tester) async {
     await pump(tester, const MainShell(), false, 320, textScale: 1.3);
-    expect(find.text('Terkoneksi'), findsOneWidget);
+    expect(find.text('متصل'), findsOneWidget);
     expect(find.text('budi.santoso'), findsNothing);
     expect(find.text('10.20.30.44'), findsNothing);
     expect(find.text('Akun PPPoE'), findsNothing);
@@ -422,7 +422,7 @@ void main() {
     await pump(tester, const MainShell(), false, 320, textScale: 1.3);
     final address = find.text(_Fixtures._customer['address'] as String);
     expect(address, findsOneWidget);
-    expect(tester.getTopLeft(address).dy, lessThan(tester.getTopLeft(find.text('Menu Cepat')).dy));
+    expect(tester.getTopLeft(address).dy, lessThan(tester.getTopLeft(find.text('القائمة السريعة')).dy));
     expect(find.text('Detail Akun'), findsNothing);
     expect(find.text('budi.santoso'), findsNothing);
 
