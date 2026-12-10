@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState, type PointerEvent, type ChangeEvent } from 'react';
 import { CARD_FIELDS, CARD_DEFAULT_SIZE, normalizeCardSize, constrainElement, moveCardElement, sampleCardElement, acceptableCardImage, cardImageDimensionsAllowed, type CardElement, type CardField, type CardSize } from '@/lib/voucher-visual-layout';
 
+import { parseCardDesign, decodeDesignImage, MAX_DESIGN_BYTES, type CardDesign } from '@/lib/voucher-design-file';
+
 const input='w-full rounded-lg border border-border bg-background px-2 py-1.5 text-sm text-foreground';
 const button='rounded-lg border border-border bg-card px-3 py-2 text-sm text-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50';
 
@@ -19,6 +21,11 @@ export default function VoucherVisualEditor(){
  const [image,setImage]=useState<string|null>(null);
  const [fit,setFit]=useState<'contain'|'cover'|'fill'>('contain');
  const [error,setError]=useState('');
+ const [name,setName]=useState('قالب جديد');
+ const [fileBusy,setFileBusy]=useState(false);
+ const [fileNotice,setFileNotice]=useState('');
+ const imageBlob=useRef<Blob|null>(null);
+ const fileLock=useRef(false);
  const imageRef=useRef<string|null>(null);
  const imageGeneration=useRef(0);
  const serial=useRef(2);
@@ -46,12 +53,13 @@ export default function VoucherVisualEditor(){
  }
  function add(){
    if(items.length>=32||(previewMode==='username-only'&&field==='password'))return;
-   const next=sampleCardElement(field,`field-${++serial.current}`,size);
+   let id:string;do{id=`field-${++serial.current}`;}while(items.some(item=>item.id===id));
+   const next=sampleCardElement(field,id,size);
    setItems(old=>[...old,next]);setSelected(next.id);
  }
  async function chooseImage(event:ChangeEvent<HTMLInputElement>){
    const file=event.target.files?.[0];event.target.value='';
-   if(!file)return;
+   if(!file||fileLock.current)return;
    const generation=++imageGeneration.current;setError('');
    if(!acceptableCardImage(file)){setError('اختر صورة PNG أو JPG أو WebP لا يتجاوز حجمها 5 MB.');return;}
    const candidate=URL.createObjectURL(file);
@@ -60,13 +68,63 @@ export default function VoucherVisualEditor(){
      if(generation!==imageGeneration.current){URL.revokeObjectURL(candidate);return;}
      if(!cardImageDimensionsAllowed(probe.naturalWidth,probe.naturalHeight))throw new Error('dimensions');
      if(imageRef.current)URL.revokeObjectURL(imageRef.current);
-     imageRef.current=candidate;setImage(candidate);
+     imageRef.current=candidate;imageBlob.current=file;setImage(candidate);
    }catch{
      URL.revokeObjectURL(candidate);
      if(generation===imageGeneration.current)setError('تعذر قراءة الصورة أو أن أبعادها كبيرة جدًا.');
    }
  }
- function removeImage(){imageGeneration.current++;if(imageRef.current)URL.revokeObjectURL(imageRef.current);imageRef.current=null;setImage(null);setError('');}
+ function removeImage(){if(fileLock.current)return;imageBlob.current=null;imageGeneration.current++;if(imageRef.current)URL.revokeObjectURL(imageRef.current);imageRef.current=null;setImage(null);setError('');}
+ async function exportDesign(){
+   if(fileLock.current)return;
+   fileLock.current=true;setFileBusy(true);setError('');setFileNotice('');
+   try{
+     const blob=imageBlob.current;
+     const snapshot={version:1,name,size,mode:previewMode,fit,items};
+     let background:CardDesign['background']=null;
+     if(blob){
+       const encoded=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>typeof reader.result==='string'?resolve(reader.result):reject(new Error('image'));reader.onerror=()=>reject(new Error('image'));reader.readAsDataURL(blob);});
+       background={type:blob.type as NonNullable<CardDesign['background']>['type'],base64:encoded.slice(encoded.indexOf(',')+1)};
+     }
+     const design=parseCardDesign({...snapshot,background});
+     const result=new Blob([JSON.stringify(design)],{type:'application/json'});
+     if(result.size>MAX_DESIGN_BYTES)throw new Error('size');
+     const url=URL.createObjectURL(result);
+     try{const a=document.createElement('a');a.href=url;a.download='hadramout-card-design.json';a.click();}
+     finally{setTimeout(()=>URL.revokeObjectURL(url),1000);}
+     setFileNotice('تم تجهيز ملف التصميم للتنزيل.');
+   }catch{setError('تعذر تصدير التصميم. تحقق من الاسم والصورة والأبعاد.');}
+   finally{fileLock.current=false;setFileBusy(false);}
+ }
+ async function importDesign(event:ChangeEvent<HTMLInputElement>){
+   const file=event.target.files?.[0];event.target.value='';
+   if(!file||fileLock.current)return;
+   if(file.size===0||file.size>MAX_DESIGN_BYTES){setError('ملف التصميم فارغ أو أكبر من 8 MB.');return;}
+   fileLock.current=true;setFileBusy(true);setError('');setFileNotice('');
+   const generation=++imageGeneration.current;
+   let url:string|null=null;
+   try{
+     const design=parseCardDesign(JSON.parse(await file.text()));
+     let blob:Blob|null=null;
+     if(design.background){
+       const decoded=decodeDesignImage(design.background);
+       const buffer=new ArrayBuffer(decoded.bytes.byteLength);
+       new Uint8Array(buffer).set(decoded.bytes);
+       blob=new Blob([buffer],{type:decoded.type});
+       url=URL.createObjectURL(blob);
+       const probe=new Image();probe.src=url;await probe.decode();
+       if(!cardImageDimensionsAllowed(probe.naturalWidth,probe.naturalHeight))throw new Error('dimensions');
+     }
+     if(generation!==imageGeneration.current)return;
+     drag.current=null;
+     if(imageRef.current)URL.revokeObjectURL(imageRef.current);
+     imageRef.current=url;imageBlob.current=blob;setImage(url);url=null;
+     setName(design.name);setSize(design.size);setPreviewMode(design.mode);setFit(design.fit);setItems(design.items);
+     setSelected(null);setField('username');
+     setFileNotice('تم استرجاع التصميم والصورة في المعاينة المحلية.');
+   }catch{if(generation===imageGeneration.current)setError('ملف التصميم غير صالح أو الصورة غير قابلة للقراءة. لم يتم استبدال المعاينة.');}
+   finally{if(url)URL.revokeObjectURL(url);fileLock.current=false;setFileBusy(false);}
+ }
  function begin(e:PointerEvent<HTMLButtonElement>,item:CardElement){
    if(e.button!==0||!canvas.current)return;
    const bounds=canvas.current.getBoundingClientRect();
@@ -82,19 +140,22 @@ export default function VoucherVisualEditor(){
  function stop(e:PointerEvent<HTMLButtonElement>){if(drag.current?.pointer===e.pointerId)drag.current=null;}
  return <section id="voucher-visual-editor" dir="rtl" className="ao-card p-4 space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-2">
-     <div><h2 className="font-bold text-foreground">تصميم قالب الكرت</h2><p className="text-sm text-muted-foreground">معاينة تجريبية محلية — لا تحفظ القوالب أو تربطها بالباقات بعد.</p></div>
+     <div><h2 className="font-bold text-foreground">تصميم قالب الكرت</h2><p className="text-sm text-muted-foreground">معاينة محلية — يمكن حفظ ملف التصميم واسترجاعه، ولا تحفظ القوالب على الخادم أو تربطها بالباقات بعد.</p></div>
      <button type="button" className={button} aria-expanded={open} onClick={()=>{drag.current=null;setOpen(v=>!v);}}>{open?'إغلاق المحرر':'فتح المحرر المرئي'}</button>
    </div>
    {open&&<div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
      <div className="space-y-3 min-w-0">
+       <label className="block text-sm">اسم التصميم<input className={input} maxLength={80} value={name} onChange={e=>setName(e.target.value)}/></label>
+       <div className="flex flex-wrap items-center gap-2"><button type="button" className={button} disabled={fileBusy} onClick={()=>void exportDesign()}>حفظ ملف التصميم</button><label className="block text-sm">استرجاع تصميم (يستبدل المعاينة)<input type="file" accept=".json,application/json" className={input} disabled={fileBusy} onChange={importDesign}/></label></div>
+       {fileNotice&&<p role="status" className="text-sm text-muted-foreground">{fileNotice}</p>}
        <div className="grid gap-2 sm:grid-cols-2">
          <label className="text-sm sm:col-span-2">نمط معاينة الكرت<select className={input} value={previewMode} onChange={e=>{drag.current=null;setPreviewMode(e.target.value as typeof previewMode);setSelected(null);setField('username');}}><option value="username-only">اسم المستخدم فقط</option><option value="same">اسم المستخدم وكلمة المرور متشابهان</option><option value="different">اسم المستخدم وكلمة المرور مختلفان</option></select></label>
          <label className="text-sm">عرض الكرت (mm)<input className={input} type="number" min={20} max={210} step={0.5} value={size.width} onChange={e=>resize({...size,width:e.target.valueAsNumber})}/></label>
          <label className="text-sm">ارتفاع الكرت (mm)<input className={input} type="number" min={10} max={297} step={0.5} value={size.height} onChange={e=>resize({...size,height:e.target.valueAsNumber})}/></label>
-         <label className="text-sm">صورة خلفية الكرت<input className={input} type="file" accept="image/png,image/jpeg,image/webp" onChange={chooseImage}/></label>
+         <label className="text-sm">صورة خلفية الكرت<input className={input} type="file" accept="image/png,image/jpeg,image/webp" disabled={fileBusy} onChange={chooseImage}/></label>
          <label className="text-sm">ملاءمة الصورة<select className={input} value={fit} onChange={e=>setFit(e.target.value as typeof fit)}><option value="contain">احتواء</option><option value="cover">تعبئة</option><option value="fill">تمديد</option></select></label>
        </div>
-       {image&&<button type="button" className={button} onClick={removeImage}>إزالة الصورة من المعاينة</button>}
+       {image&&<button type="button" className={button} disabled={fileBusy} onClick={removeImage}>إزالة الصورة من المعاينة</button>}
        {error&&<p role="alert" className="text-sm text-red-600">{error}</p>}
        <p className="text-xs text-muted-foreground">اسحب العنصر أو استخدم الأسهم لتحريكه. المعاينة على الشاشة مكبرة ولا تمثل قياس الطابعة الفعلي.</p>
        <div className="overflow-auto rounded-lg border border-border bg-muted p-3">
