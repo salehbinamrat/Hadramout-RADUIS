@@ -7,7 +7,7 @@ import { formatInTimeZone } from 'date-fns-tz';
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
 const DAY_MS = 86_400_000;
 
 /**

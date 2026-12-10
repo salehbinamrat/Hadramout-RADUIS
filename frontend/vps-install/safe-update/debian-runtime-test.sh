@@ -103,6 +103,7 @@ route="$origin/api/admin/system/changelog"
 [ "$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"action":"update"}' "$route")" = 401 ]
 # Real authenticated authorization using synthetic DB users and short-lived signed fixture sessions.
 node "$ROOT/backend/tests/server-update-auth-fixture.mjs" "$origin"
+node "$ROOT/backend/tests/voucher-list-runtime-fixture.mjs" "$origin"
 # Actual DB outage must make the real health API fail closed, then recover.
 service mariadb stop
 failed=false

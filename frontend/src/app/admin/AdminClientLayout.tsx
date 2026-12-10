@@ -1066,7 +1066,7 @@ function AdminLayoutContent({
 
   return (
     <AdminPermissionsContext.Provider value={userPermissions}>
-    <div dir="rtl" className="min-h-dvh relative overflow-x-hidden">
+    <div dir="rtl" className="hadramout-admin min-h-dvh relative overflow-x-hidden">
       {/* Mobile overlay - tap or swipe to close */}
       {sidebarOpen && (
         <div
