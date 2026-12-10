@@ -73,7 +73,7 @@ export default function WhatsAppProvidersPage() {
       setCopiedWebhook(true);
       setTimeout(() => setCopiedWebhook(false), 2000);
     } catch {
-      addToast({ type: 'error', title: 'Error!', description: 'Gagal menyalin URL' });
+      addToast({ type: 'error', title: 'خطأ', description: 'تعذر نسخ الرابط' });
     }
   };
 
@@ -155,22 +155,22 @@ export default function WhatsAppProvidersPage() {
     e.preventDefault();
 
     if (!formData.name || !formData.type || (formData.type !== 'baileys' && !formData.apiUrl)) {
-      addToast({ type: 'error', title: 'Error!', description: t('whatsapp.nameTypeUrlRequired') });
+      addToast({ type: 'error', title: 'خطأ', description: t('whatsapp.nameTypeUrlRequired') });
       return;
     }
 
     if ((formData.type === 'mpwa' || formData.type === 'gowa' || formData.type === 'kirimi') && !formData.apiKey) {
-      addToast({ type: 'error', title: 'Error!', description: t('whatsapp.apiKeyRequiredFor').replace('{type}', formData.type.toUpperCase()) });
+      addToast({ type: 'error', title: 'خطأ', description: t('whatsapp.apiKeyRequiredFor').replace('{type}', formData.type.toUpperCase()) });
       return;
     }
 
     if (formData.type === 'kirimi' && !formData.senderNumber) {
-      addToast({ type: 'error', title: 'Error!', description: 'Device ID wajib diisi untuk Kirimi.id' });
+      addToast({ type: 'error', title: 'خطأ', description: 'معرّف الجهاز مطلوب لمزود Kirimi.id' });
       return;
     }
 
     if (formData.type === 'mpwa' && !formData.senderNumber) {
-      addToast({ type: 'error', title: 'Error!', description: t('whatsapp.senderNumberRequiredMpwa') });
+      addToast({ type: 'error', title: 'خطأ', description: t('whatsapp.senderNumberRequiredMpwa') });
       return;
     }
 
@@ -194,7 +194,7 @@ export default function WhatsAppProvidersPage() {
       resetForm();
     } catch (error: unknown) {
       console.error('Error saving provider:', error);
-      addToast({ type: 'error', title: 'Error!', description: (error instanceof Error ? error.message : String(error)) || t('whatsapp.failedSaveProvider') });
+      addToast({ type: 'error', title: 'خطأ', description: (error instanceof Error ? error.message : String(error)) || t('whatsapp.failedSaveProvider') });
     }
   };
 
@@ -209,7 +209,7 @@ export default function WhatsAppProvidersPage() {
       invalidateProviders();
     } catch (error: unknown) {
       console.error('Error toggling provider:', error);
-      addToast({ type: 'error', title: 'Error!', description: (error instanceof Error ? error.message : String(error)) || t('whatsapp.failedToggleProvider') });
+      addToast({ type: 'error', title: 'خطأ', description: (error instanceof Error ? error.message : String(error)) || t('whatsapp.failedToggleProvider') });
     }
   };
 
@@ -231,7 +231,7 @@ export default function WhatsAppProvidersPage() {
       invalidateProviders();
     } catch (error: unknown) {
       console.error('Error deleting provider:', error);
-      addToast({ type: 'error', title: 'Error!', description: (error instanceof Error ? error.message : String(error)) || t('whatsapp.failedDeleteProvider') });
+      addToast({ type: 'error', title: 'خطأ', description: (error instanceof Error ? error.message : String(error)) || t('whatsapp.failedDeleteProvider') });
     }
   };
 
@@ -301,7 +301,7 @@ export default function WhatsAppProvidersPage() {
       }, 1000);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : t('whatsapp.failedRestartSession');
-      addToast({ type: 'error', title: 'Error!', description: errorMessage });
+      addToast({ type: 'error', title: 'خطأ', description: errorMessage });
     } finally {
       setRestartingProvider(null);
     }
@@ -378,7 +378,7 @@ export default function WhatsAppProvidersPage() {
             setQrImage(data.qrcode);
             startQrPolling(provider);
           } else {
-            addToast({ type: 'info', title: 'Info', description: `${t('whatsapp.deviceStatusPrefix')}: ${data.message || data.status}` });
+            addToast({ type: 'info', title: 'معلومات', description: `${t('whatsapp.deviceStatusPrefix')}: ${data.message || data.status}` });
           }
         } else {
           const blob = await response.blob();
@@ -388,16 +388,16 @@ export default function WhatsAppProvidersPage() {
         }
       } else if (response.status === 422) {
         const errorData = await response.json();
-        addToast({ type: 'info', title: 'Info', description: errorData.error || t('whatsapp.deviceAlreadyConnected') });
+        addToast({ type: 'info', title: 'معلومات', description: errorData.error || t('whatsapp.deviceAlreadyConnected') });
         closeQrModal();
       } else {
         const errorData = await response.json();
-        addToast({ type: 'error', title: 'Error!', description: errorData.error || t('whatsapp.failedFetchQr') });
+        addToast({ type: 'error', title: 'خطأ', description: errorData.error || t('whatsapp.failedFetchQr') });
         setShowQrModal(false);
       }
     } catch (error) {
       console.error('Error fetching QR:', error);
-      addToast({ type: 'error', title: 'Error!', description: t('whatsapp.errorFetchingQr') });
+      addToast({ type: 'error', title: 'خطأ', description: t('whatsapp.errorFetchingQr') });
       setShowQrModal(false);
     } finally {
       if (!retrying) setQrLoading(false);
@@ -440,7 +440,7 @@ export default function WhatsAppProvidersPage() {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-medium text-foreground mb-1">Webhook URL (Incoming Messages)</p>
+                <p className="text-xs font-medium text-foreground mb-1">رابط Webhook للرسائل الواردة</p>
                 <p className="text-[11px] text-muted-foreground mb-2">
                   Gunakan URL ini di dashboard provider WhatsApp Anda (Kirimi.id, Wablas, Fonnte, WAHA) untuk menerima pesan masuk.
                 </p>
@@ -453,9 +453,9 @@ export default function WhatsAppProvidersPage() {
                     className="flex-shrink-0 h-7 px-2.5 ao-gradient-primary hover:brightness-110 text-white text-[11px] font-medium rounded flex items-center gap-1 transition-colors"
                   >
                     {copiedWebhook ? (
-                      <><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg> Copied!</>
+                      <><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" /></svg> تم النسخ</>
                     ) : (
-                      <><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg> Copy</>
+                      <><svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg> نسخ</>
                     )}
                   </button>
                 </div>
@@ -558,7 +558,7 @@ export default function WhatsAppProvidersPage() {
                     <button
                       onClick={() => deleteProvider(provider.id)}
                       className="h-7 px-2 bg-destructive hover:bg-destructive/90 text-destructive-foreground text-white text-[11px] font-medium rounded transition-colors"
-                      title="Hapus"
+                      title="حذف"
                     >
                       <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
@@ -629,7 +629,7 @@ export default function WhatsAppProvidersPage() {
                   <ModalLabel>{t('whatsapp.providerType')}</ModalLabel>
                   <ModalSelect value={formData.type} onChange={(e) => handleTypeChange(e.target.value)}>
                     <option value="mpwa" className="dark:bg-card">MPWA</option>
-                    <option value="baileys" className="dark:bg-card">Baileys (Native)</option>
+                    <option value="baileys" className="dark:bg-card">Baileys (مدمج)</option>
                     <option value="waha" className="dark:bg-card">WAHA</option>
                     <option value="gowa" className="dark:bg-card">GOWA</option>
                     <option value="fonnte" className="dark:bg-card">Fonnte</option>
@@ -662,7 +662,7 @@ export default function WhatsAppProvidersPage() {
                   />
                   {formData.type === 'wablas' && (
                     <div className="mt-1">
-                      <p className="text-[11px] text-muted-foreground mb-1">Pilih server Wablas Anda:</p>
+                      <p className="text-[11px] text-muted-foreground mb-1">اختر خادم Wablas:</p>
                       <div className="flex flex-wrap gap-1">
                         {WABLAS_SERVERS.map(srv => {
                           const url = `https://${srv}.wablas.com`;
@@ -683,25 +683,25 @@ export default function WhatsAppProvidersPage() {
                           );
                         })}
                       </div>
-                      <p className="text-[11px] text-muted-foreground/60 mt-0.5">Server sesuai akun Wablas Anda - lihat di dashboard Wablas</p>
+                      <p className="text-[11px] text-muted-foreground/60 mt-0.5">اختر الخادم المطابق لحسابك من لوحة Wablas</p>
                     </div>
                   )}
                   {formData.type !== 'wablas' && DEFAULT_URLS[formData.type] && formData.apiUrl === DEFAULT_URLS[formData.type] && (
-                    <p className="text-[11px] text-primary/70 mt-0.5">✓ URL default {formData.type} - bisa diubah manual</p>
+                    <p className="text-[11px] text-primary/70 mt-0.5">✓ العنوان الافتراضي لـ {formData.type} — قابل للتعديل</p>
                   )}
                   {formData.type !== 'wablas' && DEFAULT_URLS[formData.type] && formData.apiUrl !== DEFAULT_URLS[formData.type] && formData.apiUrl && (
-                    <p className="text-[11px] text-amber-500 mt-0.5">⚠ URL custom - berbeda dari default</p>
+                    <p className="text-[11px] text-amber-500 mt-0.5">⚠ عنوان مخصص يختلف عن الافتراضي</p>
                   )}
                   {!DEFAULT_URLS[formData.type] && (
-                    <p className="text-[11px] text-muted-foreground mt-0.5">Self-hosted - isi URL server {formData.type.toUpperCase()} Anda</p>
+                    <p className="text-[11px] text-muted-foreground mt-0.5">استضافة ذاتية — أدخل عنوان خادم {formData.type.toUpperCase()}</p>
                   )}
                 </div>
                 <div>
                   <ModalLabel required={(formData.type === 'mpwa' || formData.type === 'gowa' || formData.type === 'kirimi')}>{t('whatsapp.apiKey')}</ModalLabel>
-                  <ModalInput type="text" value={formData.type === 'baileys' ? 'internal' : formData.apiKey} onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })} placeholder={formData.type === 'gowa' ? 'username:password' : formData.type === 'kirimi' ? 'user_code:secret' : 'API Key or Token'} required={(formData.type === 'mpwa' || formData.type === 'gowa' || formData.type === 'kirimi')} disabled={formData.type === 'baileys'} />
-                  {formData.type === 'gowa' && <p className="text-[11px] text-muted-foreground mt-0.5">Format: username:password</p>}
-                  {formData.type === 'kirimi' && <p className="text-[11px] text-muted-foreground mt-0.5">Format: user_code:secret (dari dashboard kirimi.id)</p>}
-                  {formData.type === 'wablas' && <p className="text-[11px] text-muted-foreground mt-0.5">Format: <b>token.secret_key</b> (dari Device → Settings di dashboard Wablas)</p>}
+                  <ModalInput type="text" value={formData.type === 'baileys' ? 'internal' : formData.apiKey} onChange={(e) => setFormData({ ...formData, apiKey: e.target.value })} placeholder={formData.type === 'gowa' ? 'username:password' : formData.type === 'kirimi' ? 'user_code:secret' : 'مفتاح API أو رمز الوصول'} required={(formData.type === 'mpwa' || formData.type === 'gowa' || formData.type === 'kirimi')} disabled={formData.type === 'baileys'} />
+                  {formData.type === 'gowa' && <p className="text-[11px] text-muted-foreground mt-0.5">الصيغة: username:password</p>}
+                  {formData.type === 'kirimi' && <p className="text-[11px] text-muted-foreground mt-0.5">الصيغة: user_code:secret (من لوحة Kirimi.id)</p>}
+                  {formData.type === 'wablas' && <p className="text-[11px] text-muted-foreground mt-0.5">الصيغة: <b>token.secret_key</b> (من إعدادات الجهاز في لوحة Wablas)</p>}
                 </div>
               </div>
               {formData.type === 'mpwa' && (
@@ -712,8 +712,8 @@ export default function WhatsAppProvidersPage() {
               )}
               {formData.type === 'kirimi' && (
                 <div>
-                  <ModalLabel required>Device ID</ModalLabel>
-                  <ModalInput type="text" value={formData.senderNumber} onChange={(e) => setFormData({ ...formData, senderNumber: e.target.value })} placeholder="device_id dari dashboard kirimi.id" required />
+                  <ModalLabel required>معرّف الجهاز</ModalLabel>
+                  <ModalInput type="text" value={formData.senderNumber} onChange={(e) => setFormData({ ...formData, senderNumber: e.target.value })} placeholder="معرّف الجهاز من لوحة Kirimi.id" required />
                 </div>
               )}
               <div>
@@ -751,8 +751,8 @@ export default function WhatsAppProvidersPage() {
                     <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                   </svg>
                 </div>
-                <p className="text-base font-semibold text-green-600 dark:text-green-400">WhatsApp Berhasil Terhubung!</p>
-                <p className="text-xs text-muted-foreground text-center">Nomor sudah terdaftar dan siap mengirim pesan.</p>
+                <p className="text-base font-semibold text-green-600 dark:text-green-400">تم ربط واتساب بنجاح!</p>
+                <p className="text-xs text-muted-foreground text-center">الرقم مسجل وجاهز لإرسال الرسائل.</p>
               </div>
             ) : qrImage ? (
               <>

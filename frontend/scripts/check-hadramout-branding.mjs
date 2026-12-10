@@ -2504,3 +2504,32 @@ test('Starlink diagnostics stays read-only and identity-gated',()=>{
  for(const term of ["dish.id!==expected","'identity-mismatch'","'getDiagnostics'".replaceAll("'",""),"timeout:5000","maxBuffer:64*1024","'/usr/local/bin/grpcurl'"])assert.ok(helper.includes(term),term);
  assert.ok(ui.includes('قراءة التشخيص'));assert.ok(ui.includes("state==='diagnostics-verified'"));
 });
+
+
+test('Arabic locale covers every original dictionary key and guards translated settings and update states',()=>{
+ const ar=JSON.parse(read('frontend/src/locales/ar.json'));
+ const id=JSON.parse(read('frontend/src/locales/id.json'));
+ function visit(a,b,path=''){
+   for(const [key,value] of Object.entries(b)){
+     const next=path+key;
+     assert.ok(Object.hasOwn(a,key),next);
+     if(typeof value==='string')assert.equal(typeof a[key],'string',next);
+     else if(value&&typeof value==='object'&&!Array.isArray(value))visit(a[key],value,next+'.');
+   }
+ }
+ visit(ar,id);
+ // The saved templates and API identifiers stay independent of translated display labels.
+ const isolation=read('frontend/src/app/admin/settings/isolation/templates/page.tsx');
+ const wa=read('frontend/src/app/admin/whatsapp/templates/page.tsx');
+ assert.match(isolation,/key: 'companyName', desc: 'اسم الشركة'/);
+ assert.match(isolation,/message: editingTemplate.message/);
+ assert.match(wa,/title: 'تأكيد التسجيل'/);
+ assert.match(wa,/title: 'الترحيب بالمشترك الجديد'/);
+ assert.doesNotMatch(wa,/description: 'Dikirim/);
+ const panel=read('frontend/src/components/admin/ServerUpdatePanel.tsx');
+ assert.ok(panel.includes('أحدث تعديل في main'));
+ assert.ok(panel.includes('archiveSha256:confirmed.archiveSha256'));
+ assert.ok(panel.includes('disabled={busy||!allowed}'));
+ const apps=read('frontend/src/app/admin/download-apk/page.tsx');
+ for(const term of ['sourceQuery.data?.success === true','result.source !== next','refreshed.data?.source !== next','source === null','لم يتم التحقق من مصدر التحديث'])assert.ok(apps.includes(term),term);
+});

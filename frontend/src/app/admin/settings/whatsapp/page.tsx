@@ -43,11 +43,11 @@ export default function WhatsAppSettingsPage() {
   // sees the tabs it can use: customer service and marketing send and read
   // history, but providers and templates are for those who manage them.
   const tabs: { id: WaTab; label: string; icon: React.ReactNode; permission: string }[] = [
-    { id: 'providers', label: t('whatsapp.providers'), icon: <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline mr-1" />, permission: 'whatsapp.providers' },
-    { id: 'templates', label: t('whatsapp.templates'), icon: <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline mr-1" />, permission: 'whatsapp.templates' },
-    { id: 'notifications', label: t('whatsapp.reminderSettings'), icon: <SettingsIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline mr-1" />, permission: 'whatsapp.view' },
-    { id: 'send', label: t('whatsapp.sendMessage'), icon: <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline mr-1" />, permission: 'whatsapp.send' },
-    { id: 'history', label: t('common.history'), icon: <History className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline mr-1" />, permission: 'whatsapp.view' },
+    { id: 'providers', label: t('whatsapp.providers'), icon: <Smartphone className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline me-1" />, permission: 'whatsapp.providers' },
+    { id: 'templates', label: t('whatsapp.templates'), icon: <FileText className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline me-1" />, permission: 'whatsapp.templates' },
+    { id: 'notifications', label: t('whatsapp.reminderSettings'), icon: <SettingsIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline me-1" />, permission: 'whatsapp.view' },
+    { id: 'send', label: t('whatsapp.sendMessage'), icon: <Send className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline me-1" />, permission: 'whatsapp.send' },
+    { id: 'history', label: t('common.history'), icon: <History className="w-3.5 h-3.5 sm:w-4 sm:h-4 inline me-1" />, permission: 'whatsapp.view' },
   ];
   const visibleTabs = tabs.filter((tab) => hasPermission(tab.permission));
   const tabParam = searchParams.get('tab') as WaTab | null;
@@ -106,7 +106,7 @@ export default function WhatsAppSettingsPage() {
       {/* Tab Content */}
       <div className="mt-4">
         {!permsLoading && !activeTab && (
-          <p className="text-sm text-muted-foreground">Akun Anda tidak punya akses ke menu WhatsApp.</p>
+          <p className="text-sm text-muted-foreground">ليس لديك صلاحية الوصول إلى قائمة واتساب.</p>
         )}
         {activeTab === 'providers' && <ProvidersPageContent />}
         {activeTab === 'templates' && <TemplatesPageContent />}

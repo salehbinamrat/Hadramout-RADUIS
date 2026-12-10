@@ -58,9 +58,9 @@ export function ServerUpdatePanel() {
   return <section dir="rtl" className="ao-card space-y-4 p-4" aria-label="تحديث حضرموت راديوس">
     <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">تحديث حضرموت راديوس</h2>
       <button type="button" className={button} disabled={checking||busy} onClick={check}>{checking?'جارٍ التحقق…':'التحقق من التحديثات'}</button></div>
-    <p className="text-sm text-muted-foreground">تُعرض الإصدارات المعتمدة من مستودع حضرموت فقط. لا يكفي نجاح البناء.</p>
-    <div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl border border-border p-3">الحالي <bdi dir="ltr">{short(status?.phase==='done'?status.newCommit:offer?.localCommit)}</bdi></div><div className="rounded-xl border border-border p-3">المعتمد <bdi dir="ltr">{short(offer?.remoteCommit)}</bdi></div></div>
-    {offer?.reason&&<p className="text-sm text-muted-foreground">{offer.reason}</p>}
+    <p className="text-sm text-muted-foreground">التحديث يدوي من هذه اللوحة بعد فحص جاهزية الخادم. تُعرض الإصدارات المعتمدة من مستودع حضرموت فقط. لا يكفي نجاح البناء.</p>
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm"><div className="rounded-xl border border-border p-3">الحالي <bdi dir="ltr">{short(status?.phase==='done'?status.newCommit:offer?.localCommit)}</bdi></div><div className="rounded-xl border border-border p-3">المعتمد <bdi dir="ltr">{short(offer?.remoteCommit)}</bdi></div><div className="rounded-xl border border-border p-3">أحدث تعديل في main <bdi dir="ltr">{short(offer?.mainCommit)}</bdi></div></div>
+    {offer&&<p className="text-sm font-medium">{!offer.ready?'مشرف التحديث غير جاهز':offer.hasUpdate?'يوجد إصدار معتمد للتحديث اليدوي':'لا يوجد تحديث معتمد متاح الآن'}</p>}{offer?.reason&&<p className="text-sm text-muted-foreground">{offer.reason}</p>}
     {offer?.hasUpdate&&<details open><summary className="cursor-pointer text-sm font-semibold">ملخص التغييرات</summary><ul className="mt-2 max-h-56 space-y-2 overflow-auto text-sm">{offer.commits.map(c=><li key={c.hash}><bdi dir="ltr" className="font-mono text-xs">{c.hash}</bdi> — {c.subject}</li>)}</ul></details>}
     {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
     {statusError&&<p role="alert" className="text-sm text-destructive">{statusError} <button type="button" className="underline font-semibold" onClick={poll}>إعادة فحص الحالة</button></p>}
@@ -74,6 +74,6 @@ export function ServerUpdatePanel() {
     </div>}
     {confirmed&&<div className="rounded-xl border border-border p-3 space-y-2 text-sm"><p>تأكيد الإصدار <bdi dir="ltr">{short(confirmed.commit)}</bdi> فقط. سيجري فحص الحزمة والنسخ والاستعادة قبل التبديل؛ قد تتوقف الخدمات مؤقتًا.</p><div className="flex gap-2"><button type="button" className={button+' ao-gradient-primary text-white'} disabled={busy||!allowed} onClick={start}>نعم، حدّث الآن</button><button type="button" className={button} disabled={busy} onClick={()=>setConfirmed(null)}>إلغاء</button></div></div>}
     {!confirmed&&<button type="button" className={button+' ao-gradient-primary text-white'} disabled={busy||!allowed} onClick={()=>setConfirmed(offer?.approval||null)}>تحديث الآن</button>}
-    {offer&&!offer.ready&&<p className="text-xs text-muted-foreground">الترقية الأولى تحتاج تجهيز مشرف التحديث الآمن من الطرفية. راجع دليل المستودع؛ لا تستخدم أمر التحديث القديم.</p>}
+    {offer&&!offer.ready&&<p className="text-xs text-muted-foreground">يتطلب تشغيل التحديث من اللوحة تجهيز مشرف التحديث مرة واحدة. راجع دليل فحص جاهزية الخادم؛ لا تستخدم أمر التحديث القديم.</p>}
   </section>;
 }

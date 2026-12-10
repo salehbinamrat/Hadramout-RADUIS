@@ -293,11 +293,11 @@ export default function NotificationSettingsPage() {
                   </svg>
                   <div className="flex-1">
                     <p className="text-xs font-semibold text-yellow-800 dark:text-yellow-200 mb-1">
-                      OTP Login Dinonaktifkan
+                      تسجيل الدخول برمز التحقق معطّل
                     </p>
                     <p className="text-[11px] text-yellow-700 dark:text-yellow-300 leading-relaxed">
-                      Customer dapat login langsung tanpa kode OTP. Sistem akan membuat session otomatis setelah validasi nomor telepon. 
-                      Fitur ini berguna jika layanan WhatsApp sedang bermasalah atau untuk mempercepat akses customer.
+                      يسمح الإعداد الحالي بتسجيل الدخول دون رمز تحقق، بعد التحقق من رقم الهاتف وإنشاء الجلسة. 
+                      تنبيه أمني: تعطيل رمز التحقق يضعف حماية حسابات المشتركين؛ يُنصح بإبقائه مفعّلًا.
                     </p>
                   </div>
                 </div>
@@ -326,7 +326,7 @@ export default function NotificationSettingsPage() {
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 8h10M7 12h4m1 8l-4-4H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-3l-4 4z" />
                 </svg>
-                Jumlah Pesan Per Batch
+                عدد الرسائل في الدفعة
               </label>
               <NumberInput
                 type="number"
@@ -337,7 +337,7 @@ export default function NotificationSettingsPage() {
                 className="w-24 h-8 px-2.5 text-xs bg-card border border-border rounded-md focus:ring-1 focus:ring-primary focus:border-teal-500 text-foreground"
               />
               <p className="text-[11px] text-muted-foreground dark:text-muted-foreground mt-0.5">
-                Kirim {batchSize} pesan sekaligus, lalu jeda sebelum batch berikutnya
+                إرسال {batchSize} رسالة في الدفعة ثم الانتظار قبل الدفعة التالية
               </p>
             </div>
 
@@ -347,7 +347,7 @@ export default function NotificationSettingsPage() {
                 <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
-                Jeda Antar Batch (Detik)
+                الفاصل بين الدفعات (ثانية)
               </label>
               <NumberInput
                 type="number"
@@ -358,7 +358,7 @@ export default function NotificationSettingsPage() {
                 className="w-24 h-8 px-2.5 text-xs bg-card border border-border rounded-md focus:ring-1 focus:ring-primary focus:border-teal-500 text-foreground"
               />
               <p className="text-[11px] text-muted-foreground dark:text-muted-foreground mt-0.5">
-                Tunggu {batchDelay} detik sebelum mengirim batch berikutnya
+                الانتظار {batchDelay} ثانية قبل إرسال الدفعة التالية
               </p>
             </div>
 
@@ -374,8 +374,8 @@ export default function NotificationSettingsPage() {
             {/* Info Box */}
             <div className="p-2.5 bg-primary/10 border border-primary/30 rounded-lg">
               <p className="text-[11px] text-blue-800 dark:text-blue-200 leading-relaxed">
-                <strong>Tips:</strong> Untuk menghindari banned WhatsApp, gunakan batch size 10-20 pesan dengan jeda 60-120 detik. 
-                Aktifkan pengacakan urutan untuk menghindari deteksi pattern otomatis.
+                <strong>تنبيه:</strong> التزم بسياسات واتساب وحدود مزود الخدمة وموافقة المستلمين على الرسائل. 
+                لا ترسل رسائل غير مرغوب فيها، وراعِ طلبات إيقاف الإشعارات.
               </p>
             </div>
 
@@ -383,8 +383,8 @@ export default function NotificationSettingsPage() {
             {batchSize > 0 && batchDelay > 0 && (
               <div className="p-2 bg-muted/50 rounded-lg">
                 <p className="text-[11px] text-foreground">
-                  <strong>Estimasi:</strong> Untuk 100 reminder, akan dikirim dalam {Math.ceil(100 / batchSize)} batch, 
-                  total waktu ~{Math.ceil((100 / batchSize) * batchDelay / 60)} menit
+                  <strong>تقدير:</strong> تُرسل 100 رسالة تذكير في {Math.ceil(100 / batchSize)} دفعة، 
+                  والمدة التقديرية ~{Math.ceil((100 / batchSize) * batchDelay / 60)} دقيقة
                 </p>
               </div>
             )}
