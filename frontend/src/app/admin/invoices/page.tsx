@@ -504,7 +504,7 @@ export default function InvoicesPage() {
     } catch (error) { console.error('Print error:', error); await showError(t('invoices.failedPrintInvoice')); }
   };
 
-  const printText = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch] ?? ch));
+  const printText = (value: unknown): string => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' } as Record<string, string>)[ch] ?? ch);
   const printUrl = (value: unknown, raster = false): string => {
     if (typeof value !== 'string' || !value.trim()) return '';
     if (raster && /^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return printText(value);
@@ -635,7 +635,7 @@ export default function InvoicesPage() {
       <div class="bill-grid">
         <div class="meta-card">
           <div class="section-title">تفاصيل الفاتورة</div>
-          <div class="info-row"><span class="info-label">رقم الفاتورة: </span><strong>${printText(inv.invoice.number)}</strong></div>
+          <div class="info-row"><span class="info-label">رقم الفاتورة: </span><strong><bdi dir="ltr">${printText(inv.invoice.number)}</bdi></strong></div>
           <div class="info-row"><span class="info-label">التاريخ: </span><bdi dir="ltr">${printText(inv.invoice.date)}</bdi></div>
           <div class="info-row"><span class="info-label">تاريخ الاستحقاق: </span><bdi dir="ltr">${printText(inv.invoice.dueDate)}</bdi></div>
           ${inv.invoice.paidAt ? `<div class="info-row"><span class="info-label">تاريخ الدفع: </span><bdi dir="ltr">${printText(inv.invoice.paidAt)}</bdi></div>` : ''}
@@ -660,7 +660,7 @@ export default function InvoicesPage() {
             <tr style="background:#f9fafb"><td colspan="3" style="text-align:right;font-size:11px;color:#555;padding:5px 10px">المجموع الفرعي</td><td class="td-right" dir="ltr" style="color:#555;font-size:11px;padding:5px 10px">${printText(fmtCurr(inv.tax.baseAmount))}</td></tr>
             <tr style="background:#fffbeb"><td colspan="3" style="text-align:right;font-size:11px;color:#d97706;padding:5px 10px">ضريبة القيمة المضافة ${printText(inv.tax.taxRate)}%</td><td class="td-right" dir="ltr" style="color:#d97706;font-size:11px;padding:5px 10px">${printText(fmtCurr(inv.tax.taxAmount))}</td></tr>
           ` : ''}
-          <tr class="total-row"><td colspan="3" class="td-right" dir="ltr">الإجمالي</td><td class="td-right" dir="ltr">${printText(inv.amountFormatted)}</td></tr>
+          <tr class="total-row"><td colspan="3" class="td-right">الإجمالي</td><td class="td-right" dir="ltr">${printText(inv.amountFormatted)}</td></tr>
         </tbody>
       </table>
       ${!inv.invoice.paidAt && paymentLink ? `
@@ -745,7 +745,7 @@ export default function InvoicesPage() {
       ${inv.company.address ? `<div class="center sm">${printText(inv.company.address)}</div>` : ''}
       ${inv.company.phone ? `<div class="center sm">الهاتف: <bdi dir="ltr">${printText(inv.company.phone)}</bdi></div>` : ''}
       <div class="dashed"></div>
-      <div class="row"><span>الرقم</span><span>${printText(inv.invoice.number)}</span></div>
+      <div class="row"><span>الرقم</span><span><bdi dir="ltr">${printText(inv.invoice.number)}</bdi></span></div>
       <div class="row"><span>التاريخ</span><span><bdi dir="ltr">${printText(inv.invoice.date)}</bdi></span></div>
       <div class="row"><span>أمين الصندوق</span><span>الإدارة</span></div>
       <div class="dashed"></div>
