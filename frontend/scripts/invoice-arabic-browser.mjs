@@ -47,10 +47,10 @@ try{
   await previous.click();
   assert.match(await page.getByTitle('عرض جميع الأشهر').textContent(),/[؀-ۿ]+/);
   await page.getByRole('combobox',{name:'تصفية حسب فني التركيب'}).selectOption('none');
-  await page.getByText('CI-INVOICE-001',{exact:true}).locator('visible=true').waitFor();
+  await page.getByText('CI-INVOICE-001',{exact:true}).filter({visible:true}).waitFor();
   assert.ok(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth+1),'page must not overflow viewport');
   await page.goto(base+'/?state=empty');
-  await page.getByText(ar.common.noData,{exact:true}).locator('visible=true').waitFor();
+  await page.getByText(ar.common.noData,{exact:true}).filter({visible:true}).waitFor();
   await page.goto(base+'/?state=loading');
   await page.getByRole('status').waitFor({state:'attached'});
   assert.deepEqual(errors,[]);
