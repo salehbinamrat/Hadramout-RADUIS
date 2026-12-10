@@ -1,0 +1,26 @@
+name: UP18b quarantine checks
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'backend/src/server/manual-update-quarantine.ts'
+      - 'backend/src/app/api/admin/system/manual-upload/**'
+      - 'backend/tests/manual-update-quarantine.test.ts'
+      - 'frontend/src/components/admin/ManualUpdateUpload.tsx'
+      - '.github/workflows/manual-update-upload-check.yml'
+permissions:
+  contents: read
+jobs:
+  quarantine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+      - run: pnpm --filter @salfanet/backend... install --frozen-lockfile
+      - run: pnpm --filter @salfanet/backend exec tsx --test tests/manual-update-quarantine.test.ts
