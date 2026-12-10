@@ -104,7 +104,6 @@ export default function HotspotVoucherPage() {
   const [formData, setFormData] = useState({ quantity: "", profileId: "", routerId: "", agentId: "", codeLength: "6", prefix: "", voucherType: "same", codeType: "alpha-upper", lockMac: false })
   const [currentPage, setCurrentPage] = useState(1)
   const [pageSize, setPageSize] = useState(100)
-  const [stats, setStats] = useState({ total: 0, waiting: 0, active: 0, expired: 0, totalValue: 0 })
   const [isSSEConnected, setIsSSEConnected] = useState(false)
   const [deleteOverlay, setDeleteOverlay] = useState<{
     open: boolean; phase: '' | 'deleting' | 'done' | 'error';
@@ -122,14 +121,17 @@ export default function HotspotVoucherPage() {
     page: currentPage,
     limit: pageSize,
   }
-  const { data: voucherData, isLoading: loading, error: voucherError } = useApiQuery<VoucherListResponse>(
+  const { data: voucherData, isLoading: loading, error: voucherError, refetch: refetchVouchers } = useApiQuery<VoucherListResponse>(
     '/api/hotspot/voucher',
-    { params: voucherParams, refetchInterval: 30000, placeholderData: 'keepPreviousData' }
+    { params: voucherParams, refetchInterval: 30000 }
   )
   const vouchers = voucherData?.vouchers || []
   const batches = voucherData?.batches || []
   const totalPages = voucherData?.totalPages || 1
   const totalVouchers = voucherData?.total || 0
+  const stats = voucherData?.stats ?? { total: 0, waiting: 0, active: 0, expired: 0, totalValue: 0 }
+  const hasFilters = Boolean(debouncedSearch.trim() || searchQuery.trim() || [filterProfile,filterBatch,filterStatus,filterRouter,filterAgent].some(v=>v && v!=='all'))
+  const clearFilters = () => { setFilterProfile(''); setFilterBatch(''); setFilterStatus(''); setFilterRouter(''); setFilterAgent(''); setSearchQuery(''); setDebouncedSearch(''); setCurrentPage(1); setSelectedVouchers([]); }
 
   // ─── React Query: Profiles (rarely change - 5min stale) ──────────────────────
   const { data: profilesData } = useApiQuery<ProfilesResponse>('/api/hotspot/profiles', { staleTime: 5 * 60 * 1000 })
@@ -151,12 +153,6 @@ export default function HotspotVoucherPage() {
   const { data: companyData } = useApiQuery<{ success: boolean; company?: { name: string } }>('/api/public/company', { staleTime: 30 * 60 * 1000 })
   const companyName = companyData?.company?.name || 'ISP'
 
-  // Sync stats from voucher query data (also updated by SSE)
-  useEffect(() => {
-    if (voucherData?.stats) {
-      setStats(voucherData.stats)
-    }
-  }, [voucherData])
 
   useEffect(() => {
     if (templatesData) {
@@ -171,20 +167,9 @@ export default function HotspotVoucherPage() {
   }, [voucherError])
   
   // SSE Handler for real-time updates
-  const handleSSEMessage = useCallback((event: string, data: {
-    stats?: { total: number; waiting: number; active: number; expired: number; totalValue: number };
-    changes?: { activated: number; expired: number };
-  }) => {
-    if (event === 'voucher-stats') {
-      setStats(data.stats ?? { total: 0, waiting: 0, active: 0, expired: 0, totalValue: 0 })
-
-      // Show notification for changes
-      if ((data.changes?.activated ?? 0) > 0 || (data.changes?.expired ?? 0) > 0) {
-        const message = []
-        if ((data.changes?.activated ?? 0) > 0) message.push(`${data.changes?.activated} activated`)
-        if ((data.changes?.expired ?? 0) > 0) message.push(`${data.changes?.expired} expired`)
-      }
-    } else if (event === 'voucher-changed') {
+  const handleSSEMessage = useCallback((event: string) => {
+    // The SSE stats are global; never overwrite the filtered list's counters.
+    if (event === 'voucher-changed') {
       queryClient.invalidateQueries({ queryKey: ['/api/hotspot/voucher'] })
     }
   }, [queryClient])
@@ -229,10 +214,10 @@ export default function HotspotVoucherPage() {
       const h = Math.floor((diff % 86400) / 3600)
       const m = Math.floor((diff % 3600) / 60)
       const s = diff % 60
-      if (days > 0) return `${days}d ${h}h left`
-      if (h > 0) return `${h}h ${m}m left`
-      if (m > 0) return `${m}m ${s}s left`
-      return `${s}s left`
+      if (days > 0) return `${days} يوم ${h} ساعة متبقية`
+      if (h > 0) return `${h} ساعة ${m} دقيقة متبقية`
+      if (m > 0) return `${m} دقيقة ${s} ثانية متبقية`
+      return `${s} ثانية متبقية`
     } catch {
       return '-'
     }
@@ -247,6 +232,8 @@ export default function HotspotVoucherPage() {
     return () => clearTimeout(timer)
   }, [searchQuery])
 
+  // Reset selection for every list scope, preventing actions on hidden cards.
+  useEffect(() => { setSelectedVouchers([]); }, [filterProfile, filterBatch, filterStatus, filterRouter, filterAgent, debouncedSearch, currentPage, pageSize])
   // Reset to page 1 when filters change (React Query auto-refetches on param change)
   useEffect(() => { setCurrentPage(1); }, [filterProfile, filterBatch, filterStatus, filterRouter, filterAgent])
 
@@ -285,6 +272,7 @@ export default function HotspotVoucherPage() {
         setGenOverlay(prev => ({ ...prev, current: totalGenerated, batchCode: lastBatchCode }));
       }
 
+      if (lastBatchCode && totalGenerated > 0) { clearFilters(); setFilterBatch(lastBatchCode); }
       setGenOverlay(prev => ({ ...prev, phase: 'done', count: totalGenerated, batchCode: lastBatchCode }));
       setFormData({ quantity: "", profileId: "", routerId: "", agentId: "", codeLength: "6", prefix: "", voucherType: "same", codeType: "alpha-upper", lockMac: false });
       queryClient.invalidateQueries({ queryKey: ['/api/hotspot/voucher'] });
@@ -323,7 +311,7 @@ export default function HotspotVoucherPage() {
     if (selectedVouchers.length === 0) { await showError(t('hotspot.selectVouchersFirst')); return; }
     const confirmed = await showConfirm(t('hotspot.deleteVouchersConfirm').replace('{count}', String(selectedVouchers.length)));
     if (!confirmed) return;
-    const label = `${selectedVouchers.length} voucher dipilih`;
+    const label = `${selectedVouchers.length} كرت محدد`;
     setDeleteOverlay({ open: true, phase: 'deleting', count: selectedVouchers.length, label, errorMsg: '' });
     setDeletingVouchers(true);
     try {
@@ -532,7 +520,7 @@ export default function HotspotVoucherPage() {
         return
       }
       const data = await apiAdmin<VoucherEditResponse>('/api/hotspot/voucher', { method: 'PATCH', body: JSON.stringify(body) })
-      await showSuccess(`${data.updated} voucher berhasil diperbarui`)
+      await showSuccess(`${data.updated} كرت تم تحديثه`)
       setIsEditDialogOpen(false)
       setSelectedVouchers([])
       queryClient.invalidateQueries({ queryKey: ['/api/hotspot/voucher'] })
@@ -546,6 +534,7 @@ export default function HotspotVoucherPage() {
   }
 
   const selectedProfile = profiles.find(p => p.id === formData.profileId);
+  if (voucherError || (!loading && !voucherData)) { return <section dir="rtl" role="alert" className="ao-card p-5 space-y-3"><h2 className="font-bold text-destructive">تعذر تحميل قائمة الكروت</h2><p className="text-sm">لم يؤكد الخادم نتيجة الاستعلام. هذا لا يعني عدم وجود كروت.</p><div className="flex flex-wrap gap-2"><Button onClick={()=>void refetchVouchers()}>إعادة المحاولة</Button>{hasFilters&&<Button variant="outline" onClick={clearFilters}>إلغاء جميع الفلاتر</Button>}</div></section>; }
   if (loading) { return <div className="flex items-center justify-center min-h-[60vh]"><Loader2 className="w-12 h-12 animate-spin text-brand-500 dark:text-brand-500 dark:drop- relative z-10" /></div>; }
   // Stats are now loaded from API
 
@@ -571,20 +560,20 @@ export default function HotspotVoucherPage() {
               )}
             </div>
             <h3 className="text-center text-base font-bold text-foreground mb-1">
-              {deleteOverlay.phase === 'done'  ? 'Voucher Berhasil Dihapus!' :
-               deleteOverlay.phase === 'error' ? 'Hapus Gagal' :
-               'Sedang Menghapus Voucher...'}
+              {deleteOverlay.phase === 'done'  ? 'تم حذف الكروت بنجاح!' :
+               deleteOverlay.phase === 'error' ? 'تعذر الحذف' :
+               'جارٍ حذف الكروت…'}
             </h3>
             {deleteOverlay.phase === 'deleting' && (
               <>
-                <p className="text-center text-xs text-muted-foreground mt-1">Mohon jangan tutup halaman ini</p>
+                <p className="text-center text-xs text-muted-foreground mt-1">يرجى عدم إغلاق هذه الصفحة</p>
                 {deleteOverlay.label && <p className="text-center text-xs text-muted-foreground mt-2 font-medium">{deleteOverlay.label}</p>}
               </>
             )}
             {deleteOverlay.phase === 'done' && (
               <div className="mt-4 p-3 bg-green-500/10 border border-green-500/30 rounded-lg text-center">
-                <p className="text-sm font-semibold text-green-600 dark:text-green-400">{deleteOverlay.count.toLocaleString()} voucher berhasil dihapus</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Halaman akan diperbarui otomatis...</p>
+                <p className="text-sm font-semibold text-green-600 dark:text-green-400">{deleteOverlay.count.toLocaleString()} كرت تم حذفه</p>
+                <p className="text-xs text-muted-foreground mt-0.5">ستُحدّث الصفحة تلقائيًا…</p>
               </div>
             )}
             {deleteOverlay.phase === 'error' && (
@@ -592,7 +581,7 @@ export default function HotspotVoucherPage() {
                 <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-center">
                   <p className="text-sm text-red-600 dark:text-red-400">{deleteOverlay.errorMsg}</p>
                 </div>
-                <Button variant="outline" size="sm" className="w-full" onClick={() => setDeleteOverlay({ open: false, phase: '', count: 0, label: '', errorMsg: '' })}>Tutup</Button>
+                <Button variant="outline" size="sm" className="w-full" onClick={() => setDeleteOverlay({ open: false, phase: '', count: 0, label: '', errorMsg: '' })}>إغلاق</Button>
               </div>
             )}
           </div>
@@ -620,12 +609,12 @@ export default function HotspotVoucherPage() {
             </div>
             {/* Title */}
             <h3 className="text-center text-base font-bold text-foreground mb-1">
-              {genOverlay.phase === 'done'  ? 'Voucher Berhasil Dibuat!' :
-               genOverlay.phase === 'error' ? 'Generate Gagal' :
-               'Sedang Generate Voucher...'}
+              {genOverlay.phase === 'done'  ? 'تم إنشاء الكروت بنجاح!' :
+               genOverlay.phase === 'error' ? 'تعذر إنشاء الكروت' :
+               'جارٍ إنشاء الكروت…'}
             </h3>
             {genOverlay.phase === 'generating' && (
-              <p className="text-center text-xs text-muted-foreground mb-5">Mohon jangan tutup halaman ini</p>
+              <p className="text-center text-xs text-muted-foreground mb-5">يرجى عدم إغلاق هذه الصفحة</p>
             )}
             {/* Progress bar */}
             {genOverlay.phase !== 'error' && (
@@ -648,9 +637,9 @@ export default function HotspotVoucherPage() {
             {/* Success info */}
             {genOverlay.phase === 'done' && (
               <div className="mt-4 p-3 bg-green-500/10 border border-green-500/30 rounded-lg text-center">
-                <p className="text-sm font-semibold text-green-600 dark:text-green-400">{genOverlay.count.toLocaleString()} voucher berhasil dibuat</p>
+                <p className="text-sm font-semibold text-green-600 dark:text-green-400">{genOverlay.count.toLocaleString()} كرت تم إنشاؤه</p>
                 {genOverlay.batchCode && <p className="text-xs text-muted-foreground mt-1">Batch: {genOverlay.batchCode}</p>}
-                <p className="text-xs text-muted-foreground mt-0.5">Halaman akan diperbarui otomatis...</p>
+                <p className="text-xs text-muted-foreground mt-0.5">ستُحدّث الصفحة تلقائيًا…</p>
               </div>
             )}
             {/* Error info */}
@@ -659,11 +648,11 @@ export default function HotspotVoucherPage() {
                 <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-lg text-center">
                   <p className="text-sm text-red-600 dark:text-red-400">{genOverlay.errorMsg}</p>
                   {genOverlay.current > 0 && (
-                    <p className="text-xs text-muted-foreground mt-1">{genOverlay.current.toLocaleString()} voucher sudah berhasil sebelum error</p>
+                    <p className="text-xs text-muted-foreground mt-1">{genOverlay.current.toLocaleString()} كرت تم إنشاؤه قبل الخطأ</p>
                   )}
                 </div>
                 <Button variant="outline" size="sm" className="w-full" onClick={() => setGenOverlay({ open: false, current: 0, total: 0, phase: '', batchCode: '', count: 0, errorMsg: '' })}>
-                  Tutup
+                  إغلاق
                 </Button>
               </div>
             )}
@@ -931,6 +920,7 @@ export default function HotspotVoucherPage() {
         </div>
       </div>
 
+      {hasFilters&&<div className="ao-card p-3 flex items-center justify-between gap-2 flex-wrap"><span className="text-sm">النتائج مطابقة للفلاتر الحالية: {totalVouchers}</span><Button variant="outline" size="sm" onClick={clearFilters}>عرض جميع الكروت</Button></div>}
       {/* Vouchers Table */}
       <div className="ao-card overflow-hidden">
         <div className="px-3 py-2 border-b border-border flex flex-wrap items-center justify-between gap-2">
@@ -1178,7 +1168,7 @@ export default function HotspotVoucherPage() {
           <DialogFooter className="gap-2 pt-4 border-t">
             <Button variant="outline" size="sm" onClick={() => setIsEditDialogOpen(false)} className="h-9 text-sm">{t('common.cancel')}</Button>
             <Button size="sm" onClick={handleEditSave} disabled={editSaving} className="h-9 text-sm px-6">
-              {editSaving ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t('common.loading')}</> : <><Check className="h-4 w-4 mr-2" />Simpan</>}
+              {editSaving ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t('common.loading')}</> : <><Check className="h-4 w-4 mr-2" />حفظ</>}
             </Button>
           </DialogFooter>
         </DialogContent>
