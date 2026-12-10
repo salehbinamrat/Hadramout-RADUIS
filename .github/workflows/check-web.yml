@@ -113,8 +113,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Check display branding and upstream identifiers
-        run: node --test frontend/scripts/check-hadramout-branding.mjs
+      - name: Check display branding and portable voucher design validation
+        run: node --test frontend/scripts/check-hadramout-branding.mjs frontend/scripts/voucher-design-file.test.mjs
       - uses: pnpm/action-setup@v4
       - name: Install frontend and shared types dependencies
         run: pnpm --filter @salfanet/frontend... --filter @salfanet/shared-types... install --frozen-lockfile
