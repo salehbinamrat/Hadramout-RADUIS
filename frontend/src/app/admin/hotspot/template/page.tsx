@@ -3,6 +3,8 @@
 import { useState } from 'react';
 import HotspotLoginExport from '@/components/hotspot/HotspotLoginExport';
 import VoucherVisualEditor from '@/components/hotspot/VoucherVisualEditor';
+import type { CardDesign } from '@/lib/voucher-design-file';
+import { useAdminPermissions } from '../../admin-context';
 import { showSuccess, showError, showConfirm } from '@/lib/sweetalert';
 import { Plus, Edit2, Trash2, Eye, RefreshCw, FileCode, LayoutTemplate } from 'lucide-react';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -110,6 +112,11 @@ interface VoucherTemplate {
 }
 
 export default function VoucherTemplatesPage() {
+  const canValidateDesign = useAdminPermissions().includes('hotspot.manage');
+  async function validateDesign(design:CardDesign) {
+    const result=await apiAdmin<{success:boolean;version:number;elementCount:number}>('/api/voucher-designs/validate',{method:'POST',body:JSON.stringify(design)});
+    if(result?.success!==true||result.version!==1||result.elementCount!==design.items.length)throw new Error('unconfirmed validation');
+  }
   const { t } = useTranslation();
   const queryClient = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
@@ -282,7 +289,7 @@ export default function VoucherTemplatesPage() {
           </div>
         </div>
 
-        <VoucherVisualEditor />
+        <VoucherVisualEditor onValidateDesign={canValidateDesign?validateDesign:undefined} />
         <HotspotLoginExport />
 
         {/* Mobile Card View */}
