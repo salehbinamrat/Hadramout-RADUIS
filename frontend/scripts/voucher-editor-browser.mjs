@@ -9,7 +9,7 @@ import path from 'node:path';
 const frontend=path.join(process.argv[2],'frontend');
 const tmp=path.dirname(fileURLToPath(import.meta.url));
 const bundle=await build({
- stdin:{contents:"import React from 'react';import {createRoot} from 'react-dom/client';import Editor from './src/components/hotspot/VoucherVisualEditor';createRoot(document.getElementById('root')).render(<Editor/>);",resolveDir:frontend,loader:'tsx'},
+ stdin:{contents:"import React from 'react';import {createRoot} from 'react-dom/client';import Editor from './src/components/hotspot/VoucherVisualEditor';createRoot(document.getElementById('root')).render(<Editor onValidateDesign={async d=>{if(d.background?.type!=='image/png')throw new Error('expected image');}}/>);",resolveDir:frontend,loader:'tsx'},
  bundle:true,write:false,jsx:'automatic',platform:'browser',format:'iife',
  nodePaths:[path.join(tmp,'node_modules')],
  plugins:[{name:'local-source',setup(b){
@@ -44,6 +44,8 @@ try{
  console.log('CHECK: image decoded; select accessible preview mode');
  await mode.selectOption('username-only');
  assert.equal(await page.getByRole('button',{name:'كلمة المرور',exact:true}).count(),0);
+ await page.getByRole('button',{name:'فحص التصميم على الخادم',exact:true}).click();
+ await page.getByText('اجتازت النسخة المرسلة فحص الخادم. لم يتم حفظ القالب على الخادم.',{exact:true}).waitFor();
  console.log('CHECK: export portable image design');
  const downloaded=page.waitForEvent('download');
  await page.getByRole('button',{name:'حفظ ملف التصميم',exact:true}).click();
