@@ -55,7 +55,7 @@ export default function RadTestPage() {
         }
     };
 
-    const copyRawOutput = () => {
+    const copyDiagnosticOutput = () => {
         if (result?.rawOutput) {
             navigator.clipboard.writeText(result.rawOutput);
             addToast({ type: 'success', title: 'Copied!', duration: 1500 });
@@ -195,7 +195,7 @@ export default function RadTestPage() {
                                     onClick={() => setShowRaw(!showRaw)}
                                     className="text-xs text-primary hover:underline"
                                 >
-                                    {showRaw ? 'Show Parsed' : 'Show Raw'}
+                                    {showRaw ? 'عرض النتيجة' : 'عرض التشخيص الآمن'}
                                 </button>
                                 <button
                                     onClick={copyRawOutput}
