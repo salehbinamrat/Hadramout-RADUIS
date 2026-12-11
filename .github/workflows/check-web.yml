@@ -93,6 +93,24 @@ jobs:
           path: ${{ runner.temp }}/hadramout-vm-evidence.json
           if-no-files-found: error
           retention-days: 14
+  debian-current-host-panel-lab:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Install isolated virtual machine tools
+        run: sudo apt-get update && sudo apt-get install -y qemu-system-x86 qemu-utils cloud-image-utils acl
+      - name: Qualify screenshot baseline to exact newer main via real authenticated panel
+        run: bash frontend/vps-install/safe-update/debian-vm-reboot-test.sh current-host
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hadramout-current-host-vm-evidence
+          path: ${{ runner.temp }}/hadramout-vm-evidence.json
+          if-no-files-found: error
+          retention-days: 14
   update-panel-browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -148,7 +166,7 @@ jobs:
   release-candidate-evidence:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, update-panel-browser, build, backend-build]
+    needs: [update-source, debian-update-lab, debian-runtime-lab, systemd-request-lab, debian-vm-reboot-lab, debian-current-host-panel-lab, update-panel-browser, build, backend-build]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -163,9 +181,17 @@ jobs:
           path: evidence
       - name: Verify exact accepted main candidate and produce non-approval report
         run: node frontend/scripts/verify-release-candidate-evidence.mjs evidence/hadramout-vm-evidence.json evidence/release-candidate-report.json
+      - uses: actions/download-artifact@v4
+        with:
+          name: hadramout-current-host-vm-evidence
+          path: current-evidence
+      - name: Verify screenshot baseline and exact newer main candidate
+        run: node frontend/scripts/verify-release-candidate-evidence.mjs current-evidence/hadramout-vm-evidence.json evidence/current-host-report.json current-host
       - uses: actions/upload-artifact@v4
         with:
           name: hadramout-release-candidate-report
-          path: evidence/release-candidate-report.json
+          path: |
+            evidence/release-candidate-report.json
+            evidence/current-host-report.json
           if-no-files-found: error
           retention-days: 30

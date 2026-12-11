@@ -3,6 +3,9 @@
 set -Eeuo pipefail
 umask 077
 [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$(id -u)" != 0 ] || exit 2
+readonly upgrade_scenario="${1:-legacy}"
+case "$upgrade_scenario" in legacy|current-host) ;; *) echo 'Invalid upgrade scenario' >&2;exit 2;; esac
+echo "VM upgrade_scenario=$upgrade_scenario"
 tool=$(cd "$(dirname "$0")" && pwd -P)
 dir=$(mktemp -d)
 cleanup() {
@@ -45,7 +48,7 @@ cloud-localds seed.img user-data meta-data
 # CI-only experiment: serialize TCG translation to investigate intermittent Node SIGTRAP.
 # Keep actual guest CPUs, all build commands, supervisor, and acceptance assertions.
 accel=(-accel tcg,thread=single -cpu max)
-mode=tcg
+accel_mode=tcg
 vcpus=2
 if [ -c /dev/kvm ];then
   if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ];then
@@ -64,7 +67,7 @@ except (OSError, RuntimeError):
 PY
   then
     accel=(-accel kvm -cpu host)
-    mode=kvm
+    accel_mode=kvm
     cores=$(nproc)
     if [ "$cores" -ge 5 ];then vcpus=4
     elif [ "$cores" -ge 4 ];then vcpus=3
@@ -78,25 +81,25 @@ launch_vm(){
     -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:22227-:22 \
     -daemonize -pidfile "$dir/qemu.pid"
 }
-echo "VM accelerator_attempt=$mode vcpus=$vcpus host_cpus=$(nproc)"
+echo "VM accelerator_attempt=$accel_mode vcpus=$vcpus host_cpus=$(nproc)"
 if ! launch_vm 2>"$dir/qemu-launch.log";then
   cat "$dir/qemu-launch.log" >&2
   # KVM_CREATE_VM alone does not prove QEMU can initialize KVM.
   # Only fall back on an explicit KVM initialization failure, before any boot.
-  [ "$mode" = kvm ] && grep -Ei 'failed to initialize kvm|could not access KVM kernel module' "$dir/qemu-launch.log" >/dev/null || exit 1
+  [ "$accel_mode" = kvm ] && grep -Ei 'failed to initialize kvm|could not access KVM kernel module' "$dir/qemu-launch.log" >/dev/null || exit 1
   [ ! -s "$dir/qemu.pid" ] && [ ! -s "$dir/serial.log" ] || exit 1
   echo 'KVM launch refused; falling back to TCG before guest boot.'
   rm -f "$dir/guest.qcow2" "$dir/qemu.pid" "$dir/serial.log"
   qemu-img create -f qcow2 -F qcow2 -b "$dir/$image" "$dir/guest.qcow2"
   qemu-img resize "$dir/guest.qcow2" 64G
   accel=(-accel tcg,thread=single -cpu max)
-  mode=tcg
+  accel_mode=tcg
   vcpus=2
   launch_vm
 fi
 [ -s "$dir/qemu.pid" ]
 kill -0 "$(cat "$dir/qemu.pid")"
-echo "VM accelerator=$mode vcpus=$vcpus host_cpus=$(nproc)"
+echo "VM accelerator=$accel_mode vcpus=$vcpus host_cpus=$(nproc)"
 ssh_opts=(-o BatchMode=yes -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new -o "UserKnownHostsFile=$dir/known_hosts" -o IdentitiesOnly=yes -i "$dir/ssh-key")
 remote=laboperator@127.0.0.1
 guest() { ssh "${ssh_opts[@]}" -p 22227 "$remote" "$@"; }
@@ -137,7 +140,8 @@ git -C "$repo" bundle verify "$dir/source.bundle"
 scp "${ssh_opts[@]}" -P 22227 "$dir/source.bundle" "$remote:source.bundle"
 service_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-service-guest.sh $1"; }
 phase_start=$SECONDS
-service_guest setup
+echo "CHECK: runtime setup scenario=$upgrade_scenario accelerator=$accel_mode"
+if [ "$upgrade_scenario" = current-host ];then service_guest setup-current;else service_guest setup;fi
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh seed'
 echo "TIMING runtime_setup_seconds=$((SECONDS-phase_start))"
 service_guest arm
@@ -151,12 +155,14 @@ echo "PASS: actual app/service recovery after third Debian VM reboot ($fourth)."
 
 # Exact real main commits, no production release or approval publication.
 phase_start=$SECONDS
-guest 'sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh'
+echo "CHECK: bootstrap scenario=$upgrade_scenario accelerator=$accel_mode"
+guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh $upgrade_scenario"
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING full_worker_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
 
 phase_start=$SECONDS
-guest 'sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh'
+echo "CHECK: panel update scenario=$upgrade_scenario accelerator=$accel_mode"
+guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh $upgrade_scenario"
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING subsequent_panel_update_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
 

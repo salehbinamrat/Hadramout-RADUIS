@@ -26,7 +26,11 @@ setup)
   install -d -m 700 -o labapp -g labapp "$dir"
   mv -T /usr/local/bin/pnpm /usr/local/bin/pnpm.lab-real
   install -m 755 "$tool/lab-pnpm-wrapper.sh" /usr/local/bin/pnpm
-  runuser -u labapp -- /usr/local/bin/pnpm --version
+  expected=$(runuser -u labapp -- /usr/local/bin/pnpm.lab-real --version)
+  [[ "$expected" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  [ "$(runuser -u labapp -- /usr/local/bin/pnpm --version)" = "$expected" ]
+  [ "$(runuser -u labapp -- /usr/local/bin/pnpm -v)" = "$expected" ]
+  echo "PASS: wrapped pnpm preserves real version stdout ($expected) before application build."
   ;;
 report)
   # Output controlled labels and diagnostic categories, not raw command output,
