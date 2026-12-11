@@ -8,6 +8,13 @@ import '../../models/customer.dart';
 enum AuthStatus { unknown, authenticated, unauthenticated }
 
 class AuthProvider extends ChangeNotifier {
+  AuthProvider({Future<void> Function()? afterSignIn}) : _afterSignIn = afterSignIn ?? _registerPush;
+  final Future<void> Function() _afterSignIn;
+  static Future<void> _registerPush() async {
+    await PushService.instance.ensureNotificationPermission();
+    await PushService.instance.registerTokenIfReady();
+  }
+  Future<void> _notifySignIn() async { try { await _afterSignIn(); } catch (_) { /* optional push cannot invalidate login */ } }
   AuthStatus status = AuthStatus.unknown;
   CustomerProfile? customer;
   String? error;
@@ -63,12 +70,13 @@ class AuthProvider extends ChangeNotifier {
       }
 
       final token = res['token']?.toString();
-      if (token == null) throw ApiException('فشل تسجيل الدخول؛ لم يصل رمز الجلسة.');
+      if (res['success'] != true || token == null || token.isEmpty || res['user'] is! Map<String, dynamic>) throw ApiException('فشل تسجيل الدخول؛ لم يصل رمز الجلسة.');
+      final profile = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
+      if (profile.id.isEmpty) throw ApiException('لم يؤكد الخادم هوية المشترك.');
       await SecureStorage.instance.saveToken(token);
-      customer = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
+      customer = profile;
       status = AuthStatus.authenticated;
-      PushService.instance.ensureNotificationPermission();
-      PushService.instance.registerTokenIfReady();
+      _notifySignIn();
       return true;
     } on ApiException catch (e) {
       error = e.message;
@@ -100,13 +108,14 @@ class AuthProvider extends ChangeNotifier {
         data: {'phone': pendingPhone, 'otpCode': otpCode},
       );
       final token = res['token']?.toString();
-      if (token == null) throw ApiException('فشل التحقق؛ لم يصل رمز الجلسة.');
+      if (res['success'] != true || token == null || token.isEmpty || res['user'] is! Map<String, dynamic>) throw ApiException('فشل التحقق؛ لم يصل رمز الجلسة.');
+      final profile = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
+      if (profile.id.isEmpty) throw ApiException('لم يؤكد الخادم هوية المشترك.');
       await SecureStorage.instance.saveToken(token);
-      customer = CustomerProfile.fromJson(res['user'] as Map<String, dynamic>);
+      customer = profile;
       pendingPhone = null;
       status = AuthStatus.authenticated;
-      PushService.instance.ensureNotificationPermission();
-      PushService.instance.registerTokenIfReady();
+      _notifySignIn();
     } on ApiException catch (e) {
       error = e.message;
       rethrow;

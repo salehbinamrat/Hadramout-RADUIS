@@ -30,7 +30,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     final provider = context.watch<InvoiceProvider>();
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tagihan')),
+      appBar: AppBar(title: const Text('الفواتير')),
       body: RefreshIndicator(
         onRefresh: () => provider.load(force: true),
         child: _buildBody(provider),
@@ -55,9 +55,8 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
         child: AppEmptyState(
           icon: Icons.receipt_long_rounded,
           accent: FeatureColors.invoice,
-          title: 'Belum ada tagihan',
-          message: 'Tagihan baru muncul di sini menjelang masa aktif paket Anda berakhir, '
-              'dan Anda akan diberi tahu lewat notifikasi.',
+          title: 'لا توجد فواتير',
+          message: 'تظهر الفواتير الجديدة هنا عند اقتراب انتهاء الاشتراك، وفق إعدادات الخادم.',
         ),
       );
     }
@@ -68,10 +67,11 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
       children: [
+        if (provider.error != null) ListTile(title: const Text('تعذر تحديث الفواتير. هذه آخر بيانات معروفة.'), trailing: TextButton(onPressed: () => provider.load(force: true), child: const Text('إعادة المحاولة'))),
         // Unpaid first, because that is the only part of this list a customer
         // has to act on; history below is for looking up, not deciding.
         if (unpaid.isNotEmpty) ...[
-          _ListHeading('Perlu dibayar', count: unpaid.length),
+          _ListHeading('الفواتير المستحقة', count: unpaid.length),
           const SizedBox(height: 10),
           ...unpaid.map((invoice) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -80,7 +80,7 @@ class _InvoicesScreenState extends State<InvoicesScreen> {
           const SizedBox(height: 16),
         ],
         if (settled.isNotEmpty) ...[
-          _ListHeading('Riwayat', count: settled.length),
+          _ListHeading('السجل', count: settled.length),
           const SizedBox(height: 10),
           ...settled.map((invoice) => Padding(
                 padding: const EdgeInsets.only(bottom: 10),
@@ -147,8 +147,8 @@ class _InvoiceTile extends StatelessWidget {
                     const SizedBox(height: 2),
                     Text(
                       invoice.isPaid && invoice.paidAt != null
-                          ? 'Dibayar ${formatDate(invoice.paidAt!)}'
-                          : 'Jatuh tempo ${formatDate(invoice.dueDate)}',
+                          ? 'تم الدفع ${formatDate(invoice.paidAt!)}'
+                          : 'الاستحقاق ${formatDate(invoice.dueDate)}',
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                     ),
                   ],
@@ -167,15 +167,15 @@ class _InvoiceTile extends StatelessWidget {
   /// reads for a customer who cannot tell the greens from the reds.
   (String, Color, IconData) _statusOf(Invoice invoice, Brightness brightness) {
     if (invoice.isPaid) {
-      return ('Lunas', StatusColors.success(brightness), Icons.check_circle_rounded);
+      return ('مسددة', StatusColors.success(brightness), Icons.check_circle_rounded);
     }
     if (invoice.isPendingReview) {
-      return ('Diperiksa', StatusColors.warning(brightness), Icons.hourglass_top_rounded);
+      return ('قيد المراجعة', StatusColors.warning(brightness), Icons.hourglass_top_rounded);
     }
     if (invoice.isOverdue) {
-      return ('Terlambat', StatusColors.danger(brightness), Icons.warning_amber_rounded);
+      return ('متأخرة', StatusColors.danger(brightness), Icons.warning_amber_rounded);
     }
-    return ('Belum bayar', StatusColors.warning(brightness), Icons.schedule_rounded);
+    return ('غير مسددة', StatusColors.warning(brightness), Icons.schedule_rounded);
   }
 }
 
