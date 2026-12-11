@@ -4,20 +4,21 @@ import { prisma } from '@/server/db/client';
 import { generateExcelBuffer, formatDuration } from '@/lib/utils/export';
 import { requirePermission } from '@/server/middleware/api-auth';
 import { formatWIB } from '@/lib/timezone';
-import { parseSessionExport, resolveExportRouter, exactBytes, addBytes, sumBytes, displayBytes, SESSION_EXPORT_LIMIT } from '@/lib/session-export-policy';
+import { parseSessionExport, resolveExportRouter, exactBytes, addBytes, sumBytes, displayBytes, parseRecordedBytes, parseRecordedDuration, SESSION_EXPORT_LIMIT } from '@/lib/session-export-policy';
 
 export const dynamic='force-dynamic';
 const noStore={'Cache-Control':'private, no-store'};
 const error=(message:string,status:number)=>NextResponse.json({error:message},{status,headers:noStore});
-type Row={username:string;acctsessionid:string;nasipaddress:string;framedipaddress:string;callingstationid:string;acctstarttime:Date|null;acctstoptime:Date|null;acctsessiontime:number|null;acctinputoctets:bigint|null;acctoutputoctets:bigint|null;acctterminatecause:string};
+type Row={username:string;acctsessionid:string;nasipaddress:string;framedipaddress:string;callingstationid:string;acctstarttime:string|null;acctstoptime:string|null;acctsessiontime:string|null;acctinputoctets:string|null;acctoutputoctets:string|null;acctterminatecause:string};
 // radacct is a recorded accounting ledger, not a live RouterOS snapshot.
 // Preserve its recorded wall-clock timestamps; do not shift historical data.
-const recordedTime=(v:Date|null)=>v?v.toISOString().slice(0,19).replace('T',' '):'';
+const recordedTime=(v:string|null)=>v??'';
 export async function GET(req:NextRequest) {
   const auth=await requirePermission('sessions.view');
   if(!auth.authorized)return auth.response;
   const scope=parseSessionExport(req.nextUrl.searchParams);
   if(!scope)return error('مرشحات تصدير الجلسات غير صالحة.',400);
+  let stage:'routers'|'query'|'normalize'|'pdf'|'excel'='routers';
   try{
     const routers=await prisma.router.findMany({select:{id:true,name:true,nasname:true,ipAddress:true}});
     const selected=resolveExportRouter(routers,scope.routerId);
@@ -35,7 +36,10 @@ export async function GET(req:NextRequest) {
     const hotspot=Prisma.sql`EXISTS (SELECT 1 FROM hotspot_vouchers h WHERE h.code=r.username)`;
     if(scope.type==='pppoe')where.push(pppoe);
     if(scope.type==='hotspot')where.push(Prisma.sql`${hotspot} AND NOT ${pppoe}`);
-    const rows=await prisma.$queryRaw<Row[]>(Prisma.sql`SELECT r.username,r.acctsessionid,r.nasipaddress,r.framedipaddress,r.callingstationid,r.acctstarttime,r.acctstoptime,r.acctsessiontime,r.acctinputoctets,r.acctoutputoctets,r.acctterminatecause FROM radacct r WHERE ${Prisma.join(where,' AND ')} ORDER BY r.acctstarttime DESC,r.radacctid DESC LIMIT ${SESSION_EXPORT_LIMIT+1}`);
+    stage='query';
+    const raw=await prisma.$queryRaw<Row[]>(Prisma.sql`SELECT r.username,r.acctsessionid,r.nasipaddress,r.framedipaddress,r.callingstationid,DATE_FORMAT(r.acctstarttime,'%Y-%m-%d %H:%i:%s') AS acctstarttime,DATE_FORMAT(r.acctstoptime,'%Y-%m-%d %H:%i:%s') AS acctstoptime,CAST(r.acctsessiontime AS CHAR) AS acctsessiontime,CAST(r.acctinputoctets AS CHAR) AS acctinputoctets,CAST(r.acctoutputoctets AS CHAR) AS acctoutputoctets,r.acctterminatecause FROM radacct r WHERE ${Prisma.join(where,' AND ')} ORDER BY r.acctstarttime DESC,r.radacctid DESC LIMIT 10001`);
+    stage='normalize';
+    const rows=raw.map(r=>({...r,acctsessiontime:parseRecordedDuration(r.acctsessiontime),acctinputoctets:parseRecordedBytes(r.acctinputoctets),acctoutputoctets:parseRecordedBytes(r.acctoutputoctets)}));
     if(rows.length>SESSION_EXPORT_LIMIT)return error('يتجاوز التقرير 10,000 سجل. ضيّق نطاق التصدير؛ لم يُنشأ ملف ناقص.',422);
     const routerName=(ip:string)=>{const matches=routers.filter(r=>r.nasname===ip||r.ipAddress===ip);return matches.length===1?matches[0].name:ip;};
     const data=rows.map((r,i)=>{
@@ -44,6 +48,7 @@ export async function GET(req:NextRequest) {
     });
     const upload=sumBytes(rows.map(r=>r.acctinputoctets)),download=sumBytes(rows.map(r=>r.acctoutputoctets));
     if(scope.format==='pdf'){
+      stage='pdf';
       // Existing client PDF font is not Arabic-capable. Keep ASCII PDF labels
       // until the separate Arabic renderer is qualified; Excel is localized.
       const headers=['No','Username','Router','Recorded start','Recorded stop','Duration','Upload','Download','Total'];
@@ -51,11 +56,16 @@ export async function GET(req:NextRequest) {
     }
     const columns=[
       {key:'no',header:'م',width:6},{key:'username',header:'اسم المستخدم',width:20},{key:'sessionId',header:'معرف الجلسة',width:25},{key:'router',header:'الراوتر',width:18},{key:'nasIp',header:'عنوان NAS',width:16},{key:'framedIp',header:'عنوان IP',width:16},{key:'macAddress',header:'عنوان MAC',width:18},{key:'startTime',header:'وقت البداية في السجل',width:23},{key:'stopTime',header:'وقت النهاية في السجل',width:23},{key:'duration',header:'المدة',width:12},{key:'upload',header:'الرفع',width:16},{key:'download',header:'التنزيل',width:16},{key:'total',header:'الإجمالي',width:16},{key:'uploadBytes',header:'الرفع (بايت)',width:24},{key:'downloadBytes',header:'التنزيل (بايت)',width:24},{key:'totalBytes',header:'الإجمالي (بايت)',width:24},{key:'terminateCause',header:'سبب الانتهاء',width:22}];
+    stage='excel';
     const buffer=await generateExcelBuffer(data,columns,'سجلات المحاسبة');
     const filename='Hadramout-Accounting-'+scope.mode+'-'+new Date().toISOString().slice(0,10)+'.xlsx';
     return new NextResponse(Buffer.from(buffer),{headers:{...noStore,'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="'+filename+'"'}});
-  }catch{
-    console.error('Session accounting export failed');
+  }catch(cause){
+    // Only fixed stage names and allowlisted driver codes; no raw query, error
+    // message, subscriber identity, connection URL, or credentials in logs.
+    const prismaCode=cause instanceof Prisma.PrismaClientKnownRequestError && /^P\d{4}$/.test(cause.code)?cause.code:'unknown';
+    const dbCode=cause instanceof Prisma.PrismaClientKnownRequestError?String(cause.meta?.code??''):'';
+    console.error('Session accounting export failed',stage,prismaCode,/^\d{3,5}$/.test(dbCode)?dbCode:'unknown');
     return error('تعذر تصدير سجلات المحاسبة.',500);
   }
 }

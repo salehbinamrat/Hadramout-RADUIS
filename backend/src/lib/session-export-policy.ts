@@ -50,3 +50,18 @@ export function displayBytes(value:bigint|null):string{
   const hundredths=(value*BigInt(100)+scale/BigInt(2))/scale;
   return (hundredths/BigInt(100)).toString()+'.'+(hundredths%BigInt(100)).toString().padStart(2,'0')+' '+units[unit];
 }
+
+// Raw MariaDB integer projections use decimal text, avoiding driver-dependent
+// signed/unsigned number coercion. Never recover an already rounded Number.
+export function parseRecordedBytes(value:unknown):bigint|null{
+  if(value===null)return null;
+  if(typeof value!=='string'||!/^\d{1,20}$/.test(value))throw new Error('invalid accounting byte projection');
+  return BigInt(value);
+}
+export function parseRecordedDuration(value:unknown):number|null{
+  if(value===null)return null;
+  if(typeof value!=='string'||!/^\d{1,10}$/.test(value))throw new Error('invalid accounting duration projection');
+  const n=Number(value);
+  if(!Number.isSafeInteger(n)||n<0||n>4294967295)throw new Error('invalid accounting duration range');
+  return n;
+}

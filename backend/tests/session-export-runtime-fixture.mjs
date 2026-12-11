@@ -24,8 +24,12 @@ try{
  assert.equal(sheet.getRow(2).getCell(2).value,code);
  assert.equal(sheet.getRow(2).getCell(14).value,'9007199254740993');
  assert.equal(sheet.getRow(2).getCell(16).value,'9007199254740994');
+ assert.equal(sheet.getRow(2).getCell(8).value,'2026-12-11 23:59:59');
+ assert.equal(sheet.getRow(2).getCell(10).value,'1m 0s');
  const pdf=await get(scope+'&format=pdf');assert.equal(pdf.status,200);assert.equal((await pdf.json()).pdfData.rows.length,1);
  const both=await get('mode=active&type=hotspot&routerId='+router+'&search=CI-MAC&format=pdf');assert.equal(both.status,200);assert.equal((await both.json()).pdfData.rows.length,2);
+ const missing=await get('mode=active&type=hotspot&search=192.0.2.20&format=pdf');assert.equal(missing.status,200);
+ const missingData=(await missing.json()).pdfData;assert.ok(missingData.rows.some(r=>r[6]==='N/A'&&r[8]==='N/A'));
  const none=await get('mode=active&type=pppoe&routerId='+router+'&format=pdf');assert.equal(none.status,200);assert.equal((await none.json()).pdfData.rows.length,0);
  assert.equal((await get('type=invalid')).status,400);
  assert.equal((await get('routerId=missing')).status,404);

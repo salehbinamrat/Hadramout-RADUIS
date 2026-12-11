@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseSessionExport,resolveExportRouter,addBytes,sumBytes,exactBytes,displayBytes} from '../src/lib/session-export-policy';
+import {parseSessionExport,resolveExportRouter,addBytes,sumBytes,exactBytes,displayBytes,parseRecordedBytes,parseRecordedDuration} from '../src/lib/session-export-policy';
 test('export scope rejects invalid or duplicate filters, preserves literal search and calendar end',()=>{
  const parse=(s:string)=>parseSessionExport(new URLSearchParams(s));
  assert.deepEqual(parse('mode=history&type=hotspot&routerId=r1&search=%25&startDate=2026-12-01&endDate=2026-12-11'),{format:'excel',mode:'history',type:'hotspot',routerId:'r1',username:null,search:'%',start:'2026-12-01 00:00:00',endExclusive:'2026-12-12 00:00:00'});
@@ -24,4 +24,17 @@ test('exact counters remain intact above 4 GiB and Number safe range; missing di
  assert.equal(displayBytes(null),'N/A');
  assert.equal(sumBytes([a,null]),null);
  assert.equal(addBytes(a,BigInt(-1)),null);
+});
+
+
+test('MariaDB decimal text projection preserves exact unsigned counters and duration',()=>{
+ assert.equal(parseRecordedBytes('9007199254740993'),BigInt('9007199254740993'));
+ assert.equal(parseRecordedBytes('4294967297'),BigInt('4294967297'));
+ assert.equal(parseRecordedBytes(null),null);
+ assert.equal(parseRecordedBytes('0'),BigInt(0));
+ assert.equal(parseRecordedDuration('4294967295'),4294967295);
+ assert.equal(parseRecordedDuration('60'),60);
+ assert.equal(parseRecordedDuration(null),null);
+ for(const v of [9007199254740992,BigInt(1),'1.5','-1',''])assert.throws(()=>parseRecordedBytes(v));
+ for(const v of [60,BigInt(60),'4294967296','-1','1.5'])assert.throws(()=>parseRecordedDuration(v));
 });
