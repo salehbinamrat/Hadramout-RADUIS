@@ -17,8 +17,9 @@ expected_tree=29401699b6bbbc1706847c483779b676860a7196
 case "${1:-legacy}" in
 legacy) ;;
 current-host) baseline=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;target=f60bb83f51360eeedb711c43bfbec4a3f885ae9f;expected_tree=59c680bb0d80b0909372ab9cafd7f1c4ec6d0531;;
-*) exit 2;;
+*) echo 'Invalid upgrade scenario passed to guest' >&2;exit 2;;
 esac
+echo "CHECK: guest scenario=${1:-legacy} baseline=$baseline target=$target"
 as_app(){ runuser -u "$user" -- env -i HOME=/home/labapp USER=labapp LOGNAME=labapp PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=https:file "$@"; }
 source "$lib/http-health.sh"
 [ ! -e "$private/swap.journal" ] && grep -q '"errorCode":"recovered"' "$state/status.json"
