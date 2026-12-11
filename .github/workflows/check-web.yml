@@ -141,7 +141,7 @@ jobs:
       - name: Generate Prisma client
         run: pnpm --filter @salfanet/backend exec prisma generate
       - name: Test Starlink diagnostics and voucher JSON contracts
-        run: pnpm --filter @salfanet/backend exec tsx --test tests/starlink-diagnostics.test.ts tests/voucher-list-row.test.ts tests/voucher-design-validation.test.ts
+        run: pnpm --filter @salfanet/backend exec tsx --test tests/starlink-diagnostics.test.ts tests/voucher-list-row.test.ts tests/voucher-design-validation.test.ts tests/hotspot-voucher-policy.test.ts
       - name: Build backend
         run: pnpm --filter @salfanet/backend build
 
