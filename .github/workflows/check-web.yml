@@ -53,7 +53,7 @@ jobs:
     timeout-minutes: 55
     steps:
       - name: Install disposable Debian service dependencies
-        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client nginx curl openssl freeradius freeradius-utils
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client nginx curl openssl freeradius freeradius-utils freeradius-mysql
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
