@@ -3,6 +3,8 @@
 set -Eeuo pipefail
 umask 077
 [ "${GITHUB_ACTIONS:-}" = true ] && [ "${RUNNER_ENVIRONMENT:-}" = github-hosted ] && [ "$(id -u)" != 0 ] || exit 2
+mode=${1:-legacy}
+case "$mode" in legacy|current-host) ;; *) exit 2;; esac
 tool=$(cd "$(dirname "$0")" && pwd -P)
 dir=$(mktemp -d)
 cleanup() {
@@ -137,7 +139,7 @@ git -C "$repo" bundle verify "$dir/source.bundle"
 scp "${ssh_opts[@]}" -P 22227 "$dir/source.bundle" "$remote:source.bundle"
 service_guest() { guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-service-guest.sh $1"; }
 phase_start=$SECONDS
-service_guest setup
+if [ "$mode" = current-host ];then service_guest setup-current;else service_guest setup;fi
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh seed'
 echo "TIMING runtime_setup_seconds=$((SECONDS-phase_start))"
 service_guest arm
@@ -151,12 +153,12 @@ echo "PASS: actual app/service recovery after third Debian VM reboot ($fourth)."
 
 # Exact real main commits, no production release or approval publication.
 phase_start=$SECONDS
-guest 'sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh'
+guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-full-worker-guest.sh $mode"
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING full_worker_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
 
 phase_start=$SECONDS
-guest 'sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh'
+guest "sudo bash /opt/hadramout-reboot-fixture/debian-vm-panel-update-guest.sh $mode"
 guest 'sudo bash /opt/hadramout-reboot-fixture/business-data-fixture.sh verify'
 echo "TIMING subsequent_panel_update_seconds=$((SECONDS-phase_start)) total_seconds=$SECONDS"
 

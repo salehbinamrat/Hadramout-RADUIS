@@ -13,9 +13,20 @@ app=/var/www/salfanet-radius
 baseline=44e86965c5b95971086913b28f897bf9bc97226d
 target=2c24ca2490471ad76e6a59f80472c0f14aaafd84
 tree=aea2eeafa9b83c00b16394891dee5a1e9ebb1e97
+case "${1:-legacy}" in
+legacy) ;;
+current-host) baseline=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;target=f60bb83f51360eeedb711c43bfbec4a3f885ae9f;tree=59c680bb0d80b0909372ab9cafd7f1c4ec6d0531;;
+*) exit 2;;
+esac
 as_app(){ runuser -u labapp -- env -i HOME=/home/labapp USER=labapp LOGNAME=labapp PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 "$@"; }
 source "$lib/http-health.sh"
-[ ! -e "$private/swap.journal" ] && grep -q '"phase":"done"' "$state/status.json"
+[ ! -e "$private/swap.journal" ]
+if [ "${1:-legacy}" = current-host ];then
+  grep -q '"errorCode":"verify"' "$state/status.json"
+  verify_proxy_health "$baseline" http://127.0.0.1
+else
+  grep -q '"phase":"done"' "$state/status.json"
+fi
 [ "$(as_app git -C "$app" rev-parse HEAD)" = "$baseline" ]
 as_app git -C "$app" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
 as_app git -C "$app" merge-base --is-ancestor "$target" refs/remotes/origin/main
@@ -95,13 +106,32 @@ grep -q '"phase":"done"' "$state/status.json"
 grep -q "\"newCommit\":\"$target\"" "$state/status.json"
 [ ! -e "$private/swap.journal" ]
 [ "$(as_app git -C "$app" rev-parse HEAD)" = "$target" ]
-verify_proxy_health "$target" http://127.0.0.1
+healthy=0
+for attempt in $(seq 1 20);do
+  if verify_proxy_health "$target" http://127.0.0.1;then
+    healthy=$((healthy+1));[ "$healthy" = 2 ] && break
+  else healthy=0;fi
+  sleep 3
+done
+[ "$healthy" = 2 ]
 as_app node "$lib/lab-panel-client.mjs" verify "$target" "$digest"
 [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radreply WHERE username='ci_vm_card' AND value='second-panel-fixture'")" = 1 ]
 [ "$(cat /var/data/salfanet/uploads/ci-worker-marker.txt)" = vm-shared-fixture ]
+if [ "${1:-legacy}" = current-host ];then
+  shopt -s nullglob
+  backups=("$private"/backup-"$baseline"-*)
+  previous=("/var/www/.hadramout-previous-$baseline-"*)
+  [ "${#backups[@]}" = 1 ] && [ "${#previous[@]}" = 1 ]
+  (cd "${backups[0]}";sha256sum -c database.sha256;sha256sum -c files.sha256;[ -s database-restored-tables ])
+  [ "$(as_app git -C "${previous[0]}" rev-parse HEAD)" = "$baseline" ]
+  [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radcheck WHERE username='ci_vm_card' AND value='vm-fixture-only'")" = 1 ]
+  result=$(timeout 10 radtest -t pap hadramout_vm vm-radius-only 127.0.0.1 0 testing123 2>&1 || true)
+  grep -Eq '^[[:space:]]*Received Access-Accept Id [0-9]+' <<<"$result"
+  echo 'PASS: current-host panel-only upgrade preserved prior tree, verified backup and restore and real RADIUS authentication.'
+fi
 echo 'PASS: subsequent update triggered by real authenticated admin API, not terminal request; worker completed and normal backend reported success.'
 echo 'Lab-only approval transport and separate requesting backend; no browser UI click or published production approval.'
 
 # Host verifies this identity again after the independent business-data check.
 # This file intentionally is NOT a production approval manifest.
-printf '{"format":"hadramout-vm-evidence-v1","testedCommit":"%s","tree":"%s","archiveSha256":"%s","productionApproved":false,"approvalTransport":"fixture"}\n' "$target" "$tree" "$digest" >"$private/release-candidate-evidence.json"
+printf '{"format":"hadramout-vm-evidence-v1","baselineCommit":"%s","testedCommit":"%s","tree":"%s","archiveSha256":"%s","productionApproved":false,"approvalTransport":"fixture"}\n' "$baseline" "$target" "$tree" "$digest" >"$private/release-candidate-evidence.json"
