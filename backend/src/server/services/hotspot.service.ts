@@ -267,7 +267,14 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
     } while (codes.has(code));
 
     codes.add(code);
-    const password = voucherType === 'different' ? generatePassword(codeLength, codeType) : null;
+    let password: string | null = null;
+    if (voucherType === 'different') {
+      for (let attempt = 0; attempt < 100; attempt++) {
+        const candidate = generatePassword(codeLength, codeType);
+        if (candidate !== code) { password = candidate; break; }
+      }
+      if (!password) throw Object.assign(new Error('تعذر إنشاء كلمة مرور مختلفة'), { code: 'VALIDATION' });
+    }
 
     voucherData.push({
       id: crypto.randomUUID(),
@@ -283,14 +290,26 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
     });
   }
 
-  const result = await prisma.hotspotVoucher.createMany({
-    data: voucherData,
-    skipDuplicates: true,
-  });
-
-  // RADIUS sync — batch mode (3 createMany instead of quantity × 7 queries)
-  let syncCount = 0;
-  try {
+  // A card and its RADIUS rows must commit together. Only synchronize cards
+  // actually inserted by this request; never modify pre-existing identities.
+  const { result, createdVouchers } = await prisma.$transaction(async tx => {
+    const result = await tx.hotspotVoucher.createMany({ data: voucherData, skipDuplicates: true });
+    const inserted = await tx.hotspotVoucher.findMany({
+      where: { id: { in: voucherData.map(v => v.id) } },
+      select: { id: true },
+    });
+    const ids = new Set(inserted.map(v => v.id));
+    const createdVouchers = voucherData.filter(v => ids.has(v.id));
+    if (createdVouchers.length !== result.count) throw new Error('Voucher insertion count mismatch');
+    if (result.count === 0) return { result, createdVouchers };
+    const usernames = createdVouchers.map(v => v.code);
+    const [checks, groups, replies, pppoe] = await Promise.all([
+      tx.radcheck.count({ where: { username: { in: usernames } } }),
+      tx.radusergroup.count({ where: { username: { in: usernames } } }),
+      tx.radreply.count({ where: { username: { in: usernames } } }),
+      tx.pppoeUser.count({ where: { username: { in: usernames } } }),
+    ]);
+    if (checks || groups || replies || pppoe) throw Object.assign(new Error('تعارض مع حساب موجود. اختر بادئة أو طولًا مختلفًا.'), { code: 'VALIDATION' });
     const profileName = profile.name.toLowerCase().replace(/[^a-z0-9]/g, '');
     const mikrotikProfile = profile.groupProfile || 'SALFANET';
 
@@ -306,7 +325,7 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
     const radusergroupRows: { username: string; groupname: string; priority: number }[] = [];
     const radgroupreplyRows: { groupname: string; attribute: string; op: string; value: string }[] = [];
 
-    for (const v of voucherData) {
+    for (const v of createdVouchers) {
       const uniqueGroup = `hotspot-${profileName}-${v.code}`;
       const pwd = v.password || v.code;
       radcheckRows.push({ username: v.code, attribute: 'Cleartext-Password', op: ':=', value: pwd });
@@ -318,13 +337,15 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
       );
     }
 
-    await prisma.radcheck.createMany({ data: radcheckRows, skipDuplicates: true });
-    await prisma.radusergroup.createMany({ data: radusergroupRows, skipDuplicates: true });
-    await prisma.radgroupreply.createMany({ data: radgroupreplyRows, skipDuplicates: false });
-    syncCount = result.count;
-  } catch (syncError) {
-    console.error('RADIUS batch sync error:', syncError);
-  }
+    const checkWrite = await tx.radcheck.createMany({ data: radcheckRows });
+    const groupWrite = await tx.radusergroup.createMany({ data: radusergroupRows });
+    const replyWrite = await tx.radgroupreply.createMany({ data: radgroupreplyRows });
+    if (checkWrite.count !== radcheckRows.length || groupWrite.count !== radusergroupRows.length || replyWrite.count !== radgroupreplyRows.length) {
+      throw new Error('RADIUS synchronization count mismatch');
+    }
+    return { result, createdVouchers };
+  }, { timeout: 120000 });
+  const syncCount = result.count;
 
   // MikroTik local sync — fire and forget (non-blocking)
   // Vouchers are already in DB; MikroTik sync can happen asynchronously.
@@ -332,7 +353,7 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
   try {
     const routerGroups = new Map<string, string[]>();
     const noRouterVoucherIds: string[] = [];
-    for (const v of voucherData) {
+    for (const v of createdVouchers) {
       if (v.routerId) {
         if (!routerGroups.has(v.routerId)) routerGroups.set(v.routerId, []);
         routerGroups.get(v.routerId)!.push(v.id);

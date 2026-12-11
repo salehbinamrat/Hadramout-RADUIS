@@ -54,7 +54,7 @@ export async function POST(request: Request) {
     return created({
       success: true,
       ...result,
-      message: `${result.count} vouchers generated and synced to RADIUS`,
+      message: `تم إنشاء ${result.count} كرت ومزامنة سجلات RADIUS في قاعدة البيانات. لم يُتحقق من اتصال الراوتر بعد.`,
     });
   } catch (error: unknown) {
     const err = error as { code?: string; message?: string };

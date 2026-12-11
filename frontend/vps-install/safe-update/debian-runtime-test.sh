@@ -103,7 +103,6 @@ route="$origin/api/admin/system/changelog"
 [ "$(curl --noproxy '*' -sS --max-time 10 -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -d '{"action":"update"}' "$route")" = 401 ]
 # Real authenticated authorization using synthetic DB users and short-lived signed fixture sessions.
 node "$ROOT/backend/tests/server-update-auth-fixture.mjs" "$origin"
-node "$ROOT/backend/tests/voucher-list-runtime-fixture.mjs" "$origin"
 # Actual DB outage must make the real health API fail closed, then recover.
 service mariadb stop
 failed=false
@@ -118,19 +117,47 @@ service mariadb start
 wait_healthy
 # Actual FreeRADIUS PAP request with CI-only test account; no live NAS or subscriber.
 printf '\nhadramout_ci Cleartext-Password := "fixture-radius-only"\n' >> /etc/freeradius/3.0/mods-config/files/authorize
-freeradius -XC >"$DIR/radius-check.log" 2>&1
+# Exercise the same SQL credential module as deployment on a dedicated CI-only
+# loopback virtual server, without modifying the default fixture listener.
+cp "$ROOT/backend/freeradius-config/mods-available/sql" /etc/freeradius/3.0/mods-available/sql
+sed -i -e 's/server = "localhost"/server = "127.0.0.1"/' -e 's/login = "salfanet_user"/login = "fixture"/' -e 's/password = "salfanetradius123"/password = "fixture"/' -e 's/radius_db = "salfanet_radius"/radius_db = "hadramout_runtime"/' /etc/freeradius/3.0/mods-available/sql
+ln -sf ../mods-available/sql /etc/freeradius/3.0/mods-enabled/sql
+cat >/etc/freeradius/3.0/sites-enabled/hadramout-ci-voucher <<'RADIUS'
+server hadramout-ci-voucher {
+  listen {
+    type = auth
+    ipaddr = 127.0.0.1
+    port = 18129
+  }
+  authorize {
+    chap
+    sql
+    pap
+  }
+  authenticate {
+    Auth-Type PAP {
+      pap
+    }
+    Auth-Type CHAP {
+      chap
+    }
+  }
+}
+RADIUS
+freeradius -XC >"$DIR/radius-check.log" 2>&1 || { cat "$DIR/radius-check.log"; exit 1; }
 freeradius -f >"$DIR/radius.log" 2>&1 &
 radius_pid=$!
 accepted=false
 for i in $(seq 1 15); do
   result=$(timeout 5 radtest -t pap hadramout_ci fixture-radius-only 127.0.0.1 0 testing123 2>&1 || true)
-  if grep -q 'Access-Accept' <<<"$result"; then accepted=true;break;fi
+  if grep -Eq '^[[:space:]]*Received Access-Accept Id [0-9]+' <<<"$result"; then accepted=true;break;fi
   kill -0 "$radius_pid"
   sleep 1
 done
 [ "$accepted" = true ] || { cat "$DIR/radius-check.log" "$DIR/radius.log";exit 1; }
 result=$(timeout 5 radtest -t pap hadramout_ci incorrect-fixture-password 127.0.0.1 0 testing123 2>&1 || true)
-grep -q 'Access-Reject' <<<"$result"
+grep -Eq '^[[:space:]]*Received Access-Reject Id [0-9]+' <<<"$result"
+node "$ROOT/backend/tests/voucher-list-runtime-fixture.mjs" "$origin"
 echo 'PASS: actual candidate standalone builds, PM2 front/back, Nginx, MariaDB outage/recovery, API auth, and isolated FreeRADIUS accept/reject. Not a full Debian VM upgrade.'
 # Run in this same disposable container, keeping MariaDB, Nginx and RADIUS alive.
 source "$tool/legacy-switch-test.sh"

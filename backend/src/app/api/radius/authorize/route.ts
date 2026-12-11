@@ -181,10 +181,8 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Voucher is valid, allow authentication to proceed
-    // Set Cleartext-Password = username so FreeRADIUS PAP/CHAP can verify
-    // (hotspot voucher code is used as BOTH username and password)
-    //
+    // Voucher status is valid. SQL is the authoritative credential source for all
+    // voucher modes; this hook must never replace the stored authentication data.
     // Also send dynamic Session-Timeout based on remaining timeleft.
     // This ensures that when a voucher reconnects (re-authenticates), RADIUS
     // sends the correct remaining time — not a reset full validity duration.
@@ -192,9 +190,7 @@ export async function POST(request: NextRequest) {
     // but this REST response provides a real-time override at auth time.
     console.log(`[AUTHORIZE] ALLOW: Voucher ${username} is valid (status: ${voucher.status})`);
 
-    const response: any = {
-      "control:Cleartext-Password": username,
-    };
+    const response: Record<string, string> = {};
 
     if (voucher.expiresAt) {
       const remainingMs = voucher.expiresAt.getTime() - now.getTime();
@@ -204,7 +200,9 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    return NextResponse.json(response);
+    return Object.keys(response).length
+      ? NextResponse.json(response)
+      : new NextResponse(null, { status: 204 });
 
   } catch (error: any) {
     console.error("[AUTHORIZE] Error:", error);
