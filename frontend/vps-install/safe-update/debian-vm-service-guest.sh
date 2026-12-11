@@ -23,6 +23,11 @@ online(){
   as_app pm2 jlist | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{const p=JSON.parse(s);for(const n of ["salfanet-frontend","salfanet-backend","salfanet-cron","salfanet-wa"])if(!p.some(x=>x.name===n&&x.pm2_env.status==="online"))process.exit(1)})'
 }
 health(){
+  if [ "$local_sha" = "c1c75d94aa2f25acd2f2414c9eb381040a3c5414" ];then
+    [ "$(git_app -C "$app" rev-parse HEAD)" = "$local_sha" ] &&
+    verify_proxy_health "$local_sha" http://127.0.0.1 && online
+    return $?
+  fi
   # This exact legacy baseline predates the build-SHA health API.
   [ "$(git_app -C "$app" rev-parse HEAD)" = "$local_sha" ] &&
   verify_proxy_health "" http://127.0.0.1 &&
@@ -38,7 +43,7 @@ card(){
   [ "$(mariadb -uroot -N -B hadramout_vm -e "SELECT COUNT(*) FROM radcheck WHERE username='ci_vm_card' AND value='vm-fixture-only'")" = 1 ]
 }
 case "${1:-}" in
-setup)
+setup|setup-current)
   [ -f "$private/fixture-meta" ] && [ -f "$private/swap.journal" ] && [ ! -e "$private/runtime-meta" ]
   grep -q '"errorCode":"rollback"' "$state/status.json"
   mapfile -t old <"$private/fixture-meta"
@@ -58,6 +63,8 @@ setup)
   DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl xz-utils openssl mariadb-server mariadb-client nginx freeradius freeradius-utils rsync build-essential python3 pkg-config
   tmp=$(mktemp -d)
   version=v24.22.3
+  # Match the owner screenshot for the independent current-host lab.
+  if [ "$1" = setup-current ];then version=v22.24.0;fi
   filename=node-$version-linux-x64.tar.xz
   base=https://nodejs.org/dist/$version
   curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$base/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
@@ -79,13 +86,14 @@ setup)
   [ "$(as_app pnpm --version)" = 11.21.0 ]
   # pm2 --version starts its daemon; use its package metadata instead.
   [ "$(as_app node -p 'require("/usr/local/lib/node_modules/pm2/package.json").version')" = 6.0.8 ]
-  echo 'PASS: pinned Node, pnpm and PM2 are accessible to labapp before build.'
+  echo "PASS: pinned Node $version, pnpm and PM2 are accessible to labapp before build."
   trap 'rc=$?; echo "Legacy runtime setup failed at line $LINENO (exit $rc)" >&2; bash /opt/hadramout-reboot-fixture/lab-build-diagnostics.sh report >&2 || true; exit "$rc"' ERR
   bash /opt/hadramout-reboot-fixture/lab-build-diagnostics.sh setup
   install -m 644 /home/laboperator/source.bundle /home/labapp/source.bundle
   install -d -o "$user" -g "$user" "$app" /var/data/salfanet/baileys_auth /var/data/salfanet/uploads
   git_app clone --no-checkout /home/labapp/source.bundle "$app"
   local_sha=6a8104a611262669222a7cf8bb647d1cf0716038
+  if [ "$1" = setup-current ];then local_sha=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;fi
   git_app -C "$app" cat-file -e "$local_sha^{commit}"
   [[ "$local_sha" =~ ^[a-f0-9]{40}$ ]]
   git_app -C "$app" checkout --detach "$local_sha"
