@@ -218,3 +218,17 @@ test('update authorization rechecks active account and current role before reads
  assert.equal(route.split('const denied=await authorize();if(denied)return denied;').length-1,2);
  assert.ok(route.indexOf('const denied=await authorize();if(denied)return denied;',route.indexOf('export async function POST'))<route.indexOf('execFileSync(REQUEST_COMMAND,args'));
 });
+
+
+test('current-host release qualification must match installed Node version and isolate source failure stages',()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+ const setup=read('../../frontend/vps-install/safe-update/debian-vm-service-guest.sh');
+ const report=read('../../frontend/scripts/verify-release-candidate-evidence.mjs');
+ const server=read('../src/server/server-update.ts');
+ const diagnostic=read('../../frontend/vps-install/safe-update/host-readiness.sh');
+ assert.ok(setup.includes('version=v22.24.0'));
+ assert.ok(report.includes("assert.equal(v.nodeVersion,'v22.24.0')"));
+ for(const stage of ['local','origin','fetch','main','approval','history'])assert.ok(server.includes(stage));
+ assert.ok(server.includes('return unavailable(reasons[failureStage])'));
+ assert.ok(diagnostic.includes('APP_NODE_VERSION')&&diagnostic.includes('APP_PNPM_VERSION'));
+});

@@ -73,6 +73,12 @@ main() {
   for cmd in node pnpm pm2 gcc g++ make python3;do
     check "APP_COMMAND_${cmd//+/_}" as_app bash -c 'command -v "$1"' bash "$cmd"
   done
+  # Do not expose paths or credentials. Report only numeric runtime versions.
+  local app_node app_pnpm
+  app_node=$(as_app node --version 2>/dev/null) || app_node=
+  app_pnpm=$(as_app pnpm --version 2>/dev/null) || app_pnpm=
+  if [[ "$app_node" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]];then report APP_NODE_VERSION "$app_node";else hold APP_NODE_VERSION;fi
+  if [[ "$app_pnpm" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]];then report APP_PNPM_VERSION "$app_pnpm";else hold APP_PNPM_VERSION;fi
   check PARENT_ROOT test "$(stat -c %u "$parent")" = 0
   if as_app test -w "$parent"; then hold PARENT_NOT_WRITABLE;else report PARENT_NOT_WRITABLE PASS;fi
   # Git runs without root or index refresh. Never fetch or print origin URLs.

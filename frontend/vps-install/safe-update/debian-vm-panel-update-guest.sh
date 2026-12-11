@@ -134,4 +134,6 @@ echo 'Lab-only approval transport and separate requesting backend; no browser UI
 
 # Host verifies this identity again after the independent business-data check.
 # This file intentionally is NOT a production approval manifest.
-printf '{"format":"hadramout-vm-evidence-v1","baselineCommit":"%s","testedCommit":"%s","tree":"%s","archiveSha256":"%s","productionApproved":false,"approvalTransport":"fixture"}\n' "$baseline" "$target" "$tree" "$digest" >"$private/release-candidate-evidence.json"
+node_version=$(as_app node --version)
+if [ "${1:-legacy}" = current-host ];then [ "$node_version" = v22.24.0 ];fi
+printf '{"format":"hadramout-vm-evidence-v1","baselineCommit":"%s","testedCommit":"%s","tree":"%s","archiveSha256":"%s","nodeVersion":"%s","productionApproved":false,"approvalTransport":"fixture"}\n' "$baseline" "$target" "$tree" "$digest" "$node_version" >"$private/release-candidate-evidence.json"

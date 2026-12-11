@@ -63,6 +63,8 @@ setup|setup-current)
   DEBIAN_FRONTEND=noninteractive apt-get install -y ca-certificates curl xz-utils openssl mariadb-server mariadb-client nginx freeradius freeradius-utils rsync build-essential python3 pkg-config
   tmp=$(mktemp -d)
   version=v24.22.3
+  # Match the owner screenshot for the independent current-host lab.
+  if [ "$1" = setup-current ];then version=v22.24.0;fi
   filename=node-$version-linux-x64.tar.xz
   base=https://nodejs.org/dist/$version
   curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$base/SHASUMS256.txt" -o "$tmp/SHASUMS256.txt"
@@ -84,7 +86,7 @@ setup|setup-current)
   [ "$(as_app pnpm --version)" = 11.21.0 ]
   # pm2 --version starts its daemon; use its package metadata instead.
   [ "$(as_app node -p 'require("/usr/local/lib/node_modules/pm2/package.json").version')" = 6.0.8 ]
-  echo 'PASS: pinned Node, pnpm and PM2 are accessible to labapp before build.'
+  echo "PASS: pinned Node $version, pnpm and PM2 are accessible to labapp before build."
   trap 'rc=$?; echo "Legacy runtime setup failed at line $LINENO (exit $rc)" >&2; bash /opt/hadramout-reboot-fixture/lab-build-diagnostics.sh report >&2 || true; exit "$rc"' ERR
   bash /opt/hadramout-reboot-fixture/lab-build-diagnostics.sh setup
   install -m 644 /home/laboperator/source.bundle /home/labapp/source.bundle
