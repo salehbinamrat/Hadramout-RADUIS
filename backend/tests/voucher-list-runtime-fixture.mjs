@@ -65,7 +65,25 @@ try {
       const hook=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:card.code}),signal:AbortSignal.timeout(10000)});
       assert.equal(hook.status,204,'status hook must leave stored credentials authoritative');
     }
-    console.log('PASS: synthetic voucher generation, SQL authentication rows and internal status hook for all three input modes.');
+    // Concurrent successful callbacks and repeat callbacks must preserve the
+    // winning first activation and the original absolute expiry.
+    const card=cards[0];
+    const postAuth=reply=>fetch('http://127.0.0.1:3001/api/radius/post-auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:card.code,reply}),signal:AbortSignal.timeout(10000)});
+    const rejected=await postAuth('Access-Reject');assert.equal(rejected.status,204);
+    const before=await prisma.hotspotVoucher.findUniqueOrThrow({where:{id:card.id}});
+    assert.equal(before.firstLoginAt,null);assert.equal(before.expiresAt,null);
+    const responses=await Promise.all(Array.from({length:8},()=>postAuth('Access-Accept')));
+    assert.ok(responses.every(r=>r.status===204));
+    const first=await prisma.hotspotVoucher.findUniqueOrThrow({where:{id:card.id}});
+    assert.equal(first.status,'ACTIVE');
+    assert.ok(first.firstLoginAt instanceof Date && first.expiresAt instanceof Date);
+    assert.equal(first.expiresAt.getTime()-first.firstLoginAt.getTime(),3*86400000);
+    await new Promise(r=>setTimeout(r,1100));
+    assert.equal((await postAuth('Access-Accept')).status,204);
+    const again=await prisma.hotspotVoucher.findUniqueOrThrow({where:{id:card.id}});
+    assert.equal(again.firstLoginAt.getTime(),first.firstLoginAt.getTime());
+    assert.equal(again.expiresAt.getTime(),first.expiresAt.getTime());
+    console.log('PASS: synthetic voucher generation, SQL authentication rows and internal status hook for all three input modes; concurrent and repeated post-auth callbacks preserve first validity.');
   }finally{
     const cards=await prisma.hotspotVoucher.findMany({where:{batchCode:loginBatch}});
     const names=cards.map(c=>c.code);
@@ -73,6 +91,7 @@ try {
     await prisma.radgroupreply.deleteMany({where:{groupname:{in:groups.map(g=>g.groupname)}}});
     await prisma.radusergroup.deleteMany({where:{username:{in:names}}});
     await prisma.radcheck.deleteMany({where:{username:{in:names}}});
+    await prisma.transaction.deleteMany({where:{reference:{in:names.flatMap(n=>['VOUCHER-'+n,'COMMISSION-'+n])}}});
     await prisma.hotspotVoucher.deleteMany({where:{batchCode:loginBatch}});
   }
   const all=await get('/api/hotspot/voucher?batchCode='+batch);
