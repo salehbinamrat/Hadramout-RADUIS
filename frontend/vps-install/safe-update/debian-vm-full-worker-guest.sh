@@ -33,7 +33,12 @@ as_app git -C "$app" remote set-url origin https://github.com/salehbinamrat/Hadr
 as_app git -C "$app" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
 as_app git -C "$app" merge-base --is-ancestor "$target" refs/remotes/origin/main
 # Run the actual diagnostic from the root-private transferred source before bootstrap.
-bash "$tool/host-readiness.sh"
+echo "CHECK: read-only host readiness for $baseline"
+if ! bash "$tool/host-readiness.sh";then
+  echo "Host readiness blocked bootstrap; no update requested." >&2
+  bash "$tool/lab-build-diagnostics.sh" report >&2 || true
+  exit 1
+fi
 echo "PASS: actual legacy installation host readiness check before bootstrap."
 digest=$(as_app git -C "$app" archive --format=tar "$target" | sha256sum | cut -d' ' -f1)
 [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
