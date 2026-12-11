@@ -1,6 +1,6 @@
 # HOTSPOT-QUOTA-01 — isolated policy calculation (draft; #92)
 
-Scope: pure arithmetic and regression tests only. Not an enforcement change and not a release candidate. Base is the current #91 branch; do not merge this draft until the parent is reconciled and the following acceptance gates are proven.
+Scope: pure arithmetic and regression tests only. Not an enforcement change and not a release candidate. The branch inherits #91's current commit and targets main to trigger CI; do not merge this draft until the parent is reconciled and the following acceptance gates are proven.
 
 - Existing profile stores bytes as BigInt; null alone means unlimited. Existing UI uses 1024-based GB; fixture uses GiB and rounds 1.46 GiB down to whole bytes. Keep monthly duration equal to 30 days as existing code; review legacy expiry before correction.
 - Existing generation and resync emit Session-Timeout from validity and omit quota/use duration. Authorization currently checks expiry only; REST is non-fatal and called before SQL. Prove final packet precedence and fail-closed behavior for managed vouchers without breaking PPPoE. No authentication bypass.

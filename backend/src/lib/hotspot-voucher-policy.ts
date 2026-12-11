@@ -5,11 +5,11 @@
  */
 export type DurationUnit = 'MINUTES' | 'HOURS' | 'DAYS' | 'MONTHS';
 const unitSeconds: Record<DurationUnit, bigint> = {
-  MINUTES: 60n, HOURS: 3600n, DAYS: 86400n, MONTHS: 2592000n,
+  MINUTES: BigInt(60), HOURS: BigInt(3600), DAYS: BigInt(86400), MONTHS: BigInt(2592000),
 };
-const UINT32_MAX = 4294967295n;
-const GIGAWORD = 4294967296n;
-const UINT64_MAX = GIGAWORD * GIGAWORD - 1n;
+const UINT32_MAX = BigInt(4294967295);
+const GIGAWORD = BigInt(4294967296);
+const UINT64_MAX = GIGAWORD * GIGAWORD - BigInt(1);
 
 export interface VoucherPolicyInput {
   validityValue: number;
@@ -34,15 +34,15 @@ function durationSeconds(value: number, unit: DurationUnit): bigint {
 }
 
 function nonnegative(value: bigint): bigint {
-  return value > 0n ? value : 0n;
+  return value > BigInt(0) ? value : BigInt(0);
 }
 
 /** RouterOS total input+output quota, encoded without 32-bit truncation. */
 export function encodeTotalLimit(bytes: bigint): Record<string, string> {
-  if (bytes <= 0n || bytes > UINT64_MAX) throw new Error('Invalid positive quota');
+  if (bytes <= BigInt(0) || bytes > UINT64_MAX) throw new Error('Invalid positive quota');
   const low = bytes % GIGAWORD;
   const high = bytes / GIGAWORD;
-  return high > 0n
+  return high > BigInt(0)
     ? {'Mikrotik-Total-Limit': low.toString(), 'Mikrotik-Total-Limit-Gigawords': high.toString()}
     : {'Mikrotik-Total-Limit': low.toString()};
 }
@@ -51,8 +51,8 @@ export function evaluateVoucherPolicy(p: VoucherPolicyInput) {
   const validitySeconds = durationSeconds(p.validityValue, p.validityUnit);
   if (!Number.isSafeInteger(p.sharedUsers) || p.sharedUsers < 1 || BigInt(p.sharedUsers) > UINT32_MAX) throw new Error('Invalid device limit');
   if (typeof p.consumedInputBytes !== 'bigint' || typeof p.consumedOutputBytes !== 'bigint' || typeof p.consumedSessionSeconds !== 'bigint' ||
-      p.consumedInputBytes < 0n || p.consumedOutputBytes < 0n || p.consumedSessionSeconds < 0n) throw new Error('Invalid or missing accounting');
-  if (p.usageQuota !== null && (typeof p.usageQuota !== 'bigint' || p.usageQuota < 0n || p.usageQuota > UINT64_MAX)) throw new Error('Invalid data quota');
+      p.consumedInputBytes < BigInt(0) || p.consumedOutputBytes < BigInt(0) || p.consumedSessionSeconds < BigInt(0)) throw new Error('Invalid or missing accounting');
+  if (p.usageQuota !== null && (typeof p.usageQuota !== 'bigint' || p.usageQuota < BigInt(0) || p.usageQuota > UINT64_MAX)) throw new Error('Invalid data quota');
   const timeLimit = p.usageDuration === null ? null : durationSeconds(p.usageDuration, p.usageDurationUnit);
   if (!Number.isFinite(p.now.getTime())) throw new Error('Invalid current time');
   if ((p.firstLoginAt === null) !== (p.expiresAt === null)) throw new Error('Inconsistent activation history');
@@ -67,9 +67,9 @@ export function evaluateVoucherPolicy(p: VoucherPolicyInput) {
   const consumedBytes = p.consumedInputBytes + p.consumedOutputBytes;
   const remainingBytes = p.usageQuota === null ? null : nonnegative(p.usageQuota - consumedBytes);
   const remainingUsageSeconds = timeLimit === null ? null : nonnegative(timeLimit - p.consumedSessionSeconds);
-  const reason = remainingValidity === 0n ? 'validity-expired'
-    : remainingBytes === 0n ? 'quota-exhausted'
-    : remainingUsageSeconds === 0n ? 'usage-exhausted' : null;
+  const reason = remainingValidity === BigInt(0) ? 'validity-expired'
+    : remainingBytes === BigInt(0) ? 'quota-exhausted'
+    : remainingUsageSeconds === BigInt(0) ? 'usage-exhausted' : null;
   const replies: Record<string, string> = {};
   if (reason === null) {
     const time = remainingUsageSeconds !== null && remainingUsageSeconds < remainingValidity ? remainingUsageSeconds : remainingValidity;
