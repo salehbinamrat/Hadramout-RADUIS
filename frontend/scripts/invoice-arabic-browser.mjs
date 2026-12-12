@@ -18,7 +18,7 @@ const fixtures={
  export function useApiMutation(){return {isPending:false,mutateAsync:async()=>{throw new Error('fixture mutation disabled')}};}
  export function useQueryClient(){return {invalidateQueries:()=>{}};}
  export function buildQueryKey(p,params){return [p,params];}`,
- '@/lib/api':"export const invoiceApi={},pppoeApi={};export const apiAdmin=async()=>{throw new Error('fixture API disabled')};export const buildUrl=p=>p;",
+ '@/lib/api':"export const invoiceApi={getPdf:async()=>({success:true,data:{company:{name:'شركة اختبار & خدمات',address:'عنوان تجريبي',bankAccounts:[]},customer:{name:'مشترك تجريبي',customerId:'0001',username:'fixture'},invoice:{number:'CI-INVOICE-001',date:'2026-12-01',dueDate:'2026-12-15',status:'PENDING',paidAt:null},items:[{description:'خدمة اختبار',quantity:1,price:250,total:250}],amountFormatted:'Rp250',additionalFees:[]}})},pppoeApi={};export const apiAdmin=async()=>{throw new Error('fixture API disabled')};export const buildUrl=p=>p;",
  '@/lib/sweetalert':"export const showSuccess=async()=>{},showError=async()=>{},showConfirm=async()=>false,showToast=()=>{};",
  'next/link':"import React from 'react';export default function Link({children,href,...props}){return React.createElement('a',{href,...props},children)}",
  '@/hooks/useTheme':"export const useTheme=()=>({theme:'light',setTheme:()=>{},resolvedTheme:'light'});"
@@ -49,6 +49,21 @@ try{
   await page.getByRole('combobox',{name:'تصفية حسب فني التركيب'}).selectOption('none');
   await page.getByText('CI-INVOICE-001',{exact:true}).filter({visible:true}).waitFor();
   assert.ok(await page.locator('body').evaluate(el=>el.scrollWidth<=innerWidth+1),'page must not overflow viewport');
+  if(width===1440){
+   for(const [choice,title] of [['طابعة عادية','فاتورة'],['طابعة حرارية','إيصال']]){
+    await page.getByTitle('طباعة الفاتورة').filter({visible:true}).click();
+    const popupPromise=page.waitForEvent('popup');
+    await page.getByRole('button',{name:new RegExp(choice)}).click();
+    const popup=await popupPromise;
+    await popup.getByRole('button',{name:/طباعة/}).waitFor();
+    assert.equal(await popup.locator('html').getAttribute('dir'),'rtl');
+    assert.match(await popup.title(),new RegExp(title+' CI-INVOICE-001'));
+    await popup.getByText('شركة اختبار & خدمات',{exact:true}).first().waitFor();
+    await popup.getByText('Rp250',{exact:true}).last().waitFor();
+    await popup.getByRole('button',{name:/إغلاق/}).waitFor();
+    await popup.close();
+   }
+  }
   await page.goto(base+'/?state=empty');
   await page.getByText(ar.common.noData,{exact:true}).filter({visible:true}).waitFor();
   await page.goto(base+'/?state=loading');
