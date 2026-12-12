@@ -187,8 +187,12 @@ export default function PPPoESessionsPage() {
       params.set('mode', 'active');
       params.set('type', 'pppoe');
       if (routerFilter) params.set('routerId', routerFilter);
-      if (searchFilter) params.set('username', searchFilter);
+      if (searchFilter) params.set('search', searchFilter);
       const res = await fetch(buildUrl(`/api/sessions/export?${params}`), { credentials: 'include' });
+      if (!res.ok || !res.headers.get('content-type')?.includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || 'تعذر تصدير سجلات المحاسبة.');
+      }
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
