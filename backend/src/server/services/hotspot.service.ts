@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { mapVoucherListRow } from '@/lib/voucher-list-row';
 import { normalizeVoucherCreationMode } from '@/lib/voucher-creation-mode';
 import 'server-only'
@@ -55,7 +56,7 @@ function generateVoucherCode(length: number, prefix = '', codeType = 'alpha-uppe
   const randomLength = Math.max(1, length - prefix.length);
   let code = prefix;
   for (let i = 0; i < randomLength; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
+    code += chars.charAt(randomInt(chars.length));
   }
   return code;
 }
@@ -64,7 +65,7 @@ function generatePassword(length: number, codeType = 'alpha-upper'): string {
   const chars = CODE_TYPES[codeType]?.chars ?? CODE_TYPES['alpha-upper'].chars;
   let password = '';
   for (let i = 0; i < length; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length));
+    password += chars.charAt(randomInt(chars.length));
   }
   return password;
 }

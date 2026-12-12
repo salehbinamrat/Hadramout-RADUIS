@@ -2,6 +2,7 @@
 import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nowWIB } from "@/lib/timezone";
+import { radiusVoucherPassword } from '@/lib/hotspot-auth-mode';
 
 /**
  * RADIUS Authorize Hook
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
 
     const voucher = await prisma.hotspotVoucher.findUnique({
       where: { code: username },
-      include: { profile: true },
+      include: { profile: true, router: {select:{authMode:true,isActive:true,nasname:true}} },
     });
 
     // If not a voucher, check if it's a PPPoE user
@@ -123,7 +124,11 @@ export async function POST(request: NextRequest) {
       }, { status: 200 });
     }
 
-    const now = nowWIB();
+    const now = new Date();
+    const rejectVoucher=(reason:string)=>NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':reason});
+    if(voucher.routerId && (!voucher.router || !voucher.router.isActive || voucher.router.authMode!=='radius' || body.nasIp!==voucher.router.nasname))return rejectVoucher('الكرت غير مصرح له على هذه الشبكة');
+    try{radiusVoucherPassword(voucher);}catch{return rejectVoucher('بيانات الكرت غير صالحة');}
+    if(!['WAITING','ACTIVE'].includes(voucher.status))return rejectVoucher('الكرت غير متاح');
 
     // Check 1: Voucher status is EXPIRED
     if (voucher.status === 'EXPIRED') {
@@ -205,14 +210,11 @@ export async function POST(request: NextRequest) {
       : new NextResponse(null, { status: 204 });
 
   } catch (error: any) {
-    console.error("[AUTHORIZE] Error:", error);
+    console.error('[AUTHORIZE] Policy verification failed');
     
-    // On error, allow FreeRADIUS to proceed to SQL/radcheck lookup.
-    // Do NOT set Cleartext-Password here — hotspot voucher passwords are stored
-    // in radcheck (via hotspot-sync), and PPPoE user passwords are in radcheck too.
-    // Setting username as Cleartext-Password would break PPPoE auth when username ≠ password.
-    // HTTP 204: let FreeRADIUS proceed to SQL/radcheck auth normally.
-    return new NextResponse(null, { status: 204 });
+    // Application failure must never deliberately authorize a SQL fallback.
+    return NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':'تعذر التحقق من صلاحية الحساب'});
+
   }
 }
 

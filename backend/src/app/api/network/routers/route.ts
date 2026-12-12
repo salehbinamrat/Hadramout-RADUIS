@@ -130,6 +130,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, ipAddress, nasIpAddress, username, password, port, secret, latitude, longitude, vpnClientId, type, authMode } = body;
 
+    if(authMode!==undefined&&authMode!=='local'&&authMode!=='radius')return NextResponse.json({error:'وضع المصادقة غير صالح'},{status:400});
     // Basic validation
     if (!name || !ipAddress) {
       return NextResponse.json(
@@ -273,6 +274,7 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const { id, name, type, authMode, ipAddress, nasIpAddress, nasname: nasnameFromBody, username, password, port, secret, isActive, latitude, longitude, vpnClientId } = body;
 
+    if(authMode!==undefined&&authMode!=='local'&&authMode!=='radius')return NextResponse.json({error:'وضع المصادقة غير صالح'},{status:400});
     if (!id) {
       return NextResponse.json({ error: 'Router ID is required' }, { status: 400 });
     }
