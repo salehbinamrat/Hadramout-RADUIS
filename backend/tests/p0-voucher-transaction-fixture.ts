@@ -73,6 +73,38 @@ async function main(){
      assert.equal(res.status,200);return res.json();
    };
    assert.equal(remaining(await finalHook()),BigInt(15)*GiB);
+   // A historical PPPoE collision or foreign NAS ledger must be held,
+   // not silently authenticated, reassigned, or removed.
+   await db.pppoeUser.create({data:{id:'ci-p0-identity-conflict',username:codes[5],name:'fixture',phone:'fixture',password:'fixture-ppp'}});
+   try{
+     assert.match((await hook(codes[5]))['reply:Reply-Message'],/PPPoE/);
+     assert.equal((await finalHook())['control:Auth-Type'],'Reject');
+     assert.equal(await db.pppoeUser.count({where:{id:'ci-p0-identity-conflict'}}),1);
+   }finally{await db.pppoeUser.deleteMany({where:{id:'ci-p0-identity-conflict'}});}
+   await db.radacct.create({data:{...acct('ci-p0-foreign-ledger',GiB,0n,1),nasipaddress:'192.0.2.41'}});
+   try{
+     assert.match((await hook(codes[5]))['reply:Reply-Message'],/الراوتر المخصص/);
+     assert.equal((await finalHook())['control:Auth-Type'],'Reject');
+     assert.equal(await db.radacct.count({where:{acctuniqueid:'ci-p0-foreign-ledger'}}),1);
+   }finally{await db.radacct.deleteMany({where:{acctuniqueid:'ci-p0-foreign-ledger'}});}
+   await db.hotspotVoucher.update({where:{code:codes[5]},data:{firstLoginAt:null,expiresAt:null}});
+   assert.match((await hook(codes[5]))['reply:Reply-Message'],/تفعيل/);
+   assert.equal((await finalHook())['control:Auth-Type'],'Reject');
+   await db.hotspotVoucher.update({where:{code:codes[5]},data:{firstLoginAt:activated,expiresAt:new Date(activated.getTime()+30*86400000)}});
+   assert.equal(remaining(await finalHook()),15n*GiB);
+   const latePost=async(username:string)=>{
+     const res=await fetch('http://127.0.0.1:3001/api/radius/post-auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username,reply:'Access-Accept',nasIp:'192.0.2.42',packetSource:'192.0.2.42'}),signal:AbortSignal.timeout(15000)});
+     return res;
+   };
+   const unknown=await latePost('ci-p0-removed-identity');assert.equal(unknown.status,200);assert.equal((await unknown.json())['control:Auth-Type'],'Reject');
+   await db.pppoeUser.create({data:{id:'ci-p0-final-ppp',username:'ci-p0-final-ppp',name:'fixture',phone:'fixture',password:'fixture-ppp',status:'active'}});
+   try{
+     assert.equal((await latePost('ci-p0-final-ppp')).status,204);
+     await db.pppoeUser.update({where:{id:'ci-p0-final-ppp'},data:{status:'blocked'}});
+     const denied=await latePost('ci-p0-final-ppp');assert.equal(denied.status,200);assert.equal((await denied.json())['control:Auth-Type'],'Reject');
+   }finally{await db.pppoeUser.deleteMany({where:{id:'ci-p0-final-ppp'}});}
+   console.log('PASS: historical identity collision, foreign ledger, inconsistent activation and deleted/blocked post-auth refusal; preserved PPPoE pass-through.');
+
    // Negative counter concealed by a still-positive aggregate must fail closed.
    await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctoutputoctets:-BigInt(1)}});
    assert.match((await hook(codes[5]))['reply:Reply-Message'],/عدادات/);

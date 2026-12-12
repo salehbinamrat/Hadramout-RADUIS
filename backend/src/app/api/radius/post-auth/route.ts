@@ -29,20 +29,22 @@ export async function POST(request: NextRequest) {
       return new NextResponse(null, { status: 204 });
     }
 
+    if(typeof username!=='string'||!username)return NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':'بيانات المصادقة غير صالحة'});
     let voucher = await prisma.hotspotVoucher.findUnique({
       where: { code: username },
       include: { profile: true },
     });
 
-    // If voucher not found in hotspotVoucher table, it might be:
-    // - A PPPoE user (handled by SQL module, no REST action needed)
-    // - A legacy/test voucher in radcheck only
-    // HTTP 204: no attributes to set, let FreeRADIUS continue normally
+    const deny=(message:string)=>NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':message});
+    // Account may have been removed between authorize and post-auth. Unknown
+    // SQL-only credentials must never turn a deleted central card into a pass-through.
     if (!voucher) {
+      const pppoe=await prisma.pppoeUser.findUnique({where:{username},select:{status:true}});
+      if(!pppoe)return deny('الحساب غير مسجل في النظام');
+      if(['blocked','stop','suspended'].includes(pppoe.status.toLowerCase()))return deny('الحساب موقوف');
+      // Preserve existing isolation/billing behavior for recognized PPPoE.
       return new NextResponse(null, { status: 204 });
     }
-
-    const deny=(message:string)=>NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':message});
     if(typeof nasIp!=='string'||!nasIp||packetSource!==nasIp)return deny('تعذر إثبات هوية الشبكة');
     const targets=await prisma.router.findMany({where:{nasname:nasIp},select:{id:true,authMode:true,isActive:true}});
     if(targets.length!==1||targets[0].authMode!=='radius'||!targets[0].isActive||(voucher.routerId&&voucher.routerId!==targets[0].id))return deny('الشبكة غير مصرح لها');

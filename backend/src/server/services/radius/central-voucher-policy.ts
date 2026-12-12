@@ -14,6 +14,14 @@ export async function readCentralVoucherPolicy(tx:Prisma.TransactionClient,usern
     if(typeof body.nasIp!=='string'||!body.nasIp||body.packetSource!==body.nasIp)return rejectVoucher('تعذر إثبات هوية الشبكة');
     const targets=await tx.router.findMany({where:{nasname:body.nasIp},select:{id:true,authMode:true,isActive:true}});
     if(targets.length!==1||!targets[0].isActive||targets[0].authMode!=='radius'||(voucher.routerId&&voucher.routerId!==targets[0].id))return rejectVoucher('الكرت غير مصرح له على هذه الشبكة');
+    // Never let the same username represent two service types. Historical
+    // collisions require reconciliation, not silent reassignment or deletion.
+    if(await tx.pppoeUser.count({where:{username:voucher.code}}))return rejectVoucher('هوية الكرت تتعارض مع حساب PPPoE');
+    if((voucher.status==='WAITING'&&(voucher.firstLoginAt!==null||voucher.expiresAt!==null))||
+       (voucher.status==='ACTIVE'&&(voucher.firstLoginAt===null||voucher.expiresAt===null)))return rejectVoucher('سجل تفعيل الكرت غير متسق');
+    // Assigned cards cannot safely treat foreign historical counters as
+    // current usage or silently ignore them. Preserve and hold for review.
+    if(voucher.routerId&&await tx.radacct.count({where:{username:voucher.code,nasipaddress:{not:body.nasIp}}}))return rejectVoucher('سجل محاسبة الكرت يتعارض مع الراوتر المخصص');
     try{radiusVoucherPassword(voucher);}catch{return rejectVoucher('بيانات الكرت غير صالحة');}
     if(voucher.status==='EXPIRED')return rejectVoucher('صلاحية الكرت منتهية');
     if(!['WAITING','ACTIVE'].includes(voucher.status)||!voucher.profile.isActive)return rejectVoucher('الكرت غير متاح');
