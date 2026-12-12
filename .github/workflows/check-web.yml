@@ -33,6 +33,8 @@ jobs:
         run: node --test frontend/scripts/collector-settlements.test.mjs
       - name: Test isolated VM SSH readiness before starting the VM
         run: bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
+      - name: Test safe build diagnostic classification before VM execution
+        run: bash frontend/vps-install/safe-update/lab-build-diagnostics.sh self-test
       - name: Validate read-only host readiness checks
         run: bash frontend/vps-install/safe-update/host-readiness-test.sh
   debian-update-lab:
