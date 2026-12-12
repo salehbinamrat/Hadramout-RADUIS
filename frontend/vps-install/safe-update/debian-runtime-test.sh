@@ -175,6 +175,7 @@ done
 [ "$accepted" = true ] || { cat "$DIR/radius-check.log" "$DIR/radius.log";exit 1; }
 result=$(timeout 5 radtest -t pap hadramout_ci incorrect-fixture-password 127.0.0.1 0 testing123 2>&1 || true)
 grep -Eq '^[[:space:]]*Received Access-Reject Id [0-9]+' <<<"$result"
+node "$ROOT/backend/tests/session-export-runtime-fixture.mjs" "$origin"
 node "$ROOT/backend/tests/voucher-list-runtime-fixture.mjs" "$origin"
 (cd "$ROOT/backend" && pnpm exec tsx tests/p0-voucher-transaction-fixture.ts)
 (cd "$ROOT/backend" && pnpm exec tsx tests/p0-radius-packet-fixture.ts)

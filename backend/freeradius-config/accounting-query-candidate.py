@@ -58,13 +58,32 @@ def rewrite_section(section, kind):
         raise ValueError(f"expected one reviewed {kind} UPDATE, got {changed}")
     return result
 
+def rewrite_reboot(accounting):
+    # The packaged Accounting-Off references this same Accounting-On query.
+    # Never close a session whose last update is newer than the NAS event.
+    # Preserve an already reported larger session time.
+    m = re.search(r'(?m)^\t\taccounting-on\s*\{', accounting)
+    if not m:
+        raise ValueError("missing NAS event block")
+    close = re.search(r'(?m)^\t\t\}', accounting[m.end():])
+    if not close:
+        raise ValueError("missing NAS event close")
+    end = m.end()+close.end()
+    section = accounting[m.start():end]
+    expr = r"'" + re.escape(EPOCH) + r"'\s*\\\s*-\s*UNIX_TIMESTAMP\(acctstarttime\)"
+    section = once(r"(\bacctsessiontime\s*=\s*)("+expr+r")",
+                   lambda x: x[1]+f"GREATEST(COALESCE(acctsessiontime, 0), GREATEST(0, {x[2]}))", section)
+    section = once(r"(\bAND acctstarttime <= )"+re.escape(EVENT),
+                   lambda x: x[0]+" \\\n\t\t\t\tAND (acctupdatetime IS NULL OR acctupdatetime <= "+EVENT+")", section)
+    return accounting[:m.start()]+section+accounting[end:]
+
 def rewrite(source):
     # Work exclusively in the accounting block, preserve all other SQL.
     start = re.search(r"(?m)^accounting\s*\{", source)
     end = re.search(r"(?m)^post-auth\s*\{", source)
     if not start or not end or end.start() <= start.start():
         raise ValueError("unknown accounting block")
-    accounting = source[start.start():end.start()]
+    accounting = rewrite_reboot(source[start.start():end.start()])
     sections = list(re.finditer(r"(?m)^\t\t(start|interim-update|stop)\s*\{", accounting))
     if [m[1] for m in sections] != ["start","interim-update","stop"]:
         raise ValueError("unknown accounting event sections")
