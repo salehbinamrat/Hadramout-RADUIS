@@ -68,7 +68,26 @@ async function main(){
      assert.equal(await db.radacct.count({where:{acctuniqueid:'hs-ci-p0-legacy'}}),1);
    }finally{await db.radacct.deleteMany({where:{acctuniqueid:'hs-ci-p0-legacy'}});}
    assert.equal(remaining(await hook(codes[5])),BigInt(15)*GiB);
+   const finalHook=async()=>{
+     const res=await fetch('http://127.0.0.1:3001/api/radius/post-auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:codes[5],reply:'Access-Accept',nasIp:'192.0.2.42',packetSource:'192.0.2.42'}),signal:AbortSignal.timeout(15000)});
+     assert.equal(res.status,200);return res.json();
+   };
+   assert.equal(remaining(await finalHook()),BigInt(15)*GiB);
+   // Negative counter concealed by a still-positive aggregate must fail closed.
+   await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctoutputoctets:-BigInt(1)}});
+   assert.match((await hook(codes[5]))['reply:Reply-Message'],/عدادات/);
+   assert.equal((await finalHook())['control:Auth-Type'],'Reject');
+   await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctoutputoctets:GiB,acctstoptime:null}});
+   assert.match((await hook(codes[5]))['reply:Reply-Message'],/الجلسات/);
+   assert.equal((await finalHook())['control:Auth-Type'],'Reject');
+   await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctstoptime:now,acctoutputoctets:BigInt(13)*GiB}});
+   const small=await finalHook();assert.equal(remaining(small),BigInt(3)*GiB);
+   assert.equal(small['reply:Mikrotik-Total-Limit-Gigawords'].value[0],'0');
+   // Simulate quota consumed after an earlier successful authorize decision.
+   assert.equal(remaining(await hook(codes[5])),BigInt(3)*GiB);
    await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctoutputoctets:BigInt(16)*GiB}});
+   assert.equal((await finalHook())['control:Auth-Type'],'Reject');
+   console.log('PASS: post-auth rechecks actual MariaDB ledger, negative-row refusal, open session cap and exact zero high word.');
    assert.equal((await hook(codes[5]))['control:Auth-Type'],'Reject');
    console.log('PASS: actual backend + MariaDB cumulative 25 GiB quota, assigned NAS refusal, remaining 15 GiB and exhausted voucher refusal. No RouterOS packet assertion.');
  }finally{

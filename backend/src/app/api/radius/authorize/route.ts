@@ -2,8 +2,7 @@
 import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nowWIB } from "@/lib/timezone";
-import { radiusVoucherPassword } from '@/lib/hotspot-auth-mode';
-import { evaluateVoucherPolicy } from '@/lib/hotspot-voucher-policy';
+import { readCentralVoucherPolicy } from '@/server/services/radius/central-voucher-policy';
 
 /**
  * RADIUS Authorize Hook
@@ -124,44 +123,8 @@ export async function POST(request: NextRequest) {
       }, { status: 200 });
     }
 
-    const now = new Date();
-    const rejectVoucher=(reason:string)=>NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':reason});
-    // Central cards may authenticate only on a uniquely identified registered RADIUS NAS.
-    // Packet-source binding at the actual FreeRADIUS policy is a separate mandatory gate.
-    if(typeof body.nasIp!=='string'||!body.nasIp||body.packetSource!==body.nasIp)return rejectVoucher('تعذر إثبات هوية الشبكة');
-    const targets=await prisma.router.findMany({where:{nasname:body.nasIp},select:{id:true,authMode:true,isActive:true}});
-    if(targets.length!==1||!targets[0].isActive||targets[0].authMode!=='radius'||(voucher.routerId&&voucher.routerId!==targets[0].id))return rejectVoucher('الكرت غير مصرح له على هذه الشبكة');
-    try{radiusVoucherPassword(voucher);}catch{return rejectVoucher('بيانات الكرت غير صالحة');}
-    if(voucher.status==='EXPIRED')return rejectVoucher('صلاحية الكرت منتهية');
-    if(!['WAITING','ACTIVE'].includes(voucher.status)||!voucher.profile.isActive)return rejectVoucher('الكرت غير متاح');
-    // Verify the SQL credential row agrees with the central record. Never set
-    // Cleartext-Password in the REST response, and never hide duplicates.
-    const checks=await prisma.radcheck.findMany({where:{username:voucher.code,attribute:'Cleartext-Password'},select:{value:true,nas_identifier:true,op:true}});
-    if(checks.length!==1||checks[0].nas_identifier!==null||checks[0].op!==':='||checks[0].value!==radiusVoucherPassword(voucher))return rejectVoucher('بيانات المصادقة غير مؤكدة');
-    // Historical synthetic rows can overlap real sessions. Do not count them,
-    // delete them, or silently grant a fresh balance. Require reconciliation.
-    const synthetic=await prisma.radacct.count({where:{username:voucher.code,OR:[{acctsessionid:{startsWith:'hs-sync-'}},{acctuniqueid:{startsWith:'hs-'}}]}});
-    if(synthetic)return rejectVoucher('سجل المحاسبة يحتاج إلى تسوية قبل السماح بالاتصال');
-    const accounting=await prisma.radacct.aggregate({where:{username:voucher.code},_sum:{acctinputoctets:true,acctoutputoctets:true,acctsessiontime:true},_count:{_all:true,acctinputoctets:true,acctoutputoctets:true,acctsessiontime:true}});
-    const count=accounting._count._all;
-    if((voucher.status==='WAITING'&&count>0)||(voucher.status==='ACTIVE'&&count===0))return rejectVoucher('سجل استخدام الكرت غير مؤكد');
-    if(voucher.profile.usageQuota!==null&&(accounting._count.acctinputoctets!==count||accounting._count.acctoutputoctets!==count))return rejectVoucher('تعذر التحقق من استهلاك البيانات');
-    if(voucher.profile.usageDuration!==null&&accounting._count.acctsessiontime!==count)return rejectVoucher('تعذر التحقق من وقت الاستخدام');
-    const policy=evaluateVoucherPolicy({validityValue:voucher.profile.validityValue,validityUnit:voucher.profile.validityUnit,usageQuota:voucher.profile.usageQuota,usageDuration:voucher.profile.usageDuration,usageDurationUnit:voucher.profile.usageDurationUnit,firstLoginAt:voucher.firstLoginAt,expiresAt:voucher.expiresAt,now,consumedInputBytes:accounting._sum.acctinputoctets??BigInt(0),consumedOutputBytes:accounting._sum.acctoutputoctets??BigInt(0),consumedSessionSeconds:BigInt(accounting._sum.acctsessiontime??0),sharedUsers:voucher.profile.sharedUsers});
-    if(!policy.allowed){
-      const reasons={'validity-expired':'صلاحية الكرت منتهية','quota-exhausted':'رصيد البيانات منتهٍ','usage-exhausted':'وقت الاستخدام منتهٍ'};
-      return rejectVoucher(reasons[policy.reason!]||'الكرت غير متاح');
-    }
-    // Preliminary central policy: final FreeRADIUS attribute precedence,
-    // actual packet-source proof, accounting reservations and active session
-    // enforcement are still mandatory acceptance gates for this draft.
-    // Explicit rlm_rest replacement operators avoid a stale SQL reply winning.
-    const attribute=(value:string)=>({op:':=',do_xlat:false,value:[value]});
-    const response:Record<string,ReturnType<typeof attribute>>={};
-    for(const [key,value] of Object.entries(policy.replies))response['reply:'+key]=attribute(value);
-    if(voucher.profile.speed.trim())response['reply:Mikrotik-Rate-Limit']=attribute(voucher.profile.speed);
-    response['reply:Acct-Interim-Interval']=attribute('60');
-    return NextResponse.json(response);
+    const decision=await prisma.$transaction(tx=>readCentralVoucherPolicy(tx,username!,body),{isolationLevel:'RepeatableRead'});
+    return NextResponse.json(decision.attributes);
 
   } catch (error: any) {
     console.error('[AUTHORIZE] Policy verification failed');

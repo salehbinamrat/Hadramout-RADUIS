@@ -39,6 +39,19 @@ async function main(){
      assert.equal(v.status,'ACTIVE');assert.ok(v.firstLoginAt&&v.expiresAt);
      assert.equal(v.expiresAt!.getTime()-v.firstLoginAt!.getTime(),30*86400000);
    }
+   // An actual RADIUS reply must replace the originally provisioned high word
+   // after the central balance drops below 4 GiB, not only in HTTP JSON.
+   const GiB=BigInt(1073741824),acctId='ci-p0-packet-ledger';
+   const activation=await db.hotspotVoucher.findUniqueOrThrow({where:{code:codes[0]}});
+   await db.radacct.create({data:{username:codes[0],acctsessionid:acctId,acctuniqueid:acctId,nasipaddress:'127.0.0.1',acctstarttime:activation.firstLoginAt,acctstoptime:new Date(),acctsessiontime:10,acctinputoctets:BigInt(22)*GiB,acctoutputoctets:BigInt(0),calledstationid:'',callingstationid:'ci-device',acctterminatecause:'User-Request',framedipaddress:'192.0.2.55'}});
+   const reduced=packet(codes[0],'pap',password,'Accept');
+   assert.match(reduced,/Mikrotik-Total-Limit\s*=\s*3221225472\b/);
+   assert.match(reduced,/Mikrotik-Total-Limit-Gigawords\s*=\s*0\b/);
+   await db.radacct.update({where:{acctuniqueid:acctId},data:{acctstoptime:null}});
+   packet(codes[0],'pap',password,'Reject');
+   await db.radacct.update({where:{acctuniqueid:acctId},data:{acctstoptime:new Date(),acctinputoctets:BigInt(25)*GiB}});
+   packet(codes[0],'pap',password,'Reject');
+   console.log('PASS: real RADIUS reconnect low quota high-word reset, observed open session cap and quota exhaustion.');
    pm2('stop');stopped=true;
    packet(codes[2],'pap',password,'Reject');
    assert.equal((await db.hotspotVoucher.findUniqueOrThrow({where:{code:codes[2]}})).firstLoginAt,null);
@@ -46,6 +59,7 @@ async function main(){
    console.log('PASS: actual shipped FreeRADIUS SQL + REST packet policy: PAP/CHAP, wrong NAS/password rejection, exact 25 GiB limit, activation, backend-outage refusal.');
  }finally{
    if(stopped)pm2('restart');
+   await db.radacct.deleteMany({where:{acctuniqueid:'ci-p0-packet-ledger'}});
    await db.radgroupreply.deleteMany({where:{groupname:{in:codes.map(c=>hotspotVoucherGroup(profileId,c))}}});
    await db.radusergroup.deleteMany({where:{username:{in:codes}}});
    await db.radcheck.deleteMany({where:{username:{in:codes}}});

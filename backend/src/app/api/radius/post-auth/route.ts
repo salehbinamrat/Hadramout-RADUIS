@@ -2,6 +2,7 @@
 import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nanoid } from "nanoid";
+import { readCentralVoucherPolicy } from "@/server/services/radius/central-voucher-policy";
 
 
 /**
@@ -28,7 +29,7 @@ export async function POST(request: NextRequest) {
       return new NextResponse(null, { status: 204 });
     }
 
-    const voucher = await prisma.hotspotVoucher.findUnique({
+    let voucher = await prisma.hotspotVoucher.findUnique({
       where: { code: username },
       include: { profile: true },
     });
@@ -52,8 +53,8 @@ export async function POST(request: NextRequest) {
     // Check if voucher is already expired (compare in same timezone)
     if (voucher.expiresAt && now >= voucher.expiresAt) {
       // Mark as expired and reject
-      await prisma.hotspotVoucher.update({
-        where: { id: voucher.id },
+      await prisma.hotspotVoucher.updateMany({
+        where: { id: voucher.id, status: "ACTIVE", expiresAt: { lte: now } },
         data: { status: "EXPIRED" },
       });
 
@@ -66,6 +67,12 @@ export async function POST(request: NextRequest) {
         { status: 200 },
       );
     }
+
+    // Re-read all central policy inputs after the password check. The earlier
+    // authorize reply is not sufficient when quota, NAS or status changed.
+    const decision=await prisma.$transaction(tx=>readCentralVoucherPolicy(tx,username,{nasIp,packetSource}),{isolationLevel:'RepeatableRead'});
+    if(!decision.allowed)return NextResponse.json(decision.attributes);
+    voucher=decision.voucher;
 
     // First login: set firstLoginAt and calculate expiresAt
     // Never overwrite an existing absolute expiry or reactivate an expired card.
@@ -185,11 +192,11 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      return new NextResponse(null, { status: 204 });
+      return NextResponse.json(decision.attributes);
     }
 
-    // Subsequent logins: just verify not expired
-    return new NextResponse(null, { status: 204 });
+    // Return the newly checked remaining attributes, not the earlier snapshot.
+    return NextResponse.json(decision.attributes);
   } catch (error: any) {
     console.error('RADIUS post-auth verification failed');
     return NextResponse.json({error:'تعذر تثبيت تفعيل الحساب'},{status:503});
