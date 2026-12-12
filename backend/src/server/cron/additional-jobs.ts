@@ -5,6 +5,7 @@
  */
 import { prisma } from '@/server/db/client';
 import { nowWIB } from '@/lib/timezone';
+import { enforceCentralHotspotLimits } from '@/server/services/radius/central-hotspot-disconnect.service';
 import { listPppActive } from '@/server/services/mikrotik/ppp-secret.service';
 import { listPppActiveDetailed, parseUptime, type MikrotikActiveSession } from '@/server/services/mikrotik/active-sessions.service';
 import { fetchAllVoucherStatusesFromMikrotik } from '@/server/services/mikrotik/hotspot-voucher.service';
@@ -53,6 +54,11 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
       },
       data: { status: 'EXPIRED' },
     });
+
+    // Enforce central expiry/quota against the actual registered NAS; never
+    // fabricate a central Accounting-Stop. Local legacy path remains separate.
+    try {const enforcement=await enforceCentralHotspotLimits();errors.push(...enforcement.errors);}
+    catch {errors.push('Central Hotspot limit enforcement not confirmed');}
 
     // 3a. Close only explicit Local synthetic entries for expired vouchers.
     // Central sessions are not marked disconnected until confirmed by the NAS.
@@ -450,53 +456,24 @@ export async function runSessionMonitor(): Promise<{ suspicious: number; stale: 
         });
         orphanedSessions.push(...orphanDb.map(s => ({ radacctid: s.radacctid, username: s.username })));
 
-        // Auto-close orphaned sessions
-        for (let i = 0; i < orphanedSessions.length; i += 50) {
-          const batch = orphanedSessions.slice(i, i + 50);
-          try {
-            await prisma.radacct.updateMany({
-              where: { radacctid: { in: batch.map(b => b.radacctid.toString()) as any } },
-              data: {
-                acctstoptime: now,
-                acctupdatetime: now,
-                acctterminatecause: 'Orphaned-Session-Cleanup',
-              },
-            });
-          } catch (err: any) {
-            errors.push(`Orphan auto-close error: ${err?.message || 'Unknown'}`);
-          }
-        }
+        // Unregistered may be a deleted central voucher. Report, never invent Stop.
+        errors.push('Unregistered open sessions require NAS verification.');
+
       }
     }
 
-    // Auto-close stale sessions (>30 days without stop)
-    if (staleSessions.length > 0) {
-      for (let i = 0; i < staleSessions.length; i += 50) {
-        const batch = staleSessions.slice(i, i + 50);
-        try {
-          await prisma.radacct.updateMany({
-            where: { radacctid: { in: batch.map(b => b.radacctid.toString()) as any } },
-            data: {
-              acctstoptime: now,
-              acctupdatetime: now,
-              acctterminatecause: 'Stale-Session-Cleanup',
-            },
-          });
-        } catch (err: any) {
-          errors.push(`Stale auto-close error: ${err?.message || 'Unknown'}`);
-        }
-      }
-    }
+    // Age alone is not evidence of a disconnected subscriber.
+    if(staleSessions.length)errors.push('Long-running sessions require NAS verification.');
 
     // Log summary
     if (suspiciousSessions.length > 0) {
       console.log(`[SESSION_MONITOR] ${suspiciousSessions.length} suspicious sessions (user isolated/suspended but still active)`);
     }
     if (staleSessions.length > 0) {
-      console.log(`[SESSION_MONITOR] ${staleSessions.length} stale sessions (>30 days) — auto-closed`);
+      console.log(`[SESSION_MONITOR] ${staleSessions.length} stale sessions (>30 days) — verification pending`);
     }
     if (orphanedSessions.length > 0) {
-      console.log(`[SESSION_MONITOR] ${orphanedSessions.length} orphaned sessions (not registered) — auto-closed`);
+      console.log(`[SESSION_MONITOR] ${orphanedSessions.length} orphaned sessions (not registered) — verification pending`);
     }
 
     return {
@@ -609,10 +586,10 @@ export async function runPppoeSessionSync(): Promise<{ synced: number; closed: n
       const isOnMikrotik = routerSucceeded && routerActive.has(session.username);
 
       if (!isRegistered) {
-        // Orphaned — username tidak terdaftar di pppoe_users maupun hotspot_vouchers
-        // Aman untuk close terlepas dari MikroTik API status
-        toCloseOrphaned.push(session.radacctid);
-      } else if (isHotspotVoucher && !isPppoeUser) {
+        // Unknown identity may be a deleted central card. Preserve accounting.
+        orphaned++;
+        errors.push('Unregistered open session requires verification.');
+      } else if (isHotspotVoucher) {
         // Hotspot voucher — skip stale-close entirely.
         // Hotspot vouchers use /ip/hotspot/active (not /ppp/active), so
         // checking PPP active would incorrectly mark them as stale.
