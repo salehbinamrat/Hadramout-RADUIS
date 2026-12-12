@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { canConfirmUpdate, validUpdatePanelStatus } from '../../frontend/src/lib/server-update-panel-status.ts';
+import { canConfirmUpdate, validUpdatePanelStatus, validUpdateOffer, installedUpdateCommit } from '../../frontend/src/lib/server-update-panel-status.ts';
 import { createHash } from 'node:crypto';
 import { parseServerApproval,verifyApprovalAsset,matchesApproval,verifyApprovedHistory,publicUpdateStatus,SERVER_REPOSITORY } from '../src/server/server-update-policy.ts';
 import { HADRAMOUT_REPO, isHadramoutOrigin, apkGithubBase, gitUpdateStatus, selectApkAsset } from '../src/server/update-source.ts';
@@ -217,4 +217,36 @@ test('update authorization rechecks active account and current role before reads
  assert.ok(route.includes("current?.role!=='SUPER_ADMIN'||current.isActive!==true"));
  assert.equal(route.split('const denied=await authorize();if(denied)return denied;').length-1,2);
  assert.ok(route.indexOf('const denied=await authorize();if(denied)return denied;',route.indexOf('export async function POST'))<route.indexOf('execFileSync(REQUEST_COMMAND,args'));
+});
+
+
+test('current-host release qualification must match installed Node version and isolate source failure stages',()=>{
+ const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
+ const setup=read('../../frontend/vps-install/safe-update/debian-vm-service-guest.sh');
+ const report=read('../../frontend/scripts/verify-release-candidate-evidence.mjs');
+ const server=read('../src/server/server-update.ts');
+ const diagnostic=read('../../frontend/vps-install/safe-update/host-readiness.sh');
+ assert.ok(setup.includes('version=v22.24.0'));
+ assert.ok(report.includes("assert.equal(v.nodeVersion,'v22.24.0')"));
+ for(const stage of ['local','origin','fetch','main','approval','history'])assert.ok(server.includes(stage));
+ assert.ok(server.includes('return unavailable(reasons[failureStage])'));
+ assert.ok(diagnostic.includes('APP_NODE_VERSION')&&diagnostic.includes('APP_PNPM_VERSION'));
+});
+
+
+test('UP20 refuses unknown installation and keeps historical completion separate',()=>{
+ const local='a'.repeat(40),target='b'.repeat(40),older='c'.repeat(40),digest='d'.repeat(64);
+ const done={phase:'done',step:'complete',targetCommit:older,newCommit:older};
+ assert.equal(installedUpdateCommit(local,done),local);
+ assert.equal(installedUpdateCommit(undefined,done),older);
+ const offer={ready:true,hasUpdate:true,localCommit:local,remoteCommit:target,mainCommit:target,approval:{commit:target,archiveSha256:digest},commits:[]};
+ assert.equal(validUpdateOffer(offer),true);
+ assert.equal(validUpdateOffer({...offer,localCommit:'unknown'}),false);
+ assert.equal(validUpdateOffer({...offer,mainCommit:'unknown'}),false);
+ const input={fresh:true,phase:'idle',checking:false,pending:false,ready:true,hasUpdate:true,target,installed:local};
+ assert.equal(canConfirmUpdate(input),true);
+ assert.equal(canConfirmUpdate({...input,installed:'unknown'}),false);
+ assert.equal(canConfirmUpdate({...input,installed:undefined}),false);
+ assert.equal(validUpdatePanelStatus({...done,startedAt:-1}),false);
+ assert.equal(validUpdatePanelStatus({phase:'idle',targetCommit:target}),false);
 });

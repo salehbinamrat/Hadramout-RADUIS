@@ -81,6 +81,15 @@ try{
  status={phase:'idle'};offer={...offer,approval:{commit:b,archiveSha256:'invalid'}};
  await button('التحقق من التحديثات').click();await visible('تعذر التحقق من الإصدار المعتمد');
  await enabled('تحديث الآن',false);assert.equal(posts,1);
+ // A historical completion must not replace an independently verified installed revision.
+ status={phase:'done',step:'complete',targetCommit:b,newCommit:b};
+ const c='c'.repeat(40);offer={...offer,localCommit:a,remoteCommit:c,mainCommit:c,approval:{commit:c,archiveSha256:digest}};
+ await page.reload();await visible('آخر تحديث مسجل يختلف');await visible('سجل تحديث سابق');await enabled('تحديث الآن',true);
+ assert.equal(await page.getByText('اكتمل التحديث وفحص الصحة',{exact:true}).count(),0);
+ await page.getByText('بصمات الإصدار المعتمد',{exact:true}).click();await visible(c);await visible(digest);
+ // Unknown installed identity is never actionable.
+ status={phase:'idle'};offer={...offer,localCommit:'unknown'};
+ await button('التحقق من التحديثات').click();await visible('تعذر التحقق من الإصدار المعتمد');await enabled('تحديث الآن',false);assert.equal(posts,1);
  assert.deepEqual(errors,[]);
  console.log('PASS: actual Chromium panel: cancel, connection loss, ambiguous POST, reload, invalid completion, confirmed completion, rollback and malformed offer.');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

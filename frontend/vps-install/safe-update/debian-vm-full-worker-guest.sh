@@ -14,6 +14,12 @@ user=labapp
 baseline=6a8104a611262669222a7cf8bb647d1cf0716038
 target=44e86965c5b95971086913b28f897bf9bc97226d
 expected_tree=29401699b6bbbc1706847c483779b676860a7196
+case "${1:-legacy}" in
+legacy) ;;
+current-host) baseline=c1c75d94aa2f25acd2f2414c9eb381040a3c5414;target=f60bb83f51360eeedb711c43bfbec4a3f885ae9f;expected_tree=59c680bb0d80b0909372ab9cafd7f1c4ec6d0531;;
+*) echo 'Invalid upgrade scenario passed to guest' >&2;exit 2;;
+esac
+echo "CHECK: guest scenario=${1:-legacy} baseline=$baseline target=$target"
 as_app(){ runuser -u "$user" -- env -i HOME=/home/labapp USER=labapp LOGNAME=labapp PATH=/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/bin LANG=C.UTF-8 GIT_TERMINAL_PROMPT=0 GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_ALLOW_PROTOCOL=https:file "$@"; }
 source "$lib/http-health.sh"
 [ ! -e "$private/swap.journal" ] && grep -q '"errorCode":"recovered"' "$state/status.json"
@@ -27,7 +33,12 @@ as_app git -C "$app" remote set-url origin https://github.com/salehbinamrat/Hadr
 as_app git -C "$app" fetch --quiet origin refs/heads/main:refs/remotes/origin/main
 as_app git -C "$app" merge-base --is-ancestor "$target" refs/remotes/origin/main
 # Run the actual diagnostic from the root-private transferred source before bootstrap.
-bash "$tool/host-readiness.sh"
+echo "CHECK: read-only host readiness for $baseline"
+if ! bash "$tool/host-readiness.sh";then
+  echo "Host readiness blocked bootstrap; no update requested." >&2
+  bash "$tool/lab-build-diagnostics.sh" report >&2 || true
+  exit 1
+fi
 echo "PASS: actual legacy installation host readiness check before bootstrap."
 digest=$(as_app git -C "$app" archive --format=tar "$target" | sha256sum | cut -d' ' -f1)
 [[ "$digest" =~ ^[a-f0-9]{64}$ ]]
@@ -108,6 +119,11 @@ systemctl reset-failed hadramout-update.service || true
 mariadb -uroot hadramout_vm -e "INSERT INTO radreply (username,attribute,op,value) VALUES ('ci_vm_card','Reply-Message','=','full-worker-fixture')"
 printf 'vm-shared-fixture\n' >/var/data/salfanet/uploads/ci-worker-marker.txt
 chown "$user:$user" /var/data/salfanet/uploads/ci-worker-marker.txt
+if [ "${1:-legacy}" = current-host ];then
+  verify_proxy_health "$baseline" http://127.0.0.1
+  echo 'PASS: exact current-host bootstrap and wrong-digest refusal; no valid terminal update requested. Continue through admin API only.'
+  exit 0
+fi
 /usr/local/sbin/hadramout-update-request "$target" "$digest"
 wait_terminal
 checkpoint=terminal-status

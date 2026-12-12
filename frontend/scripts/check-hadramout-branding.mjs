@@ -508,7 +508,12 @@ test('Arabic shared dialogs, pagination and error states retain display copy', (
   assert.ok(popup.includes('<ServerUpdatePanel'));
   assert.ok(system.includes('<ServerUpdatePanel'));
   assert.ok(panel.includes('targetCommit:confirmed.commit,archiveSha256:confirmed.archiveSha256'));
-  assert.ok(panel.includes("status.phase==='done'?'اكتمل التحديث وفحص الصحة'"));
+  // UP20 separates historical completion from the verified installed revision.
+  assert.ok(panel.includes("status.phase==='done'?(completionConflict?'سجل تحديث سابق':'اكتمل التحديث وفحص الصحة')"));
+  assert.ok(panel.includes("status.phase==='done'&&!completionConflict"));
+  const browser = read('frontend/scripts/update-panel-browser.mjs');
+  assert.ok(browser.includes("await visible('سجل تحديث سابق')"));
+  assert.ok(browser.includes("await visible('اكتمل التحديث وفحص الصحة')"));
   assert.ok(!panel.includes('logTail'));
   assert.ok(!panel.includes('Prisma db push'));
 });

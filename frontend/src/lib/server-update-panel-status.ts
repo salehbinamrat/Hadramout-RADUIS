@@ -1,17 +1,19 @@
 export type UpdatePhase = 'idle' | 'running' | 'done' | 'error';
-export type UpdatePanelStatus = { phase: UpdatePhase; step?: string; stepLabel?: string; targetCommit?: string; newCommit?: string; error?: string };
+export type UpdatePanelStatus = { phase: UpdatePhase; step?: string; stepLabel?: string; targetCommit?: string; newCommit?: string; localCommit?: string; startedAt?: number; finishedAt?: number; error?: string };
 const sha = /^[a-f0-9]{40}$/;
 export function validUpdatePanelStatus(value: unknown): value is UpdatePanelStatus {
   if (!value || typeof value !== 'object') return false;
   const v = value as Record<string, unknown>;
-  if (v.phase === 'idle') return true;
+  if (v.phase === 'idle') return v.targetCommit === undefined && v.newCommit === undefined;
+  if (v.localCommit !== undefined && (typeof v.localCommit !== 'string' || !sha.test(v.localCommit))) return false;
+  for (const key of ['startedAt','finishedAt']) if (v[key] !== undefined && (!Number.isSafeInteger(v[key]) || Number(v[key]) < 0)) return false;
   for (const key of ['step','stepLabel','error']) if (v[key] !== undefined && typeof v[key] !== 'string') return false;
   if (!['running','done','error'].includes(String(v.phase)) || typeof v.targetCommit !== 'string' || !sha.test(v.targetCommit)) return false;
   return v.phase !== 'done' || (v.step === 'complete' && v.newCommit === v.targetCommit);
 }
 export function canConfirmUpdate(input: { fresh: boolean; phase?: UpdatePhase; checking: boolean; pending: boolean; ready?: boolean; hasUpdate?: boolean; target?: string; installed?: string }): boolean {
   return input.fresh && (input.phase === 'idle' || input.phase === 'done' || input.phase === 'error') && !input.checking && !input.pending && !!input.ready && !!input.hasUpdate &&
-    typeof input.target === 'string' && sha.test(input.target) && input.target !== input.installed;
+    typeof input.target === 'string' && sha.test(input.target) && typeof input.installed === 'string' && sha.test(input.installed) && input.target !== input.installed;
 }
 
 export function validUpdateOffer(value: unknown): boolean {
@@ -25,8 +27,17 @@ export function validUpdateOffer(value: unknown): boolean {
   }
   if (!v.commits.every(c => c && typeof c === 'object' && typeof c.hash === 'string' && typeof c.subject === 'string')) return false;
   if (!v.hasUpdate) return v.approval === null;
+  if (typeof v.localCommit !== 'string' || !sha.test(v.localCommit) || typeof v.mainCommit !== 'string' || !sha.test(v.mainCommit)) return false;
   if (!v.approval || typeof v.approval !== 'object') return false;
   const a = v.approval as Record<string, unknown>;
   return typeof a.commit === 'string' && sha.test(a.commit) && a.commit === v.remoteCommit &&
     a.commit !== v.localCommit && typeof a.archiveSha256 === 'string' && /^[a-f0-9]{64}$/.test(a.archiveSha256);
+}
+
+// A persisted completion is historical; a new verified offer is authoritative.
+export function installedUpdateCommit(offerLocal?: string, status?: UpdatePanelStatus | null): string | undefined {
+  if (typeof offerLocal === 'string' && sha.test(offerLocal)) return offerLocal;
+  if (status?.phase === 'done' && validUpdatePanelStatus(status)) return status.newCommit;
+  if (typeof status?.localCommit === 'string' && sha.test(status.localCommit)) return status.localCommit;
+  return undefined;
 }

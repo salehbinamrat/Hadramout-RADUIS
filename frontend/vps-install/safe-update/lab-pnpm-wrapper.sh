@@ -4,6 +4,8 @@ set -u
 real=/usr/local/bin/pnpm.lab-real
 if [ "$(/bin/hostname)" != hadramout-reboot-lab ] || [ "$(id -un)" != labapp ];then exit 2;fi
 if [ "${HADRAMOUT_LAB_PNPM_INNER:-}" = 1 ];then exec "$real" "$@";fi
+# Preserve the version probe contract; do not redirect its stdout into a build log.
+if [ "$#" = 1 ] && { [ "$1" = --version ] || [ "$1" = -v ]; };then exec "$real" "$@";fi
 export HADRAMOUT_LAB_PNPM_INNER=1
 umask 077
 dir=/home/labapp/.hadramout-build-diagnostics

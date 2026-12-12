@@ -1,187 +1,71 @@
-﻿import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/server/db/client';
-import { generateExcelBuffer, formatDateExport, formatBytes, formatDuration } from '@/lib/utils/export';
+import { generateExcelBuffer, formatDuration } from '@/lib/utils/export';
 import { requirePermission } from '@/server/middleware/api-auth';
 import { formatWIB } from '@/lib/timezone';
+import { parseSessionExport, resolveExportRouter, exactBytes, addBytes, sumBytes, displayBytes, parseRecordedBytes, parseRecordedDuration, SESSION_EXPORT_LIMIT } from '@/lib/session-export-policy';
 
-export async function GET(req: NextRequest) {
-  // Any signed-in admin could export before; now the same permission as the list.
-  const auth = await requirePermission('sessions.view');
-  if (!auth.authorized) {
-    return auth.response;
-  }
-
-  const { searchParams } = new URL(req.url);
-  const format = searchParams.get('format') || 'excel';
-  const _type = searchParams.get('type'); // pppoe or hotspot
-  const routerId = searchParams.get('routerId');
-  const username = searchParams.get('username');
-  const startDate = searchParams.get('startDate');
-  const endDate = searchParams.get('endDate');
-  const mode = searchParams.get('mode') || 'history'; // 'active' or 'history'
-
-  try {
-    let data: any[] = [];
-    let stats: any = {};
-
-    if (mode === 'active') {
-      // Fetch active sessions from radacct (where acctstoptime is null)
-      const activeSessions = await prisma.radacct.findMany({
-        where: {
-          acctstoptime: null,
-          ...(username && { username: { contains: username } }),
-          ...(routerId && { nasipaddress: routerId })
-        },
-        orderBy: { acctstarttime: 'desc' }
-      });
-
-      const routers = await prisma.router.findMany();
-      const routerMap = new Map(routers.map(r => [r.nasname, r.name]));
-
-      data = activeSessions.map((s, idx) => ({
-        no: idx + 1,
-        username: s.username,
-        sessionId: s.acctsessionid,
-        nasIp: s.nasipaddress,
-        router: routerMap.get(s.nasipaddress) || s.nasipaddress,
-        framedIp: s.framedipaddress,
-        macAddress: s.callingstationid,
-        startTime: s.acctstarttime ? formatDateExport(s.acctstarttime) : '',
-        duration: s.acctsessiontime ? formatDuration(s.acctsessiontime) : 'N/A',
-        upload: formatBytes(Number(s.acctinputoctets || 0)),
-        download: formatBytes(Number(s.acctoutputoctets || 0)),
-        total: formatBytes(Number(s.acctinputoctets || 0) + Number(s.acctoutputoctets || 0))
-      }));
-
-      stats = {
-        totalSessions: data.length,
-        totalUpload: activeSessions.reduce((sum, s) => sum + Number(s.acctinputoctets || 0), 0),
-        totalDownload: activeSessions.reduce((sum, s) => sum + Number(s.acctoutputoctets || 0), 0)
-      };
-
-    } else {
-      const where: any = {};
-      
-      if (username) {
-        where.username = { contains: username };
-      }
-      
-      if (routerId) {
-        where.nasipaddress = routerId;
-      }
-      
-      if (startDate && endDate) {
-        where.acctstarttime = {
-          gte: new Date(startDate),
-          lte: new Date(endDate + 'T23:59:59')
-        };
-      }
-
-      const sessions = await prisma.radacct.findMany({
-        where,
-        orderBy: { acctstarttime: 'desc' },
-        take: 10000 // Limit for performance
-      });
-
-      const routers = await prisma.router.findMany();
-      const routerMap = new Map(routers.map(r => [r.nasname, r.name]));
-
-      data = sessions.map((s, idx) => ({
-        no: idx + 1,
-        username: s.username,
-        sessionId: s.acctsessionid,
-        nasIp: s.nasipaddress,
-        router: routerMap.get(s.nasipaddress) || s.nasipaddress,
-        framedIp: s.framedipaddress,
-        macAddress: s.callingstationid,
-        startTime: s.acctstarttime ? formatDateExport(s.acctstarttime) : '',
-        stopTime: s.acctstoptime ? formatDateExport(s.acctstoptime) : 'Active',
-        duration: s.acctsessiontime ? formatDuration(s.acctsessiontime) : 'N/A',
-        upload: formatBytes(Number(s.acctinputoctets || 0)),
-        download: formatBytes(Number(s.acctoutputoctets || 0)),
-        total: formatBytes(Number(s.acctinputoctets || 0) + Number(s.acctoutputoctets || 0)),
-        terminateCause: s.acctterminatecause
-      }));
-
-      stats = {
-        totalSessions: sessions.length,
-        totalDuration: sessions.reduce((sum, s) => sum + (s.acctsessiontime || 0), 0),
-        totalUpload: sessions.reduce((sum, s) => sum + Number(s.acctinputoctets || 0), 0),
-        totalDownload: sessions.reduce((sum, s) => sum + Number(s.acctoutputoctets || 0), 0)
-      };
-    }
-
-    if (format === 'pdf') {
-      const headers = mode === 'active' 
-        ? ['No', 'Username', 'Router', 'IP', 'Duration', 'Upload', 'Download', 'Total']
-        : ['No', 'Username', 'Router', 'Start', 'Stop', 'Duration', 'Total'];
-      
-      const rows = mode === 'active'
-        ? data.map(d => [d.no, d.username, d.router, d.framedIp, d.duration, d.upload, d.download, d.total])
-        : data.map(d => [d.no, d.username, d.router, d.startTime, d.stopTime, d.duration, d.total]);
-
-      const summary = [
-        { label: 'Total Sessions', value: stats.totalSessions.toString() },
-        { label: 'Total Upload', value: formatBytes(stats.totalUpload) },
-        { label: 'Total Download', value: formatBytes(stats.totalDownload) },
-        ...(stats.totalDuration ? [{ label: 'Total Duration', value: formatDuration(stats.totalDuration) }] : [])
-      ];
-
-      return NextResponse.json({
-        pdfData: {
-          title: mode === 'active' ? 'Active Sessions - SALFANET RADIUS' : 'Session History - SALFANET RADIUS',
-          headers,
-          rows,
-          summary,
-          generatedAt: formatWIB(new Date())
-        }
-      });
-    }
-
-    // Excel export
-    const columns = mode === 'active' ? [
-      { key: 'no', header: 'No', width: 6 },
-      { key: 'username', header: 'Username', width: 20 },
-      { key: 'sessionId', header: 'Session ID', width: 25 },
-      { key: 'router', header: 'Router', width: 18 },
-      { key: 'nasIp', header: 'NAS IP', width: 15 },
-      { key: 'framedIp', header: 'Framed IP', width: 15 },
-      { key: 'macAddress', header: 'MAC Address', width: 18 },
-      { key: 'startTime', header: 'Start Time', width: 18 },
-      { key: 'duration', header: 'Duration', width: 12 },
-      { key: 'upload', header: 'Upload', width: 12 },
-      { key: 'download', header: 'Download', width: 12 },
-      { key: 'total', header: 'Total', width: 12 }
-    ] : [
-      { key: 'no', header: 'No', width: 6 },
-      { key: 'username', header: 'Username', width: 20 },
-      { key: 'sessionId', header: 'Session ID', width: 25 },
-      { key: 'router', header: 'Router', width: 18 },
-      { key: 'nasIp', header: 'NAS IP', width: 15 },
-      { key: 'framedIp', header: 'Framed IP', width: 15 },
-      { key: 'macAddress', header: 'MAC Address', width: 18 },
-      { key: 'startTime', header: 'Start Time', width: 18 },
-      { key: 'stopTime', header: 'Stop Time', width: 18 },
-      { key: 'duration', header: 'Duration', width: 12 },
-      { key: 'upload', header: 'Upload', width: 12 },
-      { key: 'download', header: 'Download', width: 12 },
-      { key: 'total', header: 'Total', width: 12 },
-      { key: 'terminateCause', header: 'Terminate Cause', width: 18 }
-    ];
-
-    const excelBuffer = await generateExcelBuffer(data, columns, mode === 'active' ? 'Active Sessions' : 'Session History');
-
-    const filename = `Sessions-${mode}-${new Date().toISOString().split('T')[0]}.xlsx`;
-    
-    return new NextResponse(Buffer.from(excelBuffer), {
-      headers: {
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        'Content-Disposition': `attachment; filename="${filename}"`
-      }
+export const dynamic='force-dynamic';
+const noStore={'Cache-Control':'private, no-store'};
+const error=(message:string,status:number)=>NextResponse.json({error:message},{status,headers:noStore});
+type Row={username:string;acctsessionid:string;nasipaddress:string;framedipaddress:string;callingstationid:string;acctstarttime:string|null;acctstoptime:string|null;acctsessiontime:string|null;acctinputoctets:string|null;acctoutputoctets:string|null;acctterminatecause:string};
+// radacct is a recorded accounting ledger, not a live RouterOS snapshot.
+// Preserve its recorded wall-clock timestamps; do not shift historical data.
+const recordedTime=(v:string|null)=>v??'';
+export async function GET(req:NextRequest) {
+  const auth=await requirePermission('sessions.view');
+  if(!auth.authorized)return auth.response;
+  const scope=parseSessionExport(req.nextUrl.searchParams);
+  if(!scope)return error('مرشحات تصدير الجلسات غير صالحة.',400);
+  let stage:'routers'|'query'|'normalize'|'pdf'|'excel'='routers';
+  try{
+    const routers=await prisma.router.findMany({select:{id:true,name:true,nasname:true,ipAddress:true}});
+    const selected=resolveExportRouter(routers,scope.routerId);
+    if(selected.error)return error(selected.error==='ambiguous'?'عنوان NAS مشترك بين عدة راوترات؛ لا يمكن فصل السجل بدقة.':'الراوتر المحدد غير موجود.',selected.error==='ambiguous'?409:404);
+    const where:Prisma.Sql[]=[Prisma.sql`1=1`];
+    if(scope.mode==='active')where.push(Prisma.sql`r.acctstoptime IS NULL`);
+    if(selected.addresses)where.push(Prisma.sql`r.nasipaddress IN (${Prisma.join(selected.addresses)})`);
+    if(scope.username)where.push(Prisma.sql`LOCATE(${scope.username},r.username)>0`);
+    if(scope.search)where.push(Prisma.sql`(LOCATE(${scope.search},r.username)>0 OR LOCATE(${scope.search},r.framedipaddress)>0 OR LOCATE(${scope.search},r.callingstationid)>0)`);
+    if(scope.start)where.push(Prisma.sql`r.acctstarttime >= ${scope.start}`);
+    if(scope.endExclusive)where.push(Prisma.sql`r.acctstarttime < ${scope.endExclusive}`);
+    // Same service precedence as the current session list. Historical accounts
+    // no longer registered remain visible in the unfiltered accounting export.
+    const pppoe=Prisma.sql`EXISTS (SELECT 1 FROM pppoe_users p WHERE p.username=r.username)`;
+    const hotspot=Prisma.sql`EXISTS (SELECT 1 FROM hotspot_vouchers h WHERE h.code=r.username)`;
+    if(scope.type==='pppoe')where.push(pppoe);
+    if(scope.type==='hotspot')where.push(Prisma.sql`${hotspot} AND NOT ${pppoe}`);
+    stage='query';
+    const raw=await prisma.$queryRaw<Row[]>(Prisma.sql`SELECT r.username,r.acctsessionid,r.nasipaddress,r.framedipaddress,r.callingstationid,DATE_FORMAT(r.acctstarttime,'%Y-%m-%d %H:%i:%s') AS acctstarttime,DATE_FORMAT(r.acctstoptime,'%Y-%m-%d %H:%i:%s') AS acctstoptime,CAST(r.acctsessiontime AS CHAR) AS acctsessiontime,CAST(r.acctinputoctets AS CHAR) AS acctinputoctets,CAST(r.acctoutputoctets AS CHAR) AS acctoutputoctets,r.acctterminatecause FROM radacct r WHERE ${Prisma.join(where,' AND ')} ORDER BY r.acctstarttime DESC,r.radacctid DESC LIMIT 10001`);
+    stage='normalize';
+    const rows=raw.map(r=>({...r,acctsessiontime:parseRecordedDuration(r.acctsessiontime),acctinputoctets:parseRecordedBytes(r.acctinputoctets),acctoutputoctets:parseRecordedBytes(r.acctoutputoctets)}));
+    if(rows.length>SESSION_EXPORT_LIMIT)return error('يتجاوز التقرير 10,000 سجل. ضيّق نطاق التصدير؛ لم يُنشأ ملف ناقص.',422);
+    const routerName=(ip:string)=>{const matches=routers.filter(r=>r.nasname===ip||r.ipAddress===ip);return matches.length===1?matches[0].name:ip;};
+    const data=rows.map((r,i)=>{
+      const total=addBytes(r.acctinputoctets,r.acctoutputoctets);
+      return {no:i+1,username:r.username,sessionId:r.acctsessionid,nasIp:r.nasipaddress,router:routerName(r.nasipaddress),framedIp:r.framedipaddress,macAddress:r.callingstationid,startTime:recordedTime(r.acctstarttime),stopTime:r.acctstoptime?recordedTime(r.acctstoptime):'Active',duration:r.acctsessiontime===null?'N/A':formatDuration(r.acctsessiontime),upload:displayBytes(r.acctinputoctets),download:displayBytes(r.acctoutputoctets),total:displayBytes(total),uploadBytes:exactBytes(r.acctinputoctets),downloadBytes:exactBytes(r.acctoutputoctets),totalBytes:exactBytes(total),terminateCause:r.acctterminatecause};
     });
-
-  } catch (error) {
-    console.error('Export error:', error);
-    return NextResponse.json({ error: 'Export failed' }, { status: 500 });
+    const upload=sumBytes(rows.map(r=>r.acctinputoctets)),download=sumBytes(rows.map(r=>r.acctoutputoctets));
+    if(scope.format==='pdf'){
+      stage='pdf';
+      // Existing client PDF font is not Arabic-capable. Keep ASCII PDF labels
+      // until the separate Arabic renderer is qualified; Excel is localized.
+      const headers=['No','Username','Router','Recorded start','Recorded stop','Duration','Upload','Download','Total'];
+      return NextResponse.json({pdfData:{title:'Hadramout RADIUS - Accounting records',headers,rows:data.map(d=>[d.no,d.username,d.router,d.startTime,d.stopTime,d.duration,d.upload,d.download,d.total]),summary:[{label:'Recorded sessions',value:String(data.length)},{label:'Upload',value:displayBytes(upload)},{label:'Download',value:displayBytes(download)},{label:'Total',value:displayBytes(addBytes(upload,download))}],generatedAt:formatWIB(new Date(),'dd/MM/yyyy HH:mm')}},{headers:noStore});
+    }
+    const columns=[
+      {key:'no',header:'م',width:6},{key:'username',header:'اسم المستخدم',width:20},{key:'sessionId',header:'معرف الجلسة',width:25},{key:'router',header:'الراوتر',width:18},{key:'nasIp',header:'عنوان NAS',width:16},{key:'framedIp',header:'عنوان IP',width:16},{key:'macAddress',header:'عنوان MAC',width:18},{key:'startTime',header:'وقت البداية في السجل',width:23},{key:'stopTime',header:'وقت النهاية في السجل',width:23},{key:'duration',header:'المدة',width:12},{key:'upload',header:'الرفع',width:16},{key:'download',header:'التنزيل',width:16},{key:'total',header:'الإجمالي',width:16},{key:'uploadBytes',header:'الرفع (بايت)',width:24},{key:'downloadBytes',header:'التنزيل (بايت)',width:24},{key:'totalBytes',header:'الإجمالي (بايت)',width:24},{key:'terminateCause',header:'سبب الانتهاء',width:22}];
+    stage='excel';
+    const buffer=await generateExcelBuffer(data,columns,'سجلات المحاسبة');
+    const filename='Hadramout-Accounting-'+scope.mode+'-'+new Date().toISOString().slice(0,10)+'.xlsx';
+    return new NextResponse(Buffer.from(buffer),{headers:{...noStore,'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="'+filename+'"'}});
+  }catch(cause){
+    // Only fixed stage names and allowlisted driver codes; no raw query, error
+    // message, subscriber identity, connection URL, or credentials in logs.
+    const prismaCode=cause instanceof Prisma.PrismaClientKnownRequestError && /^P\d{4}$/.test(cause.code)?cause.code:'unknown';
+    const dbCode=cause instanceof Prisma.PrismaClientKnownRequestError?String(cause.meta?.code??''):'';
+    console.error('Session accounting export failed',stage,prismaCode,/^\d{3,5}$/.test(dbCode)?dbCode:'unknown');
+    return error('تعذر تصدير سجلات المحاسبة.',500);
   }
 }

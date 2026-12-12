@@ -192,8 +192,12 @@ export default function SessionsPage() {
       params.set('mode', 'active');
       if (typeFilter) params.set('type', typeFilter);
       if (routerFilter) params.set('routerId', routerFilter);
-      if (searchFilter) params.set('username', searchFilter);
+      if (searchFilter) params.set('search', searchFilter);
       const res = await fetch(buildUrl(`/api/sessions/export?${params}`), { credentials: 'include' });
+      if (!res.ok || !res.headers.get('content-type')?.includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || 'تعذر تصدير سجلات المحاسبة.');
+      }
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = `Sessions-Active-${new Date().toISOString().split('T')[0]}.xlsx`;
@@ -213,9 +217,14 @@ export default function SessionsPage() {
       params.set('mode', 'history');
       params.set('startDate', exportStartDate);
       params.set('endDate', exportEndDate);
+      if (searchFilter) params.set('search', searchFilter);
       if (typeFilter) params.set('type', typeFilter);
       if (routerFilter) params.set('routerId', routerFilter);
       const res = await fetch(buildUrl(`/api/sessions/export?${params}`), { credentials: 'include' });
+      if (!res.ok || !res.headers.get('content-type')?.includes('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')) {
+        const body = await res.json().catch(() => null);
+        throw new Error(body?.error || 'تعذر تصدير سجلات المحاسبة.');
+      }
       const blob = await res.blob();
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = `Sessions-History-${exportStartDate}-${exportEndDate}.xlsx`;
@@ -228,6 +237,7 @@ export default function SessionsPage() {
       const params = new URLSearchParams();
       params.set('format', 'pdf');
       params.set('mode', 'active');
+      if (searchFilter) params.set('search', searchFilter);
       if (typeFilter) params.set('type', typeFilter);
       if (routerFilter) params.set('routerId', routerFilter);
       const data = await apiAdmin<PdfExportResponse>(`/api/sessions/export?${params}`);
