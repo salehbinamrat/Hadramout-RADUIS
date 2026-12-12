@@ -78,7 +78,9 @@ async function main(){
    assert.match((await hook(codes[5]))['reply:Reply-Message'],/عدادات/);
    assert.equal((await finalHook())['control:Auth-Type'],'Reject');
    await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctoutputoctets:GiB,acctstoptime:null}});
-   assert.match((await hook(codes[5]))['reply:Reply-Message'],/الجلسات/);
+   const capped=await hook(codes[5]);
+   assert.equal(capped['control:Auth-Type'],'Reject');
+   assert.equal(capped['reply:Reply-Message'],'بلغ الكرت الحد الأقصى للجلسات المتزامنة');
    assert.equal((await finalHook())['control:Auth-Type'],'Reject');
    await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctstoptime:now,acctoutputoctets:BigInt(13)*GiB}});
    const small=await finalHook();assert.equal(remaining(small),BigInt(3)*GiB);

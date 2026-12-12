@@ -156,6 +156,12 @@ s=s.replace('server default {','server hadramout-p0 {',1).replace('ipaddr = *','
 s=s.replace('        rest {','        hadramout_p0_rest {').replace('        -rest\n','        -hadramout_p0_rest\n')
 Path('/etc/freeradius/3.0/sites-enabled/hadramout-p0').write_text(s)
 PY
+# Lab-only qualification of reviewed distro SQL updates. Preserve the
+# original and require a separate output, then validate with freeradius -XC.
+queries=/etc/freeradius/3.0/mods-config/sql/main/mysql/queries.conf
+python3 "$ROOT/backend/freeradius-config/accounting-query-candidate.py" "$queries" "$DIR/accounting-queries.conf"
+cp "$queries" "$DIR/accounting-queries.original"
+cat "$DIR/accounting-queries.conf" >"$queries"
 freeradius -XC >"$DIR/radius-check.log" 2>&1 || { cat "$DIR/radius-check.log"; exit 1; }
 freeradius -f >"$DIR/radius.log" 2>&1 &
 radius_pid=$!
@@ -172,6 +178,7 @@ grep -Eq '^[[:space:]]*Received Access-Reject Id [0-9]+' <<<"$result"
 node "$ROOT/backend/tests/voucher-list-runtime-fixture.mjs" "$origin"
 (cd "$ROOT/backend" && pnpm exec tsx tests/p0-voucher-transaction-fixture.ts)
 (cd "$ROOT/backend" && pnpm exec tsx tests/p0-radius-packet-fixture.ts)
+(cd "$ROOT/backend" && pnpm exec tsx tests/p0-accounting-replay-fixture.ts)
 wait_healthy
 echo 'PASS: actual candidate standalone builds, PM2 front/back, Nginx, MariaDB outage/recovery, API auth, and isolated FreeRADIUS accept/reject. Not a full Debian VM upgrade.'
 # Run in this same disposable container, keeping MariaDB, Nginx and RADIUS alive.

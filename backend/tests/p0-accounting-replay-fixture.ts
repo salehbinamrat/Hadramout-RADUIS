@@ -1,0 +1,64 @@
+// Real UDP accounting packets against the disposable FreeRADIUS SQL lab.
+// No production NAS, schema migration, or network credential changes.
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { PrismaClient } from '@prisma/client';
+
+async function main() {
+  assert.equal(process.env.GITHUB_ACTIONS,'true');
+  assert.equal(process.env.DATABASE_URL,'mysql://fixture:fixture@127.0.0.1:3306/hadramout_runtime');
+  const db=new PrismaClient();
+  const username='ci-p0-replay-user', sid='ci-p0-replay-session';
+  const G=BigInt(4294967296);
+  function send(status:string,time:number,input:bigint,output:bigint,delay=0) {
+    const attrs=[
+      'User-Name = "'+username+'"','Acct-Session-Id = "'+sid+'"',
+      'NAS-IP-Address = 127.0.0.1','NAS-Port = 7',
+      'Calling-Station-Id = "02:00:00:00:00:07"','Called-Station-Id = "ci-p0"',
+      'Acct-Status-Type = '+status,'Acct-Delay-Time = '+delay,
+      'Acct-Session-Time = '+time,
+      'Acct-Input-Octets = '+(input%G),'Acct-Input-Gigawords = '+(input/G),
+      'Acct-Output-Octets = '+(output%G),'Acct-Output-Gigawords = '+(output/G),
+      'Framed-IP-Address = 192.0.2.77',
+      ...(status==='Stop'?['Acct-Terminate-Cause = User-Request']:[]),
+    ].join('\n')+'\n';
+    const p=spawnSync('radclient',['-x','-r','1','-t','5','127.0.0.1:18131','acct','testing123'],{input:attrs,encoding:'utf8',timeout:10000});
+    assert.equal(p.status,0,'accounting packet not acknowledged');
+    assert.match(p.stdout+'\n'+p.stderr,/Received Accounting-Response Id \d+/);
+  }
+  async function row() {
+    const rows=await db.radacct.findMany({where:{username,acctsessionid:sid}});
+    assert.equal(rows.length,1,'one session identity expected');
+    return rows[0];
+  }
+  function counters(r:Awaited<ReturnType<typeof row>>,t:number,i:bigint,o:bigint) {
+    assert.equal(r.acctsessiontime,t);
+    assert.equal(r.acctinputoctets,i);
+    assert.equal(r.acctoutputoctets,o);
+  }
+  try {
+    send('Start',0,0n,0n);
+    const first=await row();assert.ok(first.acctstarttime);
+    send('Interim-Update',120,2n*G+20n,G+30n);
+    const interim=await row();counters(interim,120,2n*G+20n,G+30n);
+    send('Interim-Update',60,10n,20n,30);
+    const delayed=await row();counters(delayed,120,2n*G+20n,G+30n);
+    assert.ok(delayed.acctupdatetime&&interim.acctupdatetime&&delayed.acctupdatetime>=interim.acctupdatetime);
+    send('Start',0,0n,0n,20);
+    const replay=await row();counters(replay,120,2n*G+20n,G+30n);
+    assert.equal(replay.acctstarttime?.getTime(),first.acctstarttime?.getTime());
+    send('Stop',180,3n*G+40n,G+50n);
+    const stopped=await row();counters(stopped,180,3n*G+40n,G+50n);assert.ok(stopped.acctstoptime);
+    send('Stop',100,G,10n,20);
+    send('Interim-Update',110,100n,100n,15);
+    send('Start',0,0n,0n,10);
+    const closed=await row();counters(closed,180,3n*G+40n,G+50n);
+    assert.equal(closed.acctstoptime?.getTime(),stopped.acctstoptime?.getTime());
+    assert.equal(closed.acctstarttime?.getTime(),first.acctstarttime?.getTime());
+    console.log('PASS: actual UDP accounting Start/Interim/Stop, repeated packets, late counters, 64-bit totals, stable session identity and closed state.');
+  } finally {
+    await db.radacct.deleteMany({where:{username,acctsessionid:sid}});
+    await db.$disconnect();
+  }
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
