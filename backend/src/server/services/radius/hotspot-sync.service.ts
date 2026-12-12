@@ -62,14 +62,15 @@ export async function syncVoucherToRadius(
   _options?: { nasIpAddress?: string; lockMac?: boolean }
 ) {
   try {
+    return await prisma.$transaction(async tx=>{
     // Try to find by ID first, then by code
-    let voucher = await prisma.hotspotVoucher.findUnique({
+    let voucher = await tx.hotspotVoucher.findUnique({
       where: { id: voucherIdOrCode },
       include: { profile: true, router: true }
     })
 
     if (!voucher) {
-      voucher = await prisma.hotspotVoucher.findUnique({
+      voucher = await tx.hotspotVoucher.findUnique({
         where: { code: voucherIdOrCode },
         include: { profile: true, router: true }
       })
@@ -79,6 +80,10 @@ export async function syncVoucherToRadius(
       throw new Error('Voucher not found')
     }
 
+    // Serialize resync of the same voucher; re-read after acquiring row lock.
+    await tx.$queryRaw`SELECT id FROM hotspot_vouchers WHERE id=${voucher.id} FOR UPDATE`
+    voucher=await tx.hotspotVoucher.findUniqueOrThrow({where:{id:voucher.id},include:{profile:true,router:true}})
+    if(await tx.pppoeUser.count({where:{username:voucher.code}}))throw new Error('Voucher conflicts with PPPoE identity')
     if(voucher.routerId && (!voucher.router || !voucher.router.isActive || !['local','radius'].includes(voucher.router.authMode)))throw new Error('Invalid voucher router mode');
     if(voucher.router?.authMode==='local')return {success:true,groupName:null,skippedLocal:true};
     // Generate unique group name per voucher: hotspot-{profileName}-{voucherCode}
@@ -95,16 +100,18 @@ export async function syncVoucherToRadius(
     // 1. Add to radcheck (password only)
     // Note: NAS-IP-Address restriction via radcheck doesn't work in standard FreeRADIUS
     // Router restriction is stored in database for reference/filtering but not enforced at RADIUS level
-    const existingRadcheck = await prisma.radcheck.findFirst({
+    const existingChecks=await tx.radcheck.findMany({where:{username:voucher.code,attribute:'Cleartext-Password'}})
+    if(existingChecks.length>1||existingChecks.some(r=>r.nas_identifier!==null))throw new Error('Ambiguous voucher credentials; reconcile before resync')
+    const existingRadcheck = await tx.radcheck.findFirst({
       where: { username: voucher.code, attribute: 'Cleartext-Password', nas_identifier: null }
     })
     if (existingRadcheck) {
-      await prisma.radcheck.update({
+      await tx.radcheck.update({
         where: { id: existingRadcheck.id },
         data: { value: password }
       })
     } else {
-      await prisma.radcheck.create({
+      await tx.radcheck.create({
         data: {
           username: voucher.code,
           attribute: 'Cleartext-Password',
@@ -115,16 +122,16 @@ export async function syncVoucherToRadius(
     }
 
     // 2. Add to radusergroup (unique group per voucher)
-    const existingRadusergroup = await prisma.radusergroup.findFirst({
+    const existingRadusergroup = await tx.radusergroup.findFirst({
       where: { username: voucher.code, groupname: uniqueGroupName, nas_identifier: null }
     })
     if (existingRadusergroup) {
-      await prisma.radusergroup.update({
+      await tx.radusergroup.update({
         where: { id: existingRadusergroup.id },
         data: { priority: 1 }
       })
     } else {
-      await prisma.radusergroup.create({
+      await tx.radusergroup.create({
         data: {
           username: voucher.code,
           groupname: uniqueGroupName,
@@ -134,7 +141,7 @@ export async function syncVoucherToRadius(
     }
 
     // 3. Create radgroupreply entries for this unique group
-    await prisma.radgroupreply.deleteMany({
+    await tx.radgroupreply.deleteMany({
       where: { groupname: uniqueGroupName }
     })
 
@@ -167,7 +174,7 @@ export async function syncVoucherToRadius(
     }
 
     // Add Mikrotik-Group (profile name in MikroTik)
-    await prisma.radgroupreply.create({
+    await tx.radgroupreply.create({
       data: {
         groupname: uniqueGroupName,
         attribute: 'Mikrotik-Group',
@@ -178,10 +185,10 @@ export async function syncVoucherToRadius(
 
     // Open speed has no rate attribute; group replacement above removes old limits.
     const rateRows = hotspotRateReply(uniqueGroupName, voucher.profile.speed)
-    if (rateRows.length) await prisma.radgroupreply.createMany({ data: rateRows })
+    if (rateRows.length) await tx.radgroupreply.createMany({ data: rateRows })
 
     // Add Session-Timeout
-    await prisma.radgroupreply.create({
+    await tx.radgroupreply.create({
       data: {
         groupname: uniqueGroupName,
         attribute: 'Session-Timeout',
@@ -191,6 +198,7 @@ export async function syncVoucherToRadius(
     })
 
     return { success: true, groupName: uniqueGroupName }
+    }, {timeout:30000})
   } catch (error) {
     console.error('Sync voucher to RADIUS error:', error)
     throw error
