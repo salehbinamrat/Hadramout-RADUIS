@@ -63,7 +63,7 @@ export default function TelegramSettingsPage() {
   const { hasPermission, loading: permLoading } = usePermissions();
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { data: telegramData, isLoading: loading } = useApiQuery<TelegramSettingsResponse>('/api/telegram/settings', { staleTime: 300000, enabled: hasPermission('settings.view') });
+  const { data: telegramData, isLoading: loading, error: settingsError, refetch: reloadSettings } = useApiQuery<TelegramSettingsResponse>('/api/telegram/settings', { staleTime: 300000, enabled: hasPermission('settings.view') });
   const statusQuery = useApiQuery<BackupStatus>('/api/telegram/backup-status', { staleTime: 30000, enabled: hasPermission('settings.view') });
   const refreshStatus = () => queryClient.invalidateQueries({ queryKey: buildQueryKey('/api/telegram/backup-status') });
   const [testing, setTesting] = useState(false);
@@ -95,12 +95,14 @@ export default function TelegramSettingsPage() {
 
       if (data.success) {
         // Restart cron jobs to apply new settings
-        await apiAdmin('/api/cron/telegram', {
+        const applied = await apiAdmin<TelegramSaveResponse>('/api/cron/telegram', {
           method: 'POST',
           body: JSON.stringify({ action: 'restart', job: 'all' }),
         });
 
-        await showSuccess(t('settings.telegramTestSuccess'));
+        if (applied.success !== true) {
+          await showError('حُفظت الإعدادات، لكن لم يُؤكد تطبيق الجدولة. تحقق من الحالة.');
+        } else await showSuccess('حُفظت الإعدادات؛ تحقق من موعد النسخ التالي.');
         queryClient.invalidateQueries({ queryKey: buildQueryKey('/api/telegram/settings') });
         refreshStatus();
       } else {
@@ -147,7 +149,8 @@ export default function TelegramSettingsPage() {
       return;
     }
 
-    // Uses what is typed in the form, like Test Connection: no need to save or enable first.
+    // Uses what is typed in the form, like اختبار الاتصال: no need to save or enable first.
+    if (!window.confirm('سيُرسل ملف نسخة احتياطية فعلية من قاعدة البيانات إلى المجموعة المحددة. هل تحققت من خصوصية الوجهة؟')) return;
     setTestingBackup(true);
     try {
       const data = await apiAdmin<TelegramTestBackupResponse>('/api/telegram/test-backup', {
@@ -160,13 +163,13 @@ export default function TelegramSettingsPage() {
       });
 
       if (data.success) {
-        await showSuccess(`Backup berhasil dikirim ke Telegram!\nFile: ${data.filename}`);
+        await showSuccess(`أُرسلت النسخة الاحتياطية إلى تيليجرام.\nالملف: ${data.filename}`);
         refreshStatus();
       } else {
-        await showError(data.error || 'Gagal mengirim backup ke Telegram');
+        await showError(data.error || 'تعذر إرسال النسخة الاحتياطية.');
       }
     } catch (error: unknown) {
-      await showError('Gagal test backup: ' + (error instanceof Error ? error.message : String(error)));
+      await showError('تعذر اختبار النسخ الاحتياطي: ' + (error instanceof Error ? error.message : String(error)));
     } finally {
       setTestingBackup(false);
     }
@@ -181,17 +184,17 @@ export default function TelegramSettingsPage() {
         <div className="relative z-10 text-center">
           <Shield className="w-16 h-16 text-red-600 dark:text-red-400 mx-auto mb-4" />
           <h2 className="text-xl sm:text-2xl font-bold text-foreground mb-2">
-            Access Denied
+            الوصول غير مسموح
           </h2>
           <p className="text-muted-foreground">
-            You don&apos;t have permission to view Telegram settings.
+            ليس لديك صلاحية عرض إعدادات تيليجرام.
           </p>
         </div>
       </div>
     );
   }
 
-  if (loading) {
+  if (permLoading || loading) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
         <Loader2 className="w-12 h-12 animate-spin text-brand-500 dark:text-brand-500 dark:drop- relative z-10" />
@@ -199,17 +202,19 @@ export default function TelegramSettingsPage() {
     );
   }
 
+  if (settingsError || !telegramData || telegramData.error) return <div dir="rtl" role="alert" className="p-6">تعذر قراءة إعدادات تيليجرام. <button onClick={() => void reloadSettings()} className="underline">إعادة المحاولة</button></div>;
+
   return (
-    <div className="bg-background relative">
+    <div dir="rtl" className="bg-background relative">
       <div className="relative z-10 space-y-6">
         {/* Header */}
         <div>
           <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight flex items-center gap-3">
             <span aria-hidden className="ao-gradient-primary hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:inline-flex"><Send className="h-5 w-5" /></span>
-            Telegram Auto-Backup
+            النسخ الاحتياطي عبر تيليجرام
           </h1>
           <p className="text-xs sm:text-sm text-muted-foreground mt-1">
-            Konfigurasi backup otomatis database melalui Telegram
+            إعداد النسخ الاحتياطي التلقائي لقاعدة البيانات عبر تيليجرام
           </p>
         </div>
 
@@ -217,7 +222,7 @@ export default function TelegramSettingsPage() {
         <div className="ao-card p-6">
           <h3 className="text-lg font-semibold text-foreground mb-4 flex items-center gap-2">
             <Send className="w-5 h-5" />
-            Telegram Auto-Backup Configuration
+            إعداد النسخ الاحتياطي التلقائي
           </h3>
 
           <div className="space-y-4">
@@ -237,10 +242,12 @@ export default function TelegramSettingsPage() {
             {/* Bot Token */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">
-                Telegram Bot Token
+                رمز بوت تيليجرام
               </label>
               <input
-                type="text"
+                type="password"
+                dir="ltr"
+                autoComplete="off"
                 value={telegramSettings.botToken || ''}
                 onChange={(e) =>
                   setTelegramSettings({ ...telegramSettings, botToken: e.target.value })
@@ -250,14 +257,14 @@ export default function TelegramSettingsPage() {
                 disabled={!canEdit}
               />
               <p className="text-xs text-muted-foreground mt-1">
-                Get token from @BotFather on Telegram
+                رمز البوت من BotFather في تيليجرام؛ لا تشاركه مع الآخرين.
               </p>
             </div>
 
             {/* Chat ID */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">
-                Chat ID (Group)
+                معرّف المحادثة (المجموعة)
               </label>
               <input
                 type="text"
@@ -270,14 +277,14 @@ export default function TelegramSettingsPage() {
                 disabled={!canEdit}
               />
               <p className="text-xs text-muted-foreground mt-1">
-                Get Chat ID from @userinfobot or your group
+                أدخل معرّف المجموعة المصرح لها.
               </p>
             </div>
 
-            {/* Backup Topic ID */}
+            {/* معرّف موضوع النسخ الاحتياطية */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">
-                Backup Topic ID
+                معرّف موضوع النسخ الاحتياطية
               </label>
               <input
                 type="text"
@@ -290,14 +297,14 @@ export default function TelegramSettingsPage() {
                 disabled={!canEdit}
               />
               <p className="text-xs text-muted-foreground mt-1">
-                Topic ID for backup messages (right-click topic → Copy Link → extract ID)
+                معرّف الموضوع المخصص للنسخ الاحتياطية
               </p>
             </div>
 
             {/* Health Topic ID */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">
-                Health Topic ID (Optional)
+                معرّف موضوع تقارير الصحة (اختياري)
               </label>
               <input
                 type="text"
@@ -310,7 +317,7 @@ export default function TelegramSettingsPage() {
                 disabled={!canEdit}
               />
               <p className="text-xs text-muted-foreground mt-1">
-                Topic ID for health check reports
+                معرّف موضوع تقارير صحة النظام
               </p>
             </div>
 
@@ -318,7 +325,7 @@ export default function TelegramSettingsPage() {
             <div className="grid md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-foreground mb-2">
-                  Schedule
+                  الجدولة
                 </label>
                 <select
                   value={telegramSettings.schedule || 'daily'}
@@ -337,7 +344,7 @@ export default function TelegramSettingsPage() {
 
               <div>
                 <label className="block text-sm font-medium text-foreground mb-2">
-                  Time (WIB)
+                  وقت التنفيذ (توقيت النظام)
                 </label>
                 <input
                   type="time"
@@ -354,7 +361,7 @@ export default function TelegramSettingsPage() {
             {/* Keep Last N */}
             <div>
               <label className="block text-sm font-medium text-foreground mb-2">
-                Keep Last Backups
+                عدد النسخ المحتفظ بها
               </label>
               <NumberInput
                 type="number"
@@ -368,7 +375,7 @@ export default function TelegramSettingsPage() {
                 disabled={!canEdit}
               />
               <p className="text-xs text-muted-foreground mt-1">
-                Automatically delete old backups, keep only last N files
+                يحذف النظام النسخ القديمة تلقائياً ويحتفظ بالعدد المحدد.
               </p>
             </div>
 
@@ -383,12 +390,12 @@ export default function TelegramSettingsPage() {
                   {testing ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Testing...
+                      جارٍ الاختبار...
                     </>
                   ) : (
                     <>
                       <Send className="w-4 h-4" />
-                      Test Connection
+                      اختبار الاتصال
                     </>
                   )}
                 </button>
@@ -400,12 +407,12 @@ export default function TelegramSettingsPage() {
                   {testingBackup ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      Sending...
+                      جارٍ الإرسال...
                     </>
                   ) : (
                     <>
                       <Database className="w-4 h-4" />
-                      Test Auto Backup
+                      اختبار إرسال نسخة احتياطية
                     </>
                   )}
                 </button>
@@ -414,7 +421,7 @@ export default function TelegramSettingsPage() {
                   disabled={testing || testingBackup}
                   className="px-4 py-2 ao-gradient-primary hover:brightness-110 text-white rounded-xl transition"
                 >
-                  Save Settings
+                  حفظ الإعدادات
                 </button>
               </div>
             )}
@@ -422,11 +429,12 @@ export default function TelegramSettingsPage() {
         </div>
 
         {/* Status backup otomatis */}
-        {statusQuery.data?.success && (
+        {statusQuery.isError && <div role="alert" className="p-4">تعذر قراءة حالة النسخ التلقائي. <button onClick={refreshStatus} className="underline">إعادة المحاولة</button></div>}
+        {!statusQuery.isError && statusQuery.data?.success && (
           <div className="ao-card p-6">
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h3 className="font-semibold text-foreground">Status Backup Otomatis</h3>
-              <button onClick={refreshStatus} className="text-xs text-muted-foreground hover:text-foreground">Muat ulang</button>
+              <h3 className="font-semibold text-foreground">حالة النسخ الاحتياطي التلقائي</h3>
+              <button onClick={refreshStatus} className="text-xs text-muted-foreground hover:text-foreground">تحديث</button>
             </div>
             {statusQuery.data.problems.length > 0 ? (
               <ul className="text-sm text-amber-700 dark:text-amber-400 space-y-1 list-disc list-inside mb-3">
@@ -434,25 +442,25 @@ export default function TelegramSettingsPage() {
               </ul>
             ) : (
               <p className="text-sm text-emerald-700 dark:text-emerald-400 mb-3">
-                Siap berjalan.
+                جاهز للتنفيذ.
                 {statusQuery.data.duePending
-                  ? ' Ada jadwal yang belum terkirim ke Telegram; dicoba otomatis dalam beberapa menit.'
+                  ? ' توجد نسخة مجدولة لم تُرسل بعد؛ ستُعاد المحاولة وفق المجدول.'
                   : statusQuery.data.nextRunAt
-                    ? ` Backup berikutnya ${formatWIB(statusQuery.data.nextRunAt, 'dd MMM yyyy HH:mm')}.`
+                    ? ` النسخة التالية: ${formatWIB(statusQuery.data.nextRunAt, 'dd/MM/yyyy HH:mm')}.`
                     : ''}
               </p>
             )}
             <p className="text-xs text-muted-foreground mb-3">
-              Pengaturan yang baru disimpan baru dipakai pada jadwal berikutnya, bukan langsung. Untuk mencoba sekarang, pakai Test Auto Backup.
+              تطبق الإعدادات المحفوظة في الموعد التالي. للاختبار الفوري استخدم اختبار إرسال نسخة احتياطية.
             </p>
             {statusQuery.data.recent.length > 0 ? (
               <ul className="divide-y divide-border text-sm">
                 {statusQuery.data.recent.map((b) => (
                   <li key={b.at + b.filename} className="py-2">
                     <div className="flex items-center justify-between gap-3">
-                      <span className="text-muted-foreground">{formatWIB(b.at, 'dd MMM yyyy HH:mm')}</span>
+                      <span className="text-muted-foreground">{formatWIB(b.at, 'dd/MM/yyyy HH:mm')}</span>
                       <span className={b.status === 'success' && b.sentToTelegram ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'}>
-                        {b.status !== 'success' ? 'Gagal dibuat' : b.sentToTelegram ? 'Terkirim ke Telegram' : 'Tersimpan di server, gagal dikirim'}
+                        {b.status !== 'success' ? 'تعذر الإنشاء' : b.sentToTelegram ? 'أُرسلت إلى تيليجرام' : 'حُفظت محلياً وتعذر الإرسال'}
                       </span>
                     </div>
                     {b.error && <p className="text-xs text-muted-foreground mt-1 break-words">{b.error}</p>}
@@ -460,11 +468,11 @@ export default function TelegramSettingsPage() {
                 ))}
               </ul>
             ) : (
-              <p className="text-sm text-muted-foreground">Belum ada backup otomatis tercatat.</p>
+              <p className="text-sm text-muted-foreground">لا توجد نسخ تلقائية مسجلة.</p>
             )}
             {statusQuery.data.lastRunner && (
               <p className="text-xs text-muted-foreground mt-3 break-words">
-                Pengecekan terakhir {formatWIB(statusQuery.data.lastRunner.at, 'dd MMM yyyy HH:mm')}: {statusQuery.data.lastRunner.status}
+                آخر فحص: {formatWIB(statusQuery.data.lastRunner.at, 'dd/MM/yyyy HH:mm')}: {statusQuery.data.lastRunner.status}
                 {statusQuery.data.lastRunner.result ? ` ${statusQuery.data.lastRunner.result}` : ''}
                 {statusQuery.data.lastRunner.error ? ` ${statusQuery.data.lastRunner.error}` : ''}
               </p>
@@ -475,19 +483,19 @@ export default function TelegramSettingsPage() {
         {/* Info Card */}
         <div className="bg-primary/10 dark:bg-primary/20 border border-primary/30 dark:border-primary/40 rounded-lg p-4">
           <h4 className="font-medium text-foreground dark:text-violet-200 mb-2">
-            📘 How to Setup Telegram Backup
+            📘 إعداد النسخ الاحتياطي عبر تيليجرام
           </h4>
           <ol className="text-sm text-foreground dark:text-violet-100 space-y-1 list-decimal list-inside">
-            <li>Create a bot via @BotFather on Telegram and get the Bot Token</li>
-            <li>Create a group, add your bot as admin</li>
-            <li>Enable Topics in group settings</li>
-            <li>Create topics: &quot;Backup&quot; and &quot;Health&quot;</li>
-            <li>Get Chat ID from @getidsbot in your group</li>
-            <li>Right-click each topic → Copy Link → extract topic ID from URL</li>
-            <li>Enter all credentials above and click &quot;Save Settings&quot;</li>
-            <li>Click &quot;Test Connection&quot; to verify bot can send messages</li>
-            <li>Click &quot;Test Auto Backup&quot; to send an actual backup file to Telegram</li>
-            <li>Enable auto-backup and save settings</li>
+            <li>أنشئ بوتاً عبر BotFather واحفظ رمزه بسرية.</li>
+            <li>استخدم مجموعة خاصة موثوقة وأضف البوت بالصلاحيات اللازمة فقط.</li>
+            <li>فعّل المواضيع إذا احتجت إليها.</li>
+            <li>خصص موضوعاً للنسخ وآخر لتقارير الصحة.</li>
+            <li>أدخل معرّف المجموعة المصرح لها.</li>
+            <li>استخرج معرّف الموضوع من رابط الموضوع عند استخدامه.</li>
+            <li>أدخل الإعدادات ثم احفظها.</li>
+            <li>اختبر الاتصال قبل تفعيل النسخ.</li>
+            <li>اختبار النسخ يرسل ملف قاعدة بيانات فعلياً؛ تحقق من وجهة الإرسال أولاً.</li>
+            <li>فعّل النسخ التلقائي واحفظ الإعدادات.</li>
           </ol>
         </div>
       </div>

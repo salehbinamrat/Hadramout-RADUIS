@@ -48,8 +48,9 @@ export default function TelegramBotSettingsPage() {
   const loadSettings = useCallback(async () => {
     try {
       setLoading(true)
-      const res = await fetch('/api/telegram/bot-settings')
+      const res = await fetch('/api/telegram/bot-settings', {cache:'no-store'})
       const data = await res.json()
+      if (!res.ok || typeof data.enabled !== 'boolean' || typeof data.botToken !== 'string') throw new Error('invalid response')
       setSettings(data)
       setForm({
         enabled: data.enabled || false,
@@ -60,7 +61,8 @@ export default function TelegramBotSettingsPage() {
         enableStart: data.enableStart ?? true,
       })
     } catch {
-      showError('Gagal memuat pengaturan bot')
+      setSettings(null)
+      showError('تعذر تحميل إعدادات البوت')
     } finally {
       setLoading(false)
     }
@@ -69,8 +71,9 @@ export default function TelegramBotSettingsPage() {
   useEffect(() => { loadSettings() }, [loadSettings])
 
   const handleSave = async () => {
+    if (saving || webhookLoading || !settings) return
     if (form.enabled && !form.botToken.trim()) {
-      showError('Bot token wajib diisi')
+      showError('رمز البوت مطلوب')
       return
     }
     try {
@@ -81,20 +84,21 @@ export default function TelegramBotSettingsPage() {
         body: JSON.stringify(form),
       })
       const data = await res.json()
-      if (!res.ok) {
-        showError(data.error || 'Gagal menyimpan')
+      if (!res.ok || data.success !== true) {
+        showError(data.error || 'تعذر الحفظ')
         return
       }
-      await showSuccess('Pengaturan bot disimpan')
+      await showSuccess('حُفظت إعدادات البوت')
       loadSettings()
     } catch {
-      showError('Gagal menyimpan pengaturan')
+      showError('تعذر حفظ الإعدادات')
     } finally {
       setSaving(false)
     }
   }
 
   const handleWebhook = async (action: 'set' | 'unset') => {
+    if (saving || webhookLoading || !settings) return
     try {
       setWebhookLoading(action)
       const res = await fetch('/api/telegram/bot-settings', {
@@ -103,21 +107,22 @@ export default function TelegramBotSettingsPage() {
         body: JSON.stringify({ action }),
       })
       const data = await res.json()
-      if (!res.ok) {
-        showError(data.error || 'Gagal')
+      if (!res.ok || data.success !== true) {
+        showError(data.error || 'تعذرت العملية')
         return
       }
-      await showSuccess(data.message || (action === 'set' ? 'Webhook diaktifkan' : 'Webhook dinonaktifkan'))
+      await showSuccess(action === 'set' ? 'تم تفعيل Webhook' : 'تم تعطيل Webhook')
       loadSettings()
     } catch {
-      showError('Gagal mengubah webhook')
+      showError('تعذر تغيير Webhook')
     } finally {
       setWebhookLoading(null)
     }
   }
 
   const handleRegenerateSecret = async () => {
-    if (!confirm('Regenerate webhook secret? Webhook yang sudah aktif perlu di-set ulang.')) return
+    if (saving || webhookLoading || !settings) return
+    if (!confirm('إعادة توليد رمز Webhook السري؟ سيلزم إعادة إعداد Webhook النشط.')) return
     try {
       setSaving(true)
       const res = await fetch('/api/telegram/bot-settings', {
@@ -126,14 +131,14 @@ export default function TelegramBotSettingsPage() {
         body: JSON.stringify({ ...form, regenerateSecret: true }),
       })
       const data = await res.json()
-      if (!res.ok) {
-        showError(data.error || 'Gagal')
+      if (!res.ok || data.success !== true) {
+        showError(data.error || 'تعذرت العملية')
         return
       }
-      await showSuccess('Secret baru di-generate. Set ulang webhook.')
+      await showSuccess('تم توليد رمز سري جديد؛ أعد إعداد Webhook.')
       loadSettings()
     } catch {
-      showError('Gagal regenerate secret')
+      showError('تعذر توليد الرمز السري')
     } finally {
       setSaving(false)
     }
@@ -151,22 +156,24 @@ export default function TelegramBotSettingsPage() {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] text-center">
         <Shield className="w-10 h-10 text-muted-foreground mb-2" />
-        <p className="text-sm text-muted-foreground">Anda tidak punya izin untuk mengakses halaman ini</p>
+        <p className="text-sm text-muted-foreground">ليس لديك صلاحية الوصول إلى هذه الصفحة</p>
       </div>
     )
   }
 
+  if (!settings) return <div dir="rtl" role="alert" className="p-6">تعذر قراءة إعدادات البوت. <button onClick={loadSettings} className="underline">إعادة المحاولة</button></div>
+
   const webhookActive = settings?.webhook?.url && settings.webhook.url !== ''
 
   return (
-    <div className="space-y-6 max-w-3xl">
+    <div dir="rtl" className="space-y-6 max-w-3xl">
       {/* Header */}
       <div className="flex items-center gap-3">
         <span aria-hidden className="ao-gradient-primary hidden h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white shadow-sm sm:inline-flex"><Bot className="h-5 w-5" /></span>
         <div>
-          <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">Telegram Bot 2-Arah</h1>
+          <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground tracking-tight">بوت تيليجرام التفاعلي</h1>
           <p className="text-sm text-muted-foreground">
-            Bot untuk teknisi/admin: cek redaman ONU & detail pelanggan langsung dari Telegram
+            بوت للفنيين والإدارة للاستعلام عن إشارات ONU وبيانات المشتركين.
           </p>
         </div>
       </div>
@@ -182,18 +189,18 @@ export default function TelegramBotSettingsPage() {
             )}
             <div>
               <p className="font-semibold text-sm">
-                Bot {settings?.enabled ? 'Aktif' : 'Nonaktif'}
+                البوت {settings?.enabled ? 'مفعّل' : 'غير مفعّل'}
               </p>
               <p className="text-xs text-muted-foreground">
                 {settings?.enabled
-                  ? 'Bot siap menerima perintah dari Telegram'
-                  : 'Aktifkan bot untuk mulai menerima perintah'}
+                  ? 'البوت مفعّل في الإعدادات؛ تحقق من حالة الاتصال.'
+                  : 'فعّل البوت لاستقبال الأوامر.'}
               </p>
             </div>
           </div>
           {webhookActive && (
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400">
-              <CheckCircle className="w-3 h-3" /> Webhook Aktif
+              <CheckCircle className="w-3 h-3" /> Webhook مسجل
             </span>
           )}
         </div>
@@ -209,12 +216,12 @@ export default function TelegramBotSettingsPage() {
             )}
             {settings.webhook.pending_update_count !== undefined && settings.webhook.pending_update_count > 0 && (
               <p className="text-xs text-amber-600 dark:text-amber-400">
-                <span className="font-semibold">Pending:</span> {settings.webhook.pending_update_count} update menunggu
+                <span className="font-semibold">قيد الانتظار:</span> {settings.webhook.pending_update_count} تحديثات
               </p>
             )}
             {settings.webhook.last_error_message && (
               <p className="text-xs text-red-600 dark:text-red-400">
-                <span className="font-semibold">Error:</span> {settings.webhook.last_error_message}
+                <span className="font-semibold">خطأ:</span> {settings.webhook.last_error_message}
               </p>
             )}
           </div>
@@ -226,20 +233,22 @@ export default function TelegramBotSettingsPage() {
         {/* Enable toggle */}
         <div className="flex items-center justify-between">
           <div>
-            <label className="text-sm font-semibold">Aktifkan Bot</label>
-            <p className="text-xs text-muted-foreground">Izinkan bot menerima dan memproses pesan</p>
+            <label className="text-sm font-semibold">تفعيل البوت</label>
+            <p className="text-xs text-muted-foreground">السماح للبوت باستقبال الرسائل ومعالجتها</p>
           </div>
           <Toggle checked={form.enabled} onChange={(v) => setForm({ ...form, enabled: v })} />
         </div>
 
-        {/* Bot Token */}
+        {/* رمز البوت */}
         <div>
-          <label className="text-sm font-semibold mb-1.5 block">Bot Token</label>
+          <label className="text-sm font-semibold mb-1.5 block">رمز البوت</label>
           <p className="text-xs text-muted-foreground mb-2">
-            Dapatkan dari <code className="px-1 py-0.5 rounded bg-muted">@BotFather</code> di Telegram
+            احصل على الرمز من <code className="px-1 py-0.5 rounded bg-muted">@BotFather</code> في تيليجرام
           </p>
           <div className="relative">
             <input
+              dir="ltr"
+              autoComplete="off"
               type={showToken ? 'text' : 'password'}
               value={form.botToken}
               onChange={(e) => setForm({ ...form, botToken: e.target.value })}
@@ -256,16 +265,17 @@ export default function TelegramBotSettingsPage() {
           </div>
         </div>
 
-        {/* Webhook Secret */}
+        {/* رمز Webhook السري */}
         {settings?.webhookSecret && (
           <div>
-            <label className="text-sm font-semibold mb-1.5 block">Webhook Secret</label>
+            <label className="text-sm font-semibold mb-1.5 block">رمز Webhook السري</label>
             <p className="text-xs text-muted-foreground mb-2">
-              Token rahasia untuk verifikasi webhook. Jangan dibagikan.
+              رمز للتحقق من الطلبات؛ لا تشاركه.
             </p>
             <div className="flex gap-2">
               <div className="relative flex-1">
                 <input
+                  dir="ltr"
                   type={showSecret ? 'text' : 'password'}
                   value={settings.webhookSecret}
                   readOnly
@@ -282,24 +292,24 @@ export default function TelegramBotSettingsPage() {
               <button
                 type="button"
                 onClick={handleRegenerateSecret}
-                disabled={saving}
+                disabled={saving || webhookLoading !== null}
                 className="px-3 py-2 text-sm rounded-lg border border-input bg-background hover:bg-muted/50 inline-flex items-center gap-1.5"
               >
-                <RefreshCw className="w-3.5 h-3.5" /> Regenerate
+                <RefreshCw className="w-3.5 h-3.5" /> إعادة توليد
               </button>
             </div>
           </div>
         )}
 
-        {/* Allowed Chat IDs */}
+        {/* معرّفات المحادثات المسموح لها */}
         <div>
           <label className="text-sm font-semibold mb-1.5 block flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5" /> Allowed Chat IDs
+            <Users className="w-3.5 h-3.5" /> معرّفات المحادثات المسموح لها
           </label>
           <p className="text-xs text-muted-foreground mb-2">
-            Daftar chat ID yang diizinkan (CSV). Kosongkan untuk mengizinkan semua user.
+            قائمة المعرّفات المصرح لها مفصولة بفواصل. تركها فارغة يسمح للجميع وفق السياسة الحالية.
             <br />
-            <span className="text-amber-600 dark:text-amber-400">⚠️ Kosong = semua orang bisa pakai bot. Sebaiknya isi.</span>
+            <span className="text-amber-600 dark:text-amber-400">تحذير: لا تترك القائمة فارغة عند تفعيل أوامر بيانات المشتركين.</span>
           </p>
           <input
             type="text"
@@ -309,14 +319,14 @@ export default function TelegramBotSettingsPage() {
             className="w-full px-3 py-2 text-sm font-mono rounded-lg border border-input bg-background focus:outline-none focus:ring-2 focus:ring-teal-500/30"
           />
           <p className="text-xs text-muted-foreground mt-1.5">
-            💡 Cara dapatkan chat ID: kirim pesan ke <code className="px-1 py-0.5 rounded bg-muted">@userinfobot</code>
+            يمكن التحقق من معرّف المحادثة باستخدام <code className="px-1 py-0.5 rounded bg-muted">@userinfobot</code>
           </p>
         </div>
 
         {/* Command toggles */}
         <div>
           <label className="text-sm font-semibold mb-3 block flex items-center gap-1.5">
-            <Activity className="w-3.5 h-3.5" /> Perintah yang Diaktifkan
+            <Activity className="w-3.5 h-3.5" /> الأوامر المفعّلة
           </label>
           <div className="space-y-2.5">
             <div className="flex items-center justify-between p-3 rounded-lg border border-input bg-background cursor-pointer hover:bg-muted/30" onClick={() => setForm({ ...form, enableRedaman: !form.enableRedaman })}>
@@ -324,7 +334,7 @@ export default function TelegramBotSettingsPage() {
                 <p className="text-sm font-medium flex items-center gap-1.5">
                   <Search className="w-3.5 h-3.5 text-teal-600" /> /redaman
                 </p>
-                <p className="text-xs text-muted-foreground">Cek redaman/sinyal ONU via GenieACS</p>
+                <p className="text-xs text-muted-foreground">فحص إشارة ONU عبر GenieACS</p>
               </div>
               <Toggle checked={form.enableRedaman} onChange={(v) => setForm({ ...form, enableRedaman: v })} />
             </div>
@@ -333,7 +343,7 @@ export default function TelegramBotSettingsPage() {
                 <p className="text-sm font-medium flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-teal-600" /> /cekpelanggan
                 </p>
-                <p className="text-xs text-muted-foreground">Cari detail pelanggan (nama/username/ID/HP)</p>
+                <p className="text-xs text-muted-foreground">البحث عن المشترك بالاسم أو اسم المستخدم أو المعرّف أو الهاتف</p>
               </div>
               <Toggle checked={form.enableCekPelanggan} onChange={(v) => setForm({ ...form, enableCekPelanggan: v })} />
             </div>
@@ -342,7 +352,7 @@ export default function TelegramBotSettingsPage() {
                 <p className="text-sm font-medium flex items-center gap-1.5">
                   <Bot className="w-3.5 h-3.5 text-teal-600" /> /start, /help
                 </p>
-                <p className="text-xs text-muted-foreground">Tampilkan daftar perintah</p>
+                <p className="text-xs text-muted-foreground">عرض قائمة الأوامر</p>
               </div>
               <Toggle checked={form.enableStart} onChange={(v) => setForm({ ...form, enableStart: v })} />
             </div>
@@ -352,11 +362,11 @@ export default function TelegramBotSettingsPage() {
         {/* Save button */}
         <button
           onClick={handleSave}
-          disabled={saving}
+          disabled={saving || webhookLoading !== null}
           className="w-full px-4 py-2.5 text-sm font-semibold rounded-xl ao-gradient-primary text-white hover:brightness-110 disabled:opacity-50 inline-flex items-center justify-center gap-2"
         >
           {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-          Simpan Pengaturan
+          حفظ الإعدادات
         </button>
       </div>
 
@@ -367,34 +377,34 @@ export default function TelegramBotSettingsPage() {
             <Link2 className="w-4 h-4 text-teal-600" /> Webhook
           </h2>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Set webhook agar Telegram mengirim pesan masuk ke server Anda
+            إعداد Webhook لاستقبال رسائل تيليجرام على الخادم.
           </p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={() => handleWebhook('set')}
-            disabled={webhookLoading !== null || !form.enabled || !form.botToken}
+            disabled={saving || webhookLoading !== null || !form.enabled || !form.botToken}
             className="flex-1 px-3 py-2 text-sm font-medium rounded-lg border border-input bg-background hover:bg-muted/50 disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
           >
             {webhookLoading === 'set' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" />}
-            Aktifkan Webhook
+            تفعيل Webhook
           </button>
           <button
             onClick={() => handleWebhook('unset')}
-            disabled={webhookLoading !== null}
+            disabled={saving || webhookLoading !== null}
             className="flex-1 px-3 py-2 text-sm font-medium rounded-lg border border-input bg-background hover:bg-muted/50 disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
           >
             {webhookLoading === 'unset' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2Off className="w-3.5 h-3.5" />}
-            Nonaktifkan Webhook
+            تعطيل Webhook
           </button>
         </div>
         {webhookActive && (
           <div className="flex items-start gap-2 p-3 rounded-lg bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900">
             <CheckCircle className="w-4 h-4 text-green-600 mt-0.5 shrink-0" />
             <div className="text-xs">
-              <p className="font-semibold text-green-700 dark:text-green-400">Webhook aktif</p>
+              <p className="font-semibold text-green-700 dark:text-green-400">Webhook مسجل</p>
               <p className="text-green-600 dark:text-green-500/80 mt-0.5">
-                Bot siap menerima pesan. Buka Telegram dan kirim <code className="px-1 py-0.5 rounded bg-green-100 dark:bg-green-900/40">/start</code> untuk tes.
+                للتحقق الفعلي افتح تيليجرام وأرسل <code className="px-1 py-0.5 rounded bg-green-100 dark:bg-green-900/40">/start</code> للاختبار.
               </p>
             </div>
           </div>
@@ -404,20 +414,20 @@ export default function TelegramBotSettingsPage() {
       {/* Commands reference */}
       <div className="rounded-xl border border-border bg-muted/20 p-5">
         <h2 className="text-sm font-semibold mb-3 flex items-center gap-1.5">
-          <Bot className="w-4 h-4 text-teal-600" /> Daftar Perintah
+          <Bot className="w-4 h-4 text-teal-600" /> قائمة الأوامر
         </h2>
         <div className="space-y-2 text-xs">
           <div className="flex items-start gap-2">
             <code className="px-2 py-0.5 rounded bg-teal-500/10 text-teal-700 dark:text-teal-400 font-mono shrink-0">{'/redaman <username|serial>'}</code>
-            <span className="text-muted-foreground">Cek sinyal optik ONU (RX/TX power, suhu, uptime, status)</span>
+            <span className="text-muted-foreground">فحص إشارة ONU الضوئية والاستقبال والإرسال والحرارة ومدة التشغيل والحالة</span>
           </div>
           <div className="flex items-start gap-2">
             <code className="px-2 py-0.5 rounded bg-teal-500/10 text-teal-700 dark:text-teal-400 font-mono shrink-0">{'/cekpelanggan <nama>'}</code>
-            <span className="text-muted-foreground">Cari detail pelanggan (nama, username, customer ID, atau nomor HP)</span>
+            <span className="text-muted-foreground">البحث عن بيانات المشترك بالاسم أو اسم المستخدم أو المعرّف أو الهاتف</span>
           </div>
           <div className="flex items-start gap-2">
             <code className="px-2 py-0.5 rounded bg-teal-500/10 text-teal-700 dark:text-teal-400 font-mono shrink-0">/start</code>
-            <span className="text-muted-foreground">Tampilkan daftar perintah</span>
+            <span className="text-muted-foreground">عرض قائمة الأوامر</span>
           </div>
         </div>
       </div>
