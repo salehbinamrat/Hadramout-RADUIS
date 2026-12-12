@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import {lockHotspotRouter} from '@/server/services/radius/hotspot-router-boundary';
 import { radiusVoucherPassword, validRouterAuthMode } from '@/lib/hotspot-auth-mode';
 import { mapVoucherListRow } from '@/lib/voucher-list-row';
 import { normalizeVoucherCreationMode } from '@/lib/voucher-creation-mode';
@@ -295,7 +296,7 @@ export async function generateVouchers(data: GenerateVouchersInput, session: Ses
   // A card and its RADIUS rows must commit together. Only synchronize cards
   // actually inserted by this request; never modify pre-existing identities.
   const { result, createdVouchers, localMode } = await prisma.$transaction(async tx => {
-    const target=routerId?await tx.router.findUniqueOrThrow({where:{id:routerId},select:{authMode:true,isActive:true}}):null;
+    const target=routerId?await lockHotspotRouter(tx,routerId):null;
     if(target&&(!target.isActive||!validRouterAuthMode(target.authMode)))throw Object.assign(new Error('وضع الراوتر غير صالح'),{code:'VALIDATION'});
     const localMode=target?.authMode==='local';
     const result = await tx.hotspotVoucher.createMany({ data: voucherData, skipDuplicates: true });

@@ -1,4 +1,5 @@
 import type {Prisma} from '@prisma/client';
+import {lockHotspotRouter} from './hotspot-router-boundary';
 import {radiusVoucherPassword,validRouterAuthMode} from '@/lib/hotspot-auth-mode';
 import {hotspotRateReply,hotspotVoucherGroup} from '@/lib/hotspot-speed';
 type Voucher={code:string;password:string|null;voucherType:string;routerId:string|null};
@@ -12,7 +13,7 @@ export async function initializeNewVoucherRadius(tx:Prisma.TransactionClient,vou
   tx.radreply.count({where:{username:voucher.code}}),tx.pppoeUser.count({where:{username:voucher.code}})]);
  if(checks||groups||replies||pppoe)throw new Error('Voucher authentication identity already exists');
  if(voucher.routerId){
-  const router=await tx.router.findUniqueOrThrow({where:{id:voucher.routerId},select:{authMode:true,isActive:true}});
+  const router=await lockHotspotRouter(tx,voucher.routerId);
   if(!router.isActive||!validRouterAuthMode(router.authMode))throw new Error('Invalid voucher router mode');
   if(router.authMode==='local')return {mode:'local' as const};
  }

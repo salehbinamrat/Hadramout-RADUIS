@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {PrismaClient} from '@prisma/client';
 import {initializeNewVoucherRadius} from '../src/server/services/radius/new-voucher-radius.service';
 import {hotspotVoucherGroup} from '../src/lib/hotspot-speed';
+import {lockHotspotRouter,assertRouterBoundaryChange} from '../src/server/services/radius/hotspot-router-boundary';
 async function main(){
  assert.equal(process.env.GITHUB_ACTIONS,'true');
  assert.equal(process.env.DATABASE_URL,'mysql://fixture:fixture@127.0.0.1:3306/hadramout_runtime');
@@ -18,6 +19,15 @@ async function main(){
    assert.equal((await create(codes[0],null)).mode,'radius');
    assert.equal((await create(codes[1],local)).mode,'local');
    assert.equal((await create(codes[4],radius,'distinct-ci-password')).mode,'radius');
+   await db.$transaction(async tx=>{
+     assert.equal(await assertRouterBoundaryChange(tx,radius,'local'),false);
+     assert.equal(await assertRouterBoundaryChange(tx,local,'radius'),false);
+     assert.equal(await assertRouterBoundaryChange(tx,radius,null),false);
+     assert.equal(await assertRouterBoundaryChange(tx,radius,'radius'),true);
+     assert.equal(await assertRouterBoundaryChange(tx,radius,'radius','local'),false);
+     assert.equal((await lockHotspotRouter(tx,radius)).isActive,true);
+   },{isolationLevel:'ReadCommitted'});
+   console.log('PASS: actual MariaDB NAS row-lock boundary refuses implicit mode conversion and deletion with assigned vouchers.');
    assert.equal(await db.radcheck.count({where:{username:codes[1]}}),0);
    assert.equal(await db.radusergroup.count({where:{username:codes[1]}}),0);
    assert.equal((await db.radcheck.findFirstOrThrow({where:{username:codes[4],attribute:'Cleartext-Password'}})).value,'distinct-ci-password');

@@ -3,6 +3,7 @@ import { requirePermission } from '@/server/middleware/api-auth';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import net from 'net';
+import { parseRadtestResponse } from '@/lib/radtest-response';
 
 const execFileAsync = promisify(execFile);
 
@@ -48,60 +49,32 @@ export async function POST(req: Request) {
         const startTime = Date.now();
         let stdout = '';
         let stderr = '';
+        let processFailed = false;
+        let timedOut = false;
 
         try {
-            const result = await execFileAsync('radtest', [username, password, host, String(port), radiusSecret]);
+            const result = await execFileAsync('radtest', [username, password, host, String(port), radiusSecret], { timeout: 15000, maxBuffer: 256 * 1024 });
             stdout = result.stdout;
             stderr = result.stderr;
         } catch (error: any) {
             // radtest might return non-zero exit code on Access-Reject, which throws an error
             // We still want to parse the output
+            processFailed = true;
+            timedOut = error.killed === true;
             stdout = error.stdout || '';
             stderr = error.stderr || '';
         }
 
         const duration = Date.now() - startTime;
-        const rawOutput = stdout + stderr;
-
-        const isAccessAccept = rawOutput.includes('Access-Accept');
-        const isAccessReject = rawOutput.includes('Access-Reject');
-        const responseType = isAccessAccept ? 'Access-Accept' : (isAccessReject ? 'Access-Reject' : 'Unknown');
-        const responseCode = isAccessAccept ? '200' : '401'; // Simplified code
-
-        const attributes: { name: string; value: string }[] = [];
-        const lines = rawOutput.split('\n');
-        let parsingAttributes = false;
-
-        for (const line of lines) {
-            if (line.includes('Received Access-Accept') || line.includes('Received Access-Reject')) {
-                parsingAttributes = true;
-                continue;
-            }
-
-            if (parsingAttributes) {
-                const match = line.match(/^\s*([^=\s]+)\s*=\s*(.+)$/);
-                if (match) {
-                    attributes.push({ name: match[1], value: match[2].trim() });
-                }
-            }
-        }
-
         return NextResponse.json({
             success: true,
-            result: {
-                success: isAccessAccept,
-                responseCode,
-                responseType,
-                duration,
-                attributes,
-                rawOutput
-            }
+            result: { ...parseRadtestResponse(stdout, stderr, processFailed, timedOut), duration }
         });
 
-    } catch (error: any) {
-        console.error('Error running radtest:', error);
+    } catch {
+        console.error('RadTest failed before a confirmed response');
         return NextResponse.json(
-            { success: false, error: error.message || 'Failed to run radtest' },
+            { success: false, error: 'Failed to run radtest' },
             { status: 500 }
         );
     }

@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import {lockHotspotRouter} from '@/server/services/radius/hotspot-router-boundary';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
 import { initializeNewVoucherRadius } from '@/server/services/radius/new-voucher-radius.service';
@@ -115,6 +116,7 @@ export async function POST(request: NextRequest) {
     const vouchers: any[] = [];
 
     const result = await prisma.$transaction(async (tx) => {
+      if(agent.routerId)await lockHotspotRouter(tx,agent.routerId);
       // Atomic conditional balance check + decrement in one operation
       // Only decrements if balance >= totalCost AND balance - totalCost >= minBalance
       const balanceResult = await tx.agent.updateMany({
