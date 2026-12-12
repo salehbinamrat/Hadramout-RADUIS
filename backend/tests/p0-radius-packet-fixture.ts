@@ -60,7 +60,13 @@ async function main(){
      const v=await tx.hotspotVoucher.create({data:{id:largeCode,code:largeCode,profileId:largeProfileId,routerId:router,status:'WAITING',voucherType:'different',password}});
      await initializeNewVoucherRadius(tx,v,largeProfile);
    });
+   // Central limited plan also owns total quota; discard only incompatible
+   // direction limits and retain the centrally configured rate.
+   await db.hotspotProfile.update({where:{id:largeProfileId},data:{speed:'8M/8M'}});
+   await db.radreply.createMany({data:[{username:largeCode,attribute:'Mikrotik-Recv-Limit',op:':=',value:'12345'},{username:largeCode,attribute:'Mikrotik-Rate-Limit',op:':=',value:'1M/1M'}]});
    const fullLarge=packet(largeCode,'pap',password,'Accept');
+   assert.doesNotMatch(fullLarge,/Mikrotik-Recv-Limit\s*=/);
+   assert.match(fullLarge,/Mikrotik-Rate-Limit\s*=\s*"?8M\/8M"?/);
    assert.match(fullLarge,/Mikrotik-Total-Limit-Gigawords\s*=\s*50\b/);
    assert.match(fullLarge,/Mikrotik-Total-Limit\s*=\s*0\b/);
    const lv=await db.hotspotVoucher.findUniqueOrThrow({where:{code:largeCode}});
@@ -71,6 +77,28 @@ async function main(){
    await db.radacct.update({where:{acctuniqueid:'ci-p0-large-ledger'},data:{acctinputoctets:BigInt(195)*GiB}});
    packet(largeCode,'pap',password,'Reject');
    console.log('PASS: actual 200 GiB RADIUS card, 165 GiB cumulative use, exact 35 GiB remaining, exhaustion refusal.');
+   // Deliberately stale SQL limits on a genuinely unlimited central plan.
+   const freeCode='ci-p0-unlimited',freeProfileId='ci-p0-unlimited-profile',ppp='ci-p0-pppoe';
+   const freeProfile=await db.hotspotProfile.create({data:{id:freeProfileId,name:freeProfileId,costPrice:1,sellingPrice:2,speed:'',validityValue:3,validityUnit:'DAYS',usageQuota:null,usageDuration:null,sharedUsers:2}});
+   await db.$transaction(async tx=>{
+     const v=await tx.hotspotVoucher.create({data:{id:freeCode,code:freeCode,profileId:freeProfileId,routerId:router,status:'WAITING',voucherType:'different',password}});
+     await initializeNewVoucherRadius(tx,v,freeProfile);
+   });
+   const stale=[['Mikrotik-Total-Limit','12345'],['Mikrotik-Total-Limit-Gigawords','9'],['Mikrotik-Recv-Limit','12345'],['Mikrotik-Recv-Limit-Gigawords','1'],['Mikrotik-Xmit-Limit','12345'],['Mikrotik-Xmit-Limit-Gigawords','1'],['Mikrotik-Rate-Limit','1M/1M']];
+   await db.radreply.createMany({data:stale.map(([attribute,value])=>({username:freeCode,attribute,value,op:':='}))});
+   const unlimited=packet(freeCode,'pap',password,'Accept');
+   for(const [attribute] of stale)assert.doesNotMatch(unlimited,new RegExp(attribute+'\\s*='),'stale '+attribute);
+   assert.match(unlimited,/Session-Timeout\s*=\s*259200\b/);
+   assert.match(unlimited,/Port-Limit\s*=\s*2\b/);
+   assert.match(unlimited,/Acct-Interim-Interval\s*=\s*60\b/);
+   assert.equal(await db.radreply.count({where:{username:freeCode}}),stale.length,'no destructive history cleanup');
+   // A genuine non-Hotspot PPPoE account must retain its own SQL rate.
+   await db.pppoeUser.create({data:{id:ppp,username:ppp,name:ppp,phone:'fixture-only',password,status:'active'}});
+   await db.radcheck.create({data:{username:ppp,attribute:'Cleartext-Password',op:':=',value:password}});
+   await db.radreply.create({data:{username:ppp,attribute:'Mikrotik-Rate-Limit',op:':=',value:'2M/2M'}});
+   const pppReply=packet(ppp,'pap',password,'Accept');
+   assert.match(pppReply,/Mikrotik-Rate-Limit\s*=\s*"?2M\/2M"?/);
+   console.log('PASS: actual central unlimited quota and open speed remove stale reply limits; validity/device/interim retained; PPPoE rate preserved.');
    pm2('stop');stopped=true;
    packet(codes[2],'pap',password,'Reject');
    assert.equal((await db.hotspotVoucher.findUniqueOrThrow({where:{code:codes[2]}})).firstLoginAt,null);
@@ -78,6 +106,14 @@ async function main(){
    console.log('PASS: actual shipped FreeRADIUS SQL + REST packet policy: PAP/CHAP, wrong NAS/password rejection, exact 25 GiB limit, activation, backend-outage refusal.');
  }finally{
    if(stopped)pm2('restart');
+   await db.radreply.deleteMany({where:{username:{in:['ci-p0-unlimited','ci-p0-pppoe','ci-p0-large']}}});
+   await db.radcheck.deleteMany({where:{username:{in:['ci-p0-unlimited','ci-p0-pppoe']}}});
+   await db.radpostauth.deleteMany({where:{username:{in:['ci-p0-unlimited','ci-p0-pppoe']}}});
+   await db.radusergroup.deleteMany({where:{username:'ci-p0-unlimited'}});
+   await db.radgroupreply.deleteMany({where:{groupname:hotspotVoucherGroup('ci-p0-unlimited-profile','ci-p0-unlimited')}});
+   await db.hotspotVoucher.deleteMany({where:{code:'ci-p0-unlimited'}});
+   await db.hotspotProfile.deleteMany({where:{id:'ci-p0-unlimited-profile'}});
+   await db.pppoeUser.deleteMany({where:{id:'ci-p0-pppoe'}});
    await db.radacct.deleteMany({where:{acctuniqueid:{in:['ci-p0-packet-ledger','ci-p0-large-ledger']}}});
    await db.radgroupreply.deleteMany({where:{groupname:hotspotVoucherGroup('ci-p0-large-profile','ci-p0-large')}});
    await db.radusergroup.deleteMany({where:{username:'ci-p0-large'}});

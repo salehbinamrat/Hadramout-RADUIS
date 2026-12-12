@@ -71,6 +71,11 @@ server default {
 
     post-auth {
         # A verified activation must complete before Access-Accept is sent.
+        # Reset the private marker; only a successful final REST decision
+        # can select the central cleanup branch.
+        update control {
+            &Tmp-String-0 !* ANY
+        }
         rest {
             ok = 1
             updated = 1
@@ -89,6 +94,27 @@ server default {
         }
         else {
             reject
+        }
+        # Central plans use total quota, not inherited per-direction limits.
+        # Do not change PPPoE or unmarked accounts.
+        if (&control:Tmp-String-0 =~ /^hadramout-central-(limited|unlimited)-(limited|open)$/) {
+            update reply {
+                &Mikrotik-Recv-Limit !* ANY
+                &Mikrotik-Recv-Limit-Gigawords !* ANY
+                &Mikrotik-Xmit-Limit !* ANY
+                &Mikrotik-Xmit-Limit-Gigawords !* ANY
+            }
+            if (&control:Tmp-String-0 =~ /^hadramout-central-unlimited-/) {
+                update reply {
+                    &Mikrotik-Total-Limit !* ANY
+                    &Mikrotik-Total-Limit-Gigawords !* ANY
+                }
+            }
+            if (&control:Tmp-String-0 =~ /-open$/) {
+                update reply {
+                    &Mikrotik-Rate-Limit !* ANY
+                }
+            }
         }
         update reply {
             Acct-Interim-Interval = 300

@@ -57,6 +57,9 @@ export async function readCentralVoucherPolicy(tx:Prisma.TransactionClient,usern
     if(policy.remainingBytes!==null&&!Object.hasOwn(policy.replies,'Mikrotik-Total-Limit-Gigawords'))
       response['reply:Mikrotik-Total-Limit-Gigawords']=attribute('0');
     if(voucher.profile.speed.trim())response['reply:Mikrotik-Rate-Limit']=attribute(voucher.profile.speed);
+    // Internal control marker, not a reply attribute. The shipped virtual
+    // server uses it to remove stale SQL limits without touching PPPoE.
+    response['control:Tmp-String-0']=attribute('hadramout-central-'+(policy.remainingBytes===null?'unlimited':'limited')+'-'+(voucher.profile.speed.trim()?'limited':'open'));
     response['reply:Acct-Interim-Interval']=attribute('60');
     return {allowed:true as const,attributes:response,voucher};
 

@@ -28,6 +28,31 @@ try {
     assert.equal(res.status,200,'expected HTTP 200 at '+path);
     return res.json();
   }
+  // Exercise the real profile API before any synthetic router is registered.
+  const quotaName='ci-p0-large-http-profile';
+  const profileBody={name:quotaName,costPrice:100,resellerFee:0,speed:'',speedMode:'open',validityValue:3,validityUnit:'DAYS',sharedUsers:1,usageQuota:200*1024**3};
+  const writeProfile=(method,body)=>fetch(origin+'/api/hotspot/profiles',{method,headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+  let quotaId;
+  try{
+    for(const bad of [-1,1.5,'NaN',9007199254740992]){
+      const res=await writeProfile('POST',{...profileBody,usageQuota:bad});
+      assert.equal(res.status,400);
+      assert.equal(await prisma.hotspotProfile.count({where:{name:quotaName}}),0);
+    }
+    const created=await writeProfile('POST',profileBody);assert.equal(created.status,201);
+    const createdBody=await created.json();quotaId=createdBody.profile.id;
+    assert.equal(createdBody.profile.usageQuota,200*1024**3);
+    const updated=await writeProfile('PUT',{...profileBody,id:quotaId,usageQuota:String(500*1024**3)});assert.equal(updated.status,200);
+    assert.equal((await updated.json()).profile.usageQuota,500*1024**3);
+    const rejected=await writeProfile('PUT',{...profileBody,id:quotaId,usageQuota:-1});assert.equal(rejected.status,400);
+    assert.equal((await prisma.hotspotProfile.findUniqueOrThrow({where:{id:quotaId}})).usageQuota,500n*1024n**3n);
+    const unlimited=await writeProfile('PUT',{...profileBody,id:quotaId,usageQuota:null});assert.equal(unlimited.status,200);
+    assert.equal((await unlimited.json()).profile.usageQuota,null);
+    console.log('PASS: authenticated profile API exact 200/500 GiB, invalid quota rejection without writes, explicit unlimited.');
+  }finally{
+    await prisma.radgroupreply.deleteMany({where:{groupname:'hs-'+quotaName}});
+    await prisma.hotspotProfile.deleteMany({where:{name:quotaName}});
+  }
   const design={version:1,name:'CI image design',size:{width:90,height:35},mode:'different',fit:'contain',items:[],background:null};
   const sharp=require('sharp');
   const png=await sharp({create:{width:180,height:70,channels:3,background:'#176e61'}}).png().toBuffer();
