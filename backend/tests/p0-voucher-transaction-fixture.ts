@@ -51,11 +51,18 @@ async function main(){
    const acct=(id:string,input:bigint,output:bigint,time:number)=>({username:codes[5],acctsessionid:id,acctuniqueid:id,nasipaddress:'192.0.2.42',acctstarttime:activated,acctstoptime:now,acctsessiontime:time,acctinputoctets:input,acctoutputoctets:output,calledstationid:'',callingstationid:'ci-device',acctterminatecause:'User-Request',framedipaddress:'192.0.2.43'});
    await db.radacct.createMany({data:[acct('ci-p0-acct-1',BigInt(2)*GiB,BigInt(3)*GiB,7200),acct('ci-p0-acct-2',BigInt(4)*GiB,GiB,3600)]});
    const after=await hook(codes[5]);assert.equal(remaining(after),BigInt(15)*GiB);
+   await db.radacct.create({data:{...acct('hs-ci-p0-legacy',BigInt(0),BigInt(0),0),acctsessionid:'hs-sync-ci-p0-legacy'}});
+   try{
+     const blocked=await hook(codes[5]);assert.equal(blocked['control:Auth-Type'],'Reject');
+     assert.match(blocked['reply:Reply-Message'],/تسوية/);
+     assert.equal(await db.radacct.count({where:{acctuniqueid:'hs-ci-p0-legacy'}}),1);
+   }finally{await db.radacct.deleteMany({where:{acctuniqueid:'hs-ci-p0-legacy'}});}
+   assert.equal(remaining(await hook(codes[5])),BigInt(15)*GiB);
    await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctoutputoctets:BigInt(16)*GiB}});
    assert.equal((await hook(codes[5]))['control:Auth-Type'],'Reject');
    console.log('PASS: actual backend + MariaDB cumulative 25 GiB quota, assigned NAS refusal, remaining 15 GiB and exhausted voucher refusal. No RouterOS packet assertion.');
  }finally{
-   await db.radacct.deleteMany({where:{acctuniqueid:{in:['ci-p0-acct-1','ci-p0-acct-2']}}});
+   await db.radacct.deleteMany({where:{acctuniqueid:{in:['ci-p0-acct-1','ci-p0-acct-2','hs-ci-p0-legacy']}}});
    await db.radgroupreply.deleteMany({where:{groupname:{in:codes.map(c=>hotspotVoucherGroup(profileId,c))}}});
    await db.radusergroup.deleteMany({where:{username:{in:codes}}});
    await db.radcheck.deleteMany({where:{username:{in:codes}}});

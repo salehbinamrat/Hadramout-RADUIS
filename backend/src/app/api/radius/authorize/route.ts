@@ -138,6 +138,10 @@ export async function POST(request: NextRequest) {
     // Cleartext-Password in the REST response, and never hide duplicates.
     const checks=await prisma.radcheck.findMany({where:{username:voucher.code,attribute:'Cleartext-Password'},select:{value:true,nas_identifier:true,op:true}});
     if(checks.length!==1||checks[0].nas_identifier!==null||checks[0].op!==':='||checks[0].value!==radiusVoucherPassword(voucher))return rejectVoucher('بيانات المصادقة غير مؤكدة');
+    // Historical synthetic rows can overlap real sessions. Do not count them,
+    // delete them, or silently grant a fresh balance. Require reconciliation.
+    const synthetic=await prisma.radacct.count({where:{username:voucher.code,OR:[{acctsessionid:{startsWith:'hs-sync-'}},{acctuniqueid:{startsWith:'hs-'}}]}});
+    if(synthetic)return rejectVoucher('سجل المحاسبة يحتاج إلى تسوية قبل السماح بالاتصال');
     const accounting=await prisma.radacct.aggregate({where:{username:voucher.code},_sum:{acctinputoctets:true,acctoutputoctets:true,acctsessiontime:true},_count:{_all:true,acctinputoctets:true,acctoutputoctets:true,acctsessiontime:true}});
     const count=accounting._count._all;
     if((voucher.status==='WAITING'&&count>0)||(voucher.status==='ACTIVE'&&count===0))return rejectVoucher('سجل استخدام الكرت غير مؤكد');

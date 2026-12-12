@@ -23,7 +23,7 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
   const now = nowWIB();
 
   try {
-    // 1. Sync voucher statuses from MikroTik API (works for ALL routers with API creds)
+    // 1. Sync voucher statuses from explicitly Local MikroTik routers
     let mikrotikUpdated = 0;
     try {
       const mtResult = await fetchAllVoucherStatusesFromMikrotik();
@@ -54,14 +54,13 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
       data: { status: 'EXPIRED' },
     });
 
-    // 3a. Close open radacct entries for EXPIRED vouchers
-    // Vouchers that just expired (or were already expired) may still have
-    // open synthetic or real radacct entries. Close them so monitoring,
-    // dashboard, and sessions page no longer show them as online.
+    // 3a. Close only explicit Local synthetic entries for expired vouchers.
+    // Central sessions are not marked disconnected until confirmed by the NAS.
+    // Actual central disconnect enforcement remains a separate mandatory gate.
     let expiredSessionsClosed = 0;
     try {
       const expiredVouchers = await prisma.hotspotVoucher.findMany({
-        where: { status: 'EXPIRED' },
+        where: { status: 'EXPIRED', router: { is: {authMode:'local'} } },
         select: { code: true },
       });
       const expiredCodes = expiredVouchers.map(v => v.code);
@@ -69,6 +68,7 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
         const closeResult = await prisma.radacct.updateMany({
           where: {
             username: { in: expiredCodes },
+            acctsessionid: {startsWith:'hs-sync-'},
             acctstoptime: null,
           },
           data: {
@@ -83,11 +83,9 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
       errors.push(`Close expired sessions: ${e?.message || 'Unknown'}`);
     }
 
-    // 4. Create synthetic radacct entries for ACTIVE vouchers not in radacct
-    // When MikroTik hotspot accounting is not configured (or just migrated to
-    // RADIUS mode), radacct is empty but vouchers are actually active.
-    // Create synthetic radacct rows so dashboard, sessions page, and billing
-    // can display them with proper status.
+    // 4. Compatibility-only synthetic records for explicitly Local vouchers.
+    // Central accounting must originate from actual RADIUS accounting packets.
+    // Existing historical rows are retained for audit, not silently discarded.
     let syntheticCreated = 0;
     let syntheticClosed = 0;
     try {
@@ -95,6 +93,7 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
         where: {
           status: 'ACTIVE',
           firstLoginAt: { not: null },
+          router: {is:{authMode:'local',isActive:true}},
         },
         select: {
           id: true,
@@ -118,7 +117,7 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
         // Fetch routers with API credentials for MikroTik live check
         const routerIds = [...new Set(activeVouchers.map(v => v.routerId).filter(Boolean))] as string[];
         const routers = await prisma.router.findMany({
-          where: { id: { in: routerIds }, isActive: true, username: { not: '' }, password: { not: '' } },
+          where: { id: { in: routerIds }, authMode:'local', isActive: true, username: { not: '' }, password: { not: '' } },
           select: { id: true, name: true, nasname: true, ipAddress: true, port: true, username: true, password: true },
         });
 
