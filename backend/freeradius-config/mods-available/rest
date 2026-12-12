@@ -33,7 +33,7 @@ rest {
 		uri = "${..connect_uri}/api/radius/authorize"
 		method = "post"
 		body = "json"
-		data = "{ \"username\": \"%{User-Name}\", \"nasIp\": \"%{NAS-IP-Address}\", \"nasPort\": \"%{NAS-Port}\", \"calledStationId\": \"%{Called-Station-Id}\" }"
+		data = "{ \"username\": \"%{User-Name}\", \"nasIp\": \"%{NAS-IP-Address}\", \"packetSource\": \"%{Packet-Src-IP-Address}\", \"nasPort\": \"%{NAS-Port}\", \"calledStationId\": \"%{Called-Station-Id}\" }"
 		timeout = 5
 
 		tls = ${..tls}
@@ -47,7 +47,7 @@ rest {
 		uri = "${..connect_uri}/api/radius/post-auth"
 		method = "post"
 		body = "json"
-		data = "{ \"username\": \"%{User-Name}\", \"reply\": \"Access-Accept\", \"nasIp\": \"%{NAS-IP-Address}\" }"
+		data = "{ \"username\": \"%{User-Name}\", \"reply\": \"Access-Accept\", \"nasIp\": \"%{NAS-IP-Address}\", \"packetSource\": \"%{Packet-Src-IP-Address}\" }"
 		timeout = 5
 
 		tls = ${..tls}

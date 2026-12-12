@@ -17,15 +17,27 @@ server default {
         chap
         mschap
         files
-        #
-        # REST authorize: cek status user/voucher ke Next.js app SEBELUM autentikasi.
-        # "-rest" berarti jika REST gagal/timeout, lanjut proses normal (non-fatal).
-        # Jika user kadaluarsa/diblokir, REST set Auth-Type=Reject + Reply-Message.
-        # PENTING: Reply-Message muncul di BROWSER HOTSPOT LOGIN, bukan di log MikroTik.
-        # (MikroTik log selalu "invalid username or password" untuk semua Access-Reject)
-        #
-        -rest
         sql
+        # Authoritative central policy AFTER SQL; no fail-open fallback.
+        rest {
+            ok = 1
+            updated = 1
+            fail = 1
+            invalid = 1
+            notfound = 1
+            reject = 1
+            userlock = 1
+            handled = 1
+            noop = 1
+        }
+        if (ok || updated) {
+            if (&control:Auth-Type == Reject) {
+                reject
+            }
+        }
+        else {
+            reject
+        }
         expiration
         pap
     }
@@ -58,23 +70,32 @@ server default {
     }
 
     post-auth {
+        # A verified activation must complete before Access-Accept is sent.
+        rest {
+            ok = 1
+            updated = 1
+            fail = 1
+            invalid = 1
+            notfound = 1
+            reject = 1
+            userlock = 1
+            handled = 1
+            noop = 1
+        }
+        if (ok || updated) {
+            if (&control:Auth-Type == Reject) {
+                reject
+            }
+        }
+        else {
+            reject
+        }
         update reply {
-            # Kirim Accounting-Interim-Update setiap 5 menit
-            # MikroTik akan sync sesi ke RADIUS setiap interval ini
-            # Stale session threshold di pppoe-session-sync.ts = 30 menit (6x interval)
             Acct-Interim-Interval = 300
         }
-        # All post-auth modules are non-fatal (- prefix) so that RADIUS auth
-        # still succeeds even if IP pool allocation or SQL logging fails.
-        # MikroTik handles IP assignment via profile's address-pool.
         -sql
         -sqlippool
         -cuisql
-        #
-        # REST post-auth: set firstLoginAt, expiresAt, dan buat transaksi keuangan real-time
-        # '-rest' = non-fatal: jika app tidak berjalan, autentikasi tetap berhasil
-        #
-        -rest
 
         Post-Auth-Type REJECT {
             sql

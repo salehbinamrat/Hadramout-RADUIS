@@ -39,11 +39,11 @@ async function main(){
    await db.hotspotProfile.update({where:{id:profileId},data:{usageQuota:BigInt(25)*GiB,usageDuration:30,usageDurationUnit:'DAYS',validityValue:30}});
    await create(codes[5],radius);
    const hook=async(code:string,nasIp='192.0.2.42')=>{
-     const res=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:code,nasIp}),signal:AbortSignal.timeout(15000)});
+     const res=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:code,nasIp,packetSource:nasIp}),signal:AbortSignal.timeout(15000)});
      assert.equal(res.status,200);return res.json();
    };
-   const remaining=(reply:Record<string,string>)=>BigInt(reply['reply:Mikrotik-Total-Limit'])+BigInt(reply['reply:Mikrotik-Total-Limit-Gigawords']||'0')*BigInt(4294967296);
-   const first=await hook(codes[5]);assert.equal(remaining(first),BigInt(25)*GiB);assert.equal(first['reply:Session-Timeout'],'2592000');
+   const remaining=(reply:Record<string,{value:string[]}>)=>BigInt(reply['reply:Mikrotik-Total-Limit'].value[0])+BigInt(reply['reply:Mikrotik-Total-Limit-Gigawords']?.value[0]||'0')*BigInt(4294967296);
+   const first=await hook(codes[5]);assert.equal(remaining(first),BigInt(25)*GiB);assert.equal(first['reply:Session-Timeout'].value[0],'2592000');
    assert.equal((await hook(codes[5],'192.0.2.41'))['control:Auth-Type'],'Reject');
    assert.equal((await hook(codes[1],'192.0.2.41'))['control:Auth-Type'],'Reject');
    const now=new Date(),activated=new Date(now.getTime()-86400000);

@@ -36,8 +36,7 @@ export async function POST(request: NextRequest) {
     username = body.username;
 
     if (!username) {
-      // HTTP 204: no attributes to set, let FreeRADIUS continue
-      return new NextResponse(null, { status: 204 });
+      return NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':'بيانات المصادقة غير صالحة'});
     }
 
     const voucher = await prisma.hotspotVoucher.findUnique({
@@ -129,7 +128,7 @@ export async function POST(request: NextRequest) {
     const rejectVoucher=(reason:string)=>NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':reason});
     // Central cards may authenticate only on a uniquely identified registered RADIUS NAS.
     // Packet-source binding at the actual FreeRADIUS policy is a separate mandatory gate.
-    if(typeof body.nasIp!=='string'||!body.nasIp)return rejectVoucher('تعذر تحديد الشبكة');
+    if(typeof body.nasIp!=='string'||!body.nasIp||body.packetSource!==body.nasIp)return rejectVoucher('تعذر إثبات هوية الشبكة');
     const targets=await prisma.router.findMany({where:{nasname:body.nasIp},select:{id:true,authMode:true,isActive:true}});
     if(targets.length!==1||!targets[0].isActive||targets[0].authMode!=='radius'||(voucher.routerId&&voucher.routerId!==targets[0].id))return rejectVoucher('الكرت غير مصرح له على هذه الشبكة');
     try{radiusVoucherPassword(voucher);}catch{return rejectVoucher('بيانات الكرت غير صالحة');}
@@ -152,9 +151,12 @@ export async function POST(request: NextRequest) {
     // Preliminary central policy: final FreeRADIUS attribute precedence,
     // actual packet-source proof, accounting reservations and active session
     // enforcement are still mandatory acceptance gates for this draft.
-    const response:Record<string,string>={};
-    for(const [attribute,value] of Object.entries(policy.replies))response['reply:'+attribute]=value;
-    if(voucher.profile.speed.trim())response['reply:Mikrotik-Rate-Limit']=voucher.profile.speed;
+    // Explicit rlm_rest replacement operators avoid a stale SQL reply winning.
+    const attribute=(value:string)=>({op:':=',do_xlat:false,value:[value]});
+    const response:Record<string,ReturnType<typeof attribute>>={};
+    for(const [key,value] of Object.entries(policy.replies))response['reply:'+key]=attribute(value);
+    if(voucher.profile.speed.trim())response['reply:Mikrotik-Rate-Limit']=attribute(voucher.profile.speed);
+    response['reply:Acct-Interim-Interval']=attribute('60');
     return NextResponse.json(response);
 
   } catch (error: any) {

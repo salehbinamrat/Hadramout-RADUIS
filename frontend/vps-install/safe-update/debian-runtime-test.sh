@@ -144,6 +144,18 @@ server hadramout-ci-voucher {
   }
 }
 RADIUS
+# Exercise the exact shipped policy and REST module on an additional CI-only
+# loopback listener. Only the listener identity/ports and module instance name differ.
+sed 's/^rest {/rest hadramout_p0_rest {/' "$ROOT/backend/freeradius-config/mods-available/rest" >/etc/freeradius/3.0/mods-enabled/hadramout-p0-rest
+python3 - "$ROOT/backend/freeradius-config/sites-available/default" <<'PY'
+import sys
+from pathlib import Path
+s=Path(sys.argv[1]).read_text()
+assert s.count('port = 0')==2
+s=s.replace('server default {','server hadramout-p0 {',1).replace('ipaddr = *','ipaddr = 127.0.0.1').replace('port = 0','port = 18130',1).replace('port = 0','port = 18131',1)
+s=s.replace('        rest {','        hadramout_p0_rest {').replace('        -rest\n','        -hadramout_p0_rest\n')
+Path('/etc/freeradius/3.0/sites-enabled/hadramout-p0').write_text(s)
+PY
 freeradius -XC >"$DIR/radius-check.log" 2>&1 || { cat "$DIR/radius-check.log"; exit 1; }
 freeradius -f >"$DIR/radius.log" 2>&1 &
 radius_pid=$!
@@ -159,6 +171,8 @@ result=$(timeout 5 radtest -t pap hadramout_ci incorrect-fixture-password 127.0.
 grep -Eq '^[[:space:]]*Received Access-Reject Id [0-9]+' <<<"$result"
 node "$ROOT/backend/tests/voucher-list-runtime-fixture.mjs" "$origin"
 (cd "$ROOT/backend" && pnpm exec tsx tests/p0-voucher-transaction-fixture.ts)
+(cd "$ROOT/backend" && pnpm exec tsx tests/p0-radius-packet-fixture.ts)
+wait_healthy
 echo 'PASS: actual candidate standalone builds, PM2 front/back, Nginx, MariaDB outage/recovery, API auth, and isolated FreeRADIUS accept/reject. Not a full Debian VM upgrade.'
 # Run in this same disposable container, keeping MariaDB, Nginx and RADIUS alive.
 source "$tool/legacy-switch-test.sh"

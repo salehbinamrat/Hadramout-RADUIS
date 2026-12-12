@@ -11,10 +11,7 @@ import { nanoid } from "nanoid";
  * 2. Check if voucher is expired
  * 3. Update voucher status
  *
- * TIMEZONE: Use nowWIB() (WIB-as-UTC) for firstLoginAt and expiresAt.
- * This is consistent with createdAt (MySQL NOW() with time_zone='+07:00')
- * and hotspot_sync cron which uses nowWIB() for expiry comparison.
- * formatWIB() displays the UTC values as-is = WIB time.
+ * New firstLoginAt and expiresAt are absolute UTC instants. Historical rows are not shifted.
  */
 
 export async function POST(request: NextRequest) {
@@ -23,7 +20,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { username, reply } = body;
+    const { username, reply, nasIp, packetSource } = body;
 
     // Only process Access-Accept
     if (reply !== "Access-Accept") {
@@ -44,6 +41,11 @@ export async function POST(request: NextRequest) {
       return new NextResponse(null, { status: 204 });
     }
 
+    const deny=(message:string)=>NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':message});
+    if(typeof nasIp!=='string'||!nasIp||packetSource!==nasIp)return deny('تعذر إثبات هوية الشبكة');
+    const targets=await prisma.router.findMany({where:{nasname:nasIp},select:{id:true,authMode:true,isActive:true}});
+    if(targets.length!==1||targets[0].authMode!=='radius'||!targets[0].isActive||(voucher.routerId&&voucher.routerId!==targets[0].id))return deny('الشبكة غير مصرح لها');
+    if(!['WAITING','ACTIVE'].includes(voucher.status)||!voucher.profile.isActive||(voucher.firstLoginAt===null)!==(voucher.expiresAt===null))return deny('حالة الكرت غير مؤكدة');
     // Store new activation instants in UTC. Never shift historical records.
     const now = new Date();
     
@@ -104,7 +106,7 @@ export async function POST(request: NextRequest) {
           status: "ACTIVE",
         },
       });
-      if (activated.count !== 1) return new NextResponse(null, { status: 204 });
+      if (activated.count !== 1) return deny('تفعيل الكرت متزامن؛ أعد المحاولة بعد تأكيد الجلسة');
 
       // Auto-sync to Keuangan (realtime for manual/agent vouchers)
       if (!voucher.orderId) {
@@ -189,9 +191,7 @@ export async function POST(request: NextRequest) {
     // Subsequent logins: just verify not expired
     return new NextResponse(null, { status: 204 });
   } catch (error: any) {
-    console.error("RADIUS post-auth error:", error);
-    // HTTP 204 on error: authentication already succeeded in FreeRADIUS SQL module,
-    // REST failure should not block the user from connecting.
-    return new NextResponse(null, { status: 204 });
+    console.error('RADIUS post-auth verification failed');
+    return NextResponse.json({error:'تعذر تثبيت تفعيل الحساب'},{status:503});
   }
 }

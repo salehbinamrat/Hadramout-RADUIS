@@ -72,10 +72,10 @@ try {
       const replies=await prisma.radgroupreply.findMany({where:{groupname:membership[0].groupname}});
       assert.ok(replies.some(v=>v.attribute==='Mikrotik-Group'));
       assert.ok(replies.some(v=>v.attribute==='Session-Timeout'));
-      const hook=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:card.code,nasIp:'192.0.2.51'}),signal:AbortSignal.timeout(10000)});
+      const hook=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:card.code,nasIp:'192.0.2.51',packetSource:'192.0.2.51'}),signal:AbortSignal.timeout(10000)});
       assert.equal(hook.status,200);
-      const policy=await hook.json();assert.equal(policy['reply:Session-Timeout'],'259200');
-      assert.equal(policy['reply:Port-Limit'],'1');
+      const policy=await hook.json();assert.equal(policy['reply:Session-Timeout'].value[0],'259200');
+      assert.equal(policy['reply:Port-Limit'].value[0],'1');
       assert.ok(!Object.hasOwn(policy,'control:Cleartext-Password')&&!Object.hasOwn(policy,'control:Auth-Type'));
       for(const method of ['pap','chap']) {
         radiusResult(method,card.code,card.password||card.code,'Accept');
