@@ -57,3 +57,18 @@ test('unknown or malformed history/accounting does not silently turn into unlimi
   assert.throws(()=>evaluate({usageDuration:0}));
   assert.throws(()=>evaluate({usageQuota:undefined as unknown as null}));
 });
+
+test('large field quotas: 150, 151, 200, 500 GiB and 1 TiB preserve exact remaining bytes', () => {
+  for(const size of [150,151,200,500,1024]){
+    const quota=BigInt(size)*GiB;
+    const full=evaluate({usageQuota:quota});
+    assert.equal(reconstructed(full.replies),quota);
+    const used=quota-BigInt(3)*GiB-BigInt(17);
+    const reduced=evaluate({usageQuota:quota,consumedInputBytes:used/BigInt(2),consumedOutputBytes:used-used/BigInt(2)});
+    assert.equal(reduced.remainingBytes,BigInt(3)*GiB+BigInt(17));
+    assert.equal(reconstructed(reduced.replies),BigInt(3)*GiB+BigInt(17));
+    const last=evaluate({usageQuota:quota,consumedInputBytes:quota-BigInt(1)});
+    assert.equal(reconstructed(last.replies),BigInt(1));
+    assert.equal(evaluate({usageQuota:quota,consumedOutputBytes:quota}).reason,'quota-exhausted');
+  }
+});

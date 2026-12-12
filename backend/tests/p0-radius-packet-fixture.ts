@@ -52,6 +52,25 @@ async function main(){
    await db.radacct.update({where:{acctuniqueid:acctId},data:{acctstoptime:new Date(),acctinputoctets:BigInt(25)*GiB}});
    packet(codes[0],'pap',password,'Reject');
    console.log('PASS: real RADIUS reconnect low quota high-word reset, observed open session cap and quota exhaustion.');
+   // Large field quota: provision a fresh 200 GiB profile/card; verify
+   // actual VSA encoding and cumulative consumption over 150 GiB.
+   const largeCode='ci-p0-large',largeProfileId='ci-p0-large-profile';
+   const largeProfile=await db.hotspotProfile.create({data:{id:largeProfileId,name:largeProfileId,costPrice:1,sellingPrice:2,speed:'',validityValue:30,validityUnit:'DAYS',usageQuota:BigInt(200)*GiB}});
+   await db.$transaction(async tx=>{
+     const v=await tx.hotspotVoucher.create({data:{id:largeCode,code:largeCode,profileId:largeProfileId,routerId:router,status:'WAITING',voucherType:'different',password}});
+     await initializeNewVoucherRadius(tx,v,largeProfile);
+   });
+   const fullLarge=packet(largeCode,'pap',password,'Accept');
+   assert.match(fullLarge,/Mikrotik-Total-Limit-Gigawords\s*=\s*50\b/);
+   assert.match(fullLarge,/Mikrotik-Total-Limit\s*=\s*0\b/);
+   const lv=await db.hotspotVoucher.findUniqueOrThrow({where:{code:largeCode}});
+   await db.radacct.create({data:{username:largeCode,acctsessionid:'ci-p0-large-ledger',acctuniqueid:'ci-p0-large-ledger',nasipaddress:'127.0.0.1',acctstarttime:lv.firstLoginAt,acctstoptime:new Date(),acctsessiontime:60,acctinputoctets:BigInt(160)*GiB,acctoutputoctets:BigInt(5)*GiB,calledstationid:'',callingstationid:'ci-large-device',acctterminatecause:'User-Request',framedipaddress:'192.0.2.56'}});
+   const largeRemaining=packet(largeCode,'chap',password,'Accept');
+   assert.match(largeRemaining,/Mikrotik-Total-Limit-Gigawords\s*=\s*8\b/);
+   assert.match(largeRemaining,/Mikrotik-Total-Limit\s*=\s*3221225472\b/);
+   await db.radacct.update({where:{acctuniqueid:'ci-p0-large-ledger'},data:{acctinputoctets:BigInt(195)*GiB}});
+   packet(largeCode,'pap',password,'Reject');
+   console.log('PASS: actual 200 GiB RADIUS card, 165 GiB cumulative use, exact 35 GiB remaining, exhaustion refusal.');
    pm2('stop');stopped=true;
    packet(codes[2],'pap',password,'Reject');
    assert.equal((await db.hotspotVoucher.findUniqueOrThrow({where:{code:codes[2]}})).firstLoginAt,null);
@@ -59,7 +78,14 @@ async function main(){
    console.log('PASS: actual shipped FreeRADIUS SQL + REST packet policy: PAP/CHAP, wrong NAS/password rejection, exact 25 GiB limit, activation, backend-outage refusal.');
  }finally{
    if(stopped)pm2('restart');
-   await db.radacct.deleteMany({where:{acctuniqueid:'ci-p0-packet-ledger'}});
+   await db.radacct.deleteMany({where:{acctuniqueid:{in:['ci-p0-packet-ledger','ci-p0-large-ledger']}}});
+   await db.radgroupreply.deleteMany({where:{groupname:hotspotVoucherGroup('ci-p0-large-profile','ci-p0-large')}});
+   await db.radusergroup.deleteMany({where:{username:'ci-p0-large'}});
+   await db.radcheck.deleteMany({where:{username:'ci-p0-large'}});
+   await db.radpostauth.deleteMany({where:{username:'ci-p0-large'}});
+   await db.hotspotVoucher.deleteMany({where:{code:'ci-p0-large'}});
+   await db.hotspotProfile.deleteMany({where:{id:'ci-p0-large-profile'}});
+
    await db.radgroupreply.deleteMany({where:{groupname:{in:codes.map(c=>hotspotVoucherGroup(profileId,c))}}});
    await db.radusergroup.deleteMany({where:{username:{in:codes}}});
    await db.radcheck.deleteMany({where:{username:{in:codes}}});

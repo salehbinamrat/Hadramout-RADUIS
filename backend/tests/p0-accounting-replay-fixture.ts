@@ -39,20 +39,20 @@ async function main() {
   try {
     send('Start',0,0n,0n);
     const first=await row();assert.ok(first.acctstarttime);
-    send('Interim-Update',120,2n*G+20n,G+30n);
-    const interim=await row();counters(interim,120,2n*G+20n,G+30n);
+    send('Interim-Update',120,40n*G+20n,G+30n);
+    const interim=await row();counters(interim,120,40n*G+20n,G+30n);
     send('Interim-Update',60,10n,20n,30);
-    const delayed=await row();counters(delayed,120,2n*G+20n,G+30n);
+    const delayed=await row();counters(delayed,120,40n*G+20n,G+30n);
     assert.ok(delayed.acctupdatetime&&interim.acctupdatetime&&delayed.acctupdatetime>=interim.acctupdatetime);
     send('Start',0,0n,0n,20);
-    const replay=await row();counters(replay,120,2n*G+20n,G+30n);
+    const replay=await row();counters(replay,120,40n*G+20n,G+30n);
     assert.equal(replay.acctstarttime?.getTime(),first.acctstarttime?.getTime());
-    send('Stop',180,3n*G+40n,G+50n);
-    const stopped=await row();counters(stopped,180,3n*G+40n,G+50n);assert.ok(stopped.acctstoptime);
+    send('Stop',180,45n*G+40n,G+50n);
+    const stopped=await row();counters(stopped,180,45n*G+40n,G+50n);assert.ok(stopped.acctstoptime);
     send('Stop',100,G,10n,20);
     send('Interim-Update',110,100n,100n,15);
     send('Start',0,0n,0n,10);
-    const closed=await row();counters(closed,180,3n*G+40n,G+50n);
+    const closed=await row();counters(closed,180,45n*G+40n,G+50n);
     assert.equal(closed.acctstoptime?.getTime(),stopped.acctstoptime?.getTime());
     assert.equal(closed.acctstarttime?.getTime(),first.acctstarttime?.getTime());
     console.log('PASS: actual UDP accounting Start/Interim/Stop, repeated packets, late counters, 64-bit totals, stable session identity and closed state.');
