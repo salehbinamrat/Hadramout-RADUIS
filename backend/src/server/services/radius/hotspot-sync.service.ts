@@ -1,6 +1,7 @@
 import 'server-only'
 import { prisma } from '@/server/db/client'
 import { hotspotRateReply, hotspotVoucherGroup } from '@/lib/hotspot-speed'
+import { radiusVoucherPassword } from '@/lib/hotspot-auth-mode'
 
 /**
  * Sync hotspot profile to RADIUS radgroupreply table
@@ -78,6 +79,8 @@ export async function syncVoucherToRadius(
       throw new Error('Voucher not found')
     }
 
+    if(voucher.routerId && (!voucher.router || !voucher.router.isActive || !['local','radius'].includes(voucher.router.authMode)))throw new Error('Invalid voucher router mode');
+    if(voucher.router?.authMode==='local')return {success:true,groupName:null,skippedLocal:true};
     // Generate unique group name per voucher: hotspot-{profileName}-{voucherCode}
     const profileName = voucher.profile.name.toLowerCase().replace(/[^a-z0-9]/g, '')
     const uniqueGroupName = `hotspot-${profileName}-${voucher.code}`
@@ -86,7 +89,8 @@ export async function syncVoucherToRadius(
     const mikrotikProfile = customGroupProfile || voucher.profile.groupProfile || 'SALFANET'
 
     // Determine password: custom, voucher's separate password, or same as code
-    const password = customPassword || voucher.password || voucher.code
+    const password = radiusVoucherPassword(voucher)
+    if(customPassword!==undefined && customPassword!==password)throw new Error('Credential override refused')
 
     // 1. Add to radcheck (password only)
     // Note: NAS-IP-Address restriction via radcheck doesn't work in standard FreeRADIUS

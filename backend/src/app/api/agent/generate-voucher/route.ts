@@ -1,6 +1,7 @@
+import { randomInt } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
-import { syncVoucherToRadius } from '@/server/services/radius/hotspot-sync.service';
+import { initializeNewVoucherRadius } from '@/server/services/radius/new-voucher-radius.service';
 import { syncVoucherToAssignedRouter } from '@/server/services/mikrotik/hotspot-voucher.service';
 import { logActivity } from '@/server/services/activity-log.service';
 import { nowWIB } from '@/lib/timezone';
@@ -134,6 +135,11 @@ export async function POST(request: NextRequest) {
       // Generate vouchers — only if balance was successfully decremented
       for (let i = 0; i < quantity; i++) {
         const code = generateVoucherCode(codeLength, prefix, codeType);
+        let password:string|null=null;
+        if(voucherType==='different'){
+          for(let attempt=0;attempt<100;attempt++){const candidate=generateVoucherCode(codeLength,'',codeType);if(candidate!==code){password=candidate;break;}}
+          if(!password)throw new Error('Unable to generate distinct credentials');
+        }
         const voucher = await tx.hotspotVoucher.create({
           data: {
             id: crypto.randomUUID(),
@@ -145,14 +151,16 @@ export async function POST(request: NextRequest) {
             status: 'WAITING',
             voucherType,
             codeType,
-            password: voucherType === 'different' ? generateVoucherCode(codeLength, '', codeType) : null,
+            password,
           },
         });
+        await initializeNewVoucherRadius(tx,voucher,profile);
+        await tx.agentSale.create({data:{id:crypto.randomUUID(),agentId,voucherCode:voucher.code,profileName:profile.name,amount:profile.resellerFee,createdAt:new Date()}});
         vouchers.push(voucher);
       }
 
       return { vouchers };
-    }).catch((err: any) => {
+    }, {timeout:120000}).catch((err: any) => {
       if (err?.message === 'BALANCE_INSUFFICIENT') {
         return { insufficientBalance: true as const };
       }
@@ -170,44 +178,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Record agent sales immediately (agent has paid costPrice)
-    // resellerFee is agent's profit margin (sellingPrice - costPrice)
-    for (const voucher of vouchers) {
-      try {
-        await prisma.agentSale.create({
-          data: {
-            id: crypto.randomUUID(),
-            agentId: agentId,
-            voucherCode: voucher.code,
-            profileName: profile.name,
-            amount: profile.resellerFee, // Agent profit per voucher
-            createdAt: nowWIB(),
-          },
-        });
-      } catch (saleError) {
-        console.error(`Failed to record sale for ${voucher.code}:`, saleError);
-      }
-    }
-
-    // Auto-sync to RADIUS — inline logic matching admin route exactly
-    // Uses vouchers already in memory + profile data to avoid re-fetch issues
-    let syncSuccessCount = 0;
-    let syncFailCount = 0;
-    for (const voucher of vouchers) {
-      try {
-        const password = voucher.password || voucher.code; // 'same' type: username = password = code
-        const groupProfile = profile.groupProfile || profile.name;
-        await syncVoucherToRadius(voucher.code, password, groupProfile);
-        syncSuccessCount++;
-      } catch (syncError: any) {
-        syncFailCount++;
-        console.error(`[RADIUS SYNC] Failed for voucher ${voucher.code}: ${syncError?.message}`);
-      }
-    }
-    console.log(`[RADIUS SYNC] Agent batch ${batchCode}: ${syncSuccessCount} OK, ${syncFailCount} failed`);
-    if (syncFailCount > 0) {
-      console.error(`[RADIUS SYNC] ${syncFailCount} voucher(s) failed to sync for agent ${agent.name}`);
-    }
+    // Debit, card, sale and central authentication rows committed together.
 
     // Sync to MikroTik local NAS (creates /ip/hotspot/user via API)
     // Voucher has routerId from agent's assigned router, so it syncs to that specific router
@@ -317,7 +288,7 @@ function generateVoucherCode(length: number = 6, prefix: string = '', codeType: 
   const randomLength = Math.max(1, length - prefix.length);
   let code = prefix;
   for (let i = 0; i < randomLength; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
+    code += chars.charAt(randomInt(chars.length));
   }
   return code;
 }
