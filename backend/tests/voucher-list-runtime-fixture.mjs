@@ -1,6 +1,7 @@
 // Disposable Debian CI database only. Exercise the real authenticated HTTP list.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
 const require=createRequire(import.meta.url);
 const {PrismaClient}=require('@prisma/client');
 const {encode}=require('next-auth/jwt');
@@ -27,6 +28,31 @@ try {
     assert.equal(res.status,200,'expected HTTP 200 at '+path);
     return res.json();
   }
+  // Exercise the real profile API before any synthetic router is registered.
+  const quotaName='ci-p0-large-http-profile';
+  const profileBody={name:quotaName,costPrice:100,resellerFee:0,speed:'',speedMode:'open',validityValue:3,validityUnit:'DAYS',sharedUsers:1,usageQuota:200*1024**3};
+  const writeProfile=(method,body)=>fetch(origin+'/api/hotspot/profiles',{method,headers:{...headers,'content-type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(30000)});
+  let quotaId;
+  try{
+    for(const bad of [-1,1.5,'NaN',9007199254740992]){
+      const res=await writeProfile('POST',{...profileBody,usageQuota:bad});
+      assert.equal(res.status,400);
+      assert.equal(await prisma.hotspotProfile.count({where:{name:quotaName}}),0);
+    }
+    const created=await writeProfile('POST',profileBody);assert.equal(created.status,201);
+    const createdBody=await created.json();quotaId=createdBody.profile.id;
+    assert.equal(createdBody.profile.usageQuota,200*1024**3);
+    const updated=await writeProfile('PUT',{...profileBody,id:quotaId,usageQuota:String(500*1024**3)});assert.equal(updated.status,200);
+    assert.equal((await updated.json()).profile.usageQuota,500*1024**3);
+    const rejected=await writeProfile('PUT',{...profileBody,id:quotaId,usageQuota:-1});assert.equal(rejected.status,400);
+    assert.equal((await prisma.hotspotProfile.findUniqueOrThrow({where:{id:quotaId}})).usageQuota,500n*1024n**3n);
+    const unlimited=await writeProfile('PUT',{...profileBody,id:quotaId,usageQuota:null});assert.equal(unlimited.status,200);
+    assert.equal((await unlimited.json()).profile.usageQuota,null);
+    console.log('PASS: authenticated profile API exact 200/500 GiB, invalid quota rejection without writes, explicit unlimited.');
+  }finally{
+    await prisma.radgroupreply.deleteMany({where:{groupname:'hs-'+quotaName}});
+    await prisma.hotspotProfile.deleteMany({where:{name:quotaName}});
+  }
   const design={version:1,name:'CI image design',size:{width:90,height:35},mode:'different',fit:'contain',items:[],background:null};
   const sharp=require('sharp');
   const png=await sharp({create:{width:180,height:70,channels:3,background:'#176e61'}}).png().toBuffer();
@@ -38,6 +64,61 @@ try {
   const bad=await validate({...rasterDesign,background:{type:'image/png',base64:png.subarray(0,8).toString('base64')}});assert.equal(bad.status,400);assert.equal((await bad.json()).success,false);
   assert.equal(await prisma.voucherTemplate.count(),before);
   console.log('PASS: authenticated server design validation, valid raster, damaged raster refusal and no template writes.');
+  // Exercise generation and the real internal authorization hook for all three
+  // supported input modes using only synthetic cards on the disposable database.
+  const loginBatch='CI-VOUCHER-AUTH-MODES';
+  const authRouter='ci-p0-auth-nas';
+  await prisma.router.create({data:{id:authRouter,name:authRouter,shortname:authRouter,nasname:'192.0.2.51',ipAddress:'192.0.2.51',authMode:'radius',isActive:true}});
+  function radiusResult(mode, username, password, expected) {
+    const result=spawnSync('radtest',['-t',mode,username,password,'127.0.0.1:18129','0','testing123'],{encoding:'utf8',timeout:15000,maxBuffer:65536});
+    assert.ok(!result.error,'RADIUS fixture invocation failed');
+    const replies=(result.stdout+'\n'+result.stderr).match(/^\s*Received Access-(?:Accept|Reject|Challenge) Id \d+/gm)||[];
+    assert.equal(replies.length,1,'expected a single real RADIUS reply');
+    assert.ok(replies[0].includes('Access-'+expected+' Id '),'unexpected actual RADIUS reply');
+  }
+  try {
+    for (const mode of ['username-only','same','different']) {
+      const created=await fetch(origin+'/api/hotspot/voucher',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify({quantity:1,profileId:profileIds[1],voucherType:mode,codeType:'alpha-upper',prefix:'CI-AUTH-',codeLength:16,batchCode:loginBatch}),signal:AbortSignal.timeout(30000)});
+      assert.equal(created.status,201);
+      const body=await created.json();
+      assert.equal(body.count,1);assert.equal(body.syncCount,1);
+    }
+    const cards=await prisma.hotspotVoucher.findMany({where:{batchCode:loginBatch}});
+    assert.equal(cards.length,3);
+    assert.equal(cards.filter(v=>v.voucherType==='same').length,2);
+    assert.equal(cards.filter(v=>v.voucherType==='different').length,1);
+    for (const card of cards) {
+      const rows=await prisma.radcheck.findMany({where:{username:card.code,attribute:'Cleartext-Password',nas_identifier:null}});
+      assert.equal(rows.length,1);
+      assert.ok(rows[0].value===(card.password||card.code),'credential contract mismatch');
+      if(card.voucherType==='different')assert.ok(card.password&&card.password!==card.code,'distinct password required');
+      const membership=await prisma.radusergroup.findMany({where:{username:card.code}});
+      assert.equal(membership.length,1);
+      const replies=await prisma.radgroupreply.findMany({where:{groupname:membership[0].groupname}});
+      assert.ok(replies.some(v=>v.attribute==='Mikrotik-Group'));
+      assert.ok(replies.some(v=>v.attribute==='Session-Timeout'));
+      const hook=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:card.code,nasIp:'192.0.2.51',packetSource:'192.0.2.51'}),signal:AbortSignal.timeout(10000)});
+      assert.equal(hook.status,200);
+      const policy=await hook.json();assert.equal(policy['reply:Session-Timeout'].value[0],'259200');
+      assert.equal(policy['reply:Port-Limit'].value[0],'1');
+      assert.ok(!Object.hasOwn(policy,'control:Cleartext-Password')&&!Object.hasOwn(policy,'control:Auth-Type'));
+      for(const method of ['pap','chap']) {
+        radiusResult(method,card.code,card.password||card.code,'Accept');
+        radiusResult(method,card.code,'incorrect-ci-only','Reject');
+        if(card.voucherType==='different')radiusResult(method,card.code,card.code,'Reject');
+      }
+    }
+    console.log('PASS: synthetic voucher generation, SQL authentication rows, internal status hook, and actual FreeRADIUS PAP/CHAP accept and reject for all three input modes.');
+  }finally{
+    const cards=await prisma.hotspotVoucher.findMany({where:{batchCode:loginBatch}});
+    const names=cards.map(c=>c.code);
+    const groups=await prisma.radusergroup.findMany({where:{username:{in:names}}});
+    await prisma.radgroupreply.deleteMany({where:{groupname:{in:groups.map(g=>g.groupname)}}});
+    await prisma.radusergroup.deleteMany({where:{username:{in:names}}});
+    await prisma.radcheck.deleteMany({where:{username:{in:names}}});
+    await prisma.hotspotVoucher.deleteMany({where:{batchCode:loginBatch}});
+    await prisma.router.deleteMany({where:{id:authRouter}});
+  }
   const all=await get('/api/hotspot/voucher?batchCode='+batch);
   assert.equal(all.total,5);
   assert.equal(all.stats.waiting,5);

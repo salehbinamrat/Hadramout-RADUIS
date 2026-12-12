@@ -2,7 +2,8 @@
 import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nanoid } from "nanoid";
-import { nowWIB } from "@/lib/timezone";
+import { readCentralVoucherPolicy } from "@/server/services/radius/central-voucher-policy";
+
 
 /**
  * RADIUS Post-Auth Hook
@@ -11,10 +12,7 @@ import { nowWIB } from "@/lib/timezone";
  * 2. Check if voucher is expired
  * 3. Update voucher status
  *
- * TIMEZONE: Use nowWIB() (WIB-as-UTC) for firstLoginAt and expiresAt.
- * This is consistent with createdAt (MySQL NOW() with time_zone='+07:00')
- * and hotspot_sync cron which uses nowWIB() for expiry comparison.
- * formatWIB() displays the UTC values as-is = WIB time.
+ * New firstLoginAt and expiresAt are absolute UTC instants. Historical rows are not shifted.
  */
 
 export async function POST(request: NextRequest) {
@@ -23,7 +21,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const body = await request.json();
-    const { username, reply } = body;
+    const { username, reply, nasIp, packetSource } = body;
 
     // Only process Access-Accept
     if (reply !== "Access-Accept") {
@@ -31,7 +29,7 @@ export async function POST(request: NextRequest) {
       return new NextResponse(null, { status: 204 });
     }
 
-    const voucher = await prisma.hotspotVoucher.findUnique({
+    let voucher = await prisma.hotspotVoucher.findUnique({
       where: { code: username },
       include: { profile: true },
     });
@@ -44,14 +42,19 @@ export async function POST(request: NextRequest) {
       return new NextResponse(null, { status: 204 });
     }
 
-    // Get current time in WIB-as-UTC format (consistent with createdAt and hotspot_sync cron)
-    const now = nowWIB();
+    const deny=(message:string)=>NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':message});
+    if(typeof nasIp!=='string'||!nasIp||packetSource!==nasIp)return deny('تعذر إثبات هوية الشبكة');
+    const targets=await prisma.router.findMany({where:{nasname:nasIp},select:{id:true,authMode:true,isActive:true}});
+    if(targets.length!==1||targets[0].authMode!=='radius'||!targets[0].isActive||(voucher.routerId&&voucher.routerId!==targets[0].id))return deny('الشبكة غير مصرح لها');
+    if(!['WAITING','ACTIVE'].includes(voucher.status)||!voucher.profile.isActive||(voucher.firstLoginAt===null)!==(voucher.expiresAt===null))return deny('حالة الكرت غير مؤكدة');
+    // Store new activation instants in UTC. Never shift historical records.
+    const now = new Date();
     
     // Check if voucher is already expired (compare in same timezone)
-    if (voucher.expiresAt && now > voucher.expiresAt) {
+    if (voucher.expiresAt && now >= voucher.expiresAt) {
       // Mark as expired and reject
-      await prisma.hotspotVoucher.update({
-        where: { id: voucher.id },
+      await prisma.hotspotVoucher.updateMany({
+        where: { id: voucher.id, status: "ACTIVE", expiresAt: { lte: now } },
         data: { status: "EXPIRED" },
       });
 
@@ -65,8 +68,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Re-read all central policy inputs after the password check. The earlier
+    // authorize reply is not sufficient when quota, NAS or status changed.
+    const decision=await prisma.$transaction(tx=>readCentralVoucherPolicy(tx,username,{nasIp,packetSource}),{isolationLevel:'RepeatableRead'});
+    if(!decision.allowed)return NextResponse.json(decision.attributes);
+    voucher=decision.voucher;
+
     // First login: set firstLoginAt and calculate expiresAt
-    if (!voucher.firstLoginAt) {
+    // Never overwrite an existing absolute expiry or reactivate an expired card.
+    // Inconsistent historical rows require a separate audited repair.
+    if (!voucher.firstLoginAt && !voucher.expiresAt && voucher.status === "WAITING") {
       const { validityValue, validityUnit } = voucher.profile;
 
       let intervalMs = 0;
@@ -86,19 +97,23 @@ export async function POST(request: NextRequest) {
           break;
       }
 
-      // Calculate expiresAt in WIB-as-UTC format
+      // Calculate absolute expiry from first successful authentication.
       const expiresAt = new Date(now.getTime() + intervalMs);
 
-      // Update using Prisma - store as server local time (WIB)
-      const _updated = await prisma.hotspotVoucher.update({
-        where: { id: voucher.id },
+      // Compare-and-set in SQL: simultaneous first-login callbacks cannot
+      // overwrite the winning activation timestamp or restart validity.
+      if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0 || !Number.isFinite(expiresAt.getTime())) {
+        throw new Error("Invalid hotspot validity duration");
+      }
+      const activated = await prisma.hotspotVoucher.updateMany({
+        where: { id: voucher.id, firstLoginAt: null, expiresAt: null, status: "WAITING" },
         data: {
           firstLoginAt: now,
           expiresAt: expiresAt,
           status: "ACTIVE",
         },
-        select: { firstLoginAt: true, expiresAt: true },
       });
+      if (activated.count !== 1) return deny('تفعيل الكرت متزامن؛ أعد المحاولة بعد تأكيد الجلسة');
 
       // Auto-sync to Keuangan (realtime for manual/agent vouchers)
       if (!voucher.orderId) {
@@ -177,15 +192,13 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      return new NextResponse(null, { status: 204 });
+      return NextResponse.json(decision.attributes);
     }
 
-    // Subsequent logins: just verify not expired
-    return new NextResponse(null, { status: 204 });
+    // Return the newly checked remaining attributes, not the earlier snapshot.
+    return NextResponse.json(decision.attributes);
   } catch (error: any) {
-    console.error("RADIUS post-auth error:", error);
-    // HTTP 204 on error: authentication already succeeded in FreeRADIUS SQL module,
-    // REST failure should not block the user from connecting.
-    return new NextResponse(null, { status: 204 });
+    console.error('RADIUS post-auth verification failed');
+    return NextResponse.json({error:'تعذر تثبيت تفعيل الحساب'},{status:503});
   }
 }

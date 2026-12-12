@@ -1,6 +1,7 @@
 import 'server-only'
 import { RouterOSAPI } from 'node-routeros'
 import { prisma } from '@/server/db/client'
+import { isExplicitLocal } from '@/lib/hotspot-auth-mode'
 
 // ─── Shared helpers ──────────────────────────────────────────────────────────
 
@@ -193,6 +194,9 @@ export async function manageHotspotUser(
     return { success: false, action, message: 'Router not found or missing credentials' }
   }
 
+  if (!isExplicitLocal(router.authMode)) return {success:false,action,message:'Local Hotspot credential management requires explicit Local mode'}
+  const managed=await prisma.hotspotVoucher.findMany({where:{code:{in:[params.username,...(params.oldUsername?[params.oldUsername]:[])]}},select:{routerId:true}})
+  if(managed.some(v=>v.routerId!==routerId))return {success:false,action,message:'Central voucher cannot be mirrored or modified locally'}
   const host = router.ipAddress || router.nasname
   const apiPort = router.port || 8728
   let api: any

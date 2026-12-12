@@ -2364,7 +2364,16 @@ test('Suwayri default tracking location, Arabic admin labels and compatible vouc
  for(const mode of ['username-only','same','different'])assert.ok(voucher.includes('value="'+mode+'"'));
  const service=read('backend/src/server/services/hotspot.service.ts');
  assert.ok(service.includes('normalizeVoucherCreationMode(requestedVoucherType)'));
- assert.ok(service.includes("const pwd = v.password || v.code;"));
+ assert.ok(service.includes('const pwd = radiusVoucherPassword(v);'));
+ assert.ok(!service.includes('const pwd = v.password || v.code;'));
+ const {radiusVoucherPassword,canMirrorVoucher}=await import('../../backend/src/lib/hotspot-auth-mode.ts');
+ for(const mode of ['same','username-only'])assert.equal(radiusVoucherPassword({code:'123456',password:null,voucherType:mode}),'123456');
+ assert.equal(radiusVoucherPassword({code:'123456',password:'987654',voucherType:'different'}),'987654');
+ for(const password of [null,'','123456'])assert.throws(()=>radiusVoucherPassword({code:'123456',password,voucherType:'different'}));
+ assert.throws(()=>radiusVoucherPassword({code:'123456',password:'987654',voucherType:'same'}));
+ assert.equal(canMirrorVoucher('r1',{id:'r1',authMode:'radius',isActive:true}),false);
+ assert.equal(canMirrorVoucher(null,{id:'r1',authMode:'local',isActive:true}),false);
+ assert.equal(canMirrorVoucher('r1',{id:'r1',authMode:'local',isActive:true}),true);
  const summary=read('frontend/src/app/admin/hotspot/rekap-voucher/page.tsx');
  assert.ok(summary.includes('بحث بالدفعة أو الموزع أو الباقة'));assert.ok(summary.includes('if (!res.ok)'));
  const radius=read('frontend/src/app/admin/freeradius/status/page.tsx');

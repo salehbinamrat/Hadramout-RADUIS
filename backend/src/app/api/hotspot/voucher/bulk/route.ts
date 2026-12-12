@@ -1,8 +1,7 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
 import { requirePermission } from '@/server/middleware/api-auth';
 import { prisma } from '@/server/db/client';
-import { syncVoucherToRadius } from '@/server/services/radius/hotspot-sync.service';
-import { syncVoucherToAssignedRouter } from '@/server/services/mikrotik/hotspot-voucher.service';
+import { initializeNewVoucherRadius } from '@/server/services/radius/new-voucher-radius.service';
 
 export async function GET(request: NextRequest) {
   const authCheck = await requirePermission('vouchers.view');
@@ -167,32 +166,12 @@ export async function POST(request: NextRequest) {
           continue;
         }
 
-        const newVoucher = await prisma.hotspotVoucher.create({
-          data: {
-            id: crypto.randomUUID(),
-            code: rowData.code,
-            batchCode: finalBatchCode,
-            profileId: profileId,
-            status: 'WAITING',
-          },
+        await prisma.$transaction(async tx=>{
+          const profile=await tx.hotspotProfile.findUniqueOrThrow({where:{id:profileId}});
+          const voucher=await tx.hotspotVoucher.create({data:{id:crypto.randomUUID(),code:rowData.code,batchCode:finalBatchCode,profileId,status:'WAITING'}});
+          await initializeNewVoucherRadius(tx,voucher,profile);
         });
-
-        // Sync to RADIUS using proper sync function
-        try {
-          await syncVoucherToRadius(newVoucher.id);
-          console.log(`✅ Voucher ${newVoucher.code} synced to RADIUS`);
-        } catch (radiusError) {
-          console.error(`RADIUS sync error for ${newVoucher.code}:`, radiusError);
-          // Don't fail the import if sync fails
-        }
-
-        // Sync to MikroTik local NAS (creates /ip/hotspot/user via API)
-        try {
-          await syncVoucherToAssignedRouter(newVoucher.id);
-        } catch (mtError) {
-          console.error(`MikroTik sync error for ${newVoucher.code}:`, mtError);
-        }
-
+        // Unassigned imported vouchers remain central-only.
         results.success++;
       } catch (error: any) {
         console.error(`Error processing line ${i + 1}:`, error);

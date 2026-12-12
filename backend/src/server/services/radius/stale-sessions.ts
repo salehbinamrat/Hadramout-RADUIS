@@ -31,11 +31,13 @@ export async function cleanupStaleSessions(): Promise<number> {
     // Only close sessions where no interim-update has arrived for 8+ hours
     // (measured purely in DB timestamps — clock-skew-safe).
     const result = await prisma.$executeRawUnsafe(`
-      UPDATE radacct
-      SET acctstoptime = acctupdatetime,
+      UPDATE radacct r
+      JOIN pppoe_users p ON p.username=r.username
+      LEFT JOIN hotspot_vouchers h ON h.code=r.username
+      SET r.acctstoptime = r.acctupdatetime,
           acctterminatecause = 'Lost-Carrier',
           acctsessiontime = TIMESTAMPDIFF(SECOND, acctstarttime, acctupdatetime)
-      WHERE acctstoptime IS NULL
+      WHERE h.id IS NULL AND r.acctstoptime IS NULL
         AND acctupdatetime IS NOT NULL
         AND TIMESTAMPDIFF(HOUR, acctupdatetime, NOW()) > ${STALE_HOURS}
         AND TIMESTAMPDIFF(HOUR, acctupdatetime, NOW()) < 720

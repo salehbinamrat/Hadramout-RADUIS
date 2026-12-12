@@ -2,6 +2,7 @@
 import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nowWIB } from "@/lib/timezone";
+import { readCentralVoucherPolicy } from '@/server/services/radius/central-voucher-policy';
 
 /**
  * RADIUS Authorize Hook
@@ -34,13 +35,12 @@ export async function POST(request: NextRequest) {
     username = body.username;
 
     if (!username) {
-      // HTTP 204: no attributes to set, let FreeRADIUS continue
-      return new NextResponse(null, { status: 204 });
+      return NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':'بيانات المصادقة غير صالحة'});
     }
 
     const voucher = await prisma.hotspotVoucher.findUnique({
       where: { code: username },
-      include: { profile: true },
+      include: { profile: true, router: {select:{authMode:true,isActive:true,nasname:true}} },
     });
 
     // If not a voucher, check if it's a PPPoE user
@@ -123,98 +123,15 @@ export async function POST(request: NextRequest) {
       }, { status: 200 });
     }
 
-    const now = nowWIB();
-
-    // Check 1: Voucher status is EXPIRED
-    if (voucher.status === 'EXPIRED') {
-      console.log(`[AUTHORIZE] REJECT: Voucher ${username} is EXPIRED (status)`);
-      
-      // Log rejection to radpostauth with descriptive reply
-      await logRejection(username, 'Kode Voucher Kadaluarsa');
-      
-      return NextResponse.json({
-        "control:Auth-Type": "Reject",
-        "reply:Reply-Message": "Kode Voucher Kadaluarsa"
-      }, { status: 200 }); // Return 200 but with Reject auth type
-    }
-
-    // Check 2: Voucher has expiresAt in the past
-    if (voucher.expiresAt && now > voucher.expiresAt) {
-      console.log(`[AUTHORIZE] REJECT: Voucher ${username} expired at ${voucher.expiresAt.toISOString()}`);
-      
-      // Auto-update status to EXPIRED
-      await prisma.hotspotVoucher.update({
-        where: { id: voucher.id },
-        data: { status: "EXPIRED" },
-      });
-
-      // Log rejection to radpostauth with time info
-      await logRejection(username, 'Kode Voucher Kadaluarsa');
-      
-      return NextResponse.json({
-        "control:Auth-Type": "Reject",
-        "reply:Reply-Message": "Kode Voucher Kadaluarsa"
-      }, { status: 200 });
-    }
-
-    // Check 3: If voucher has active session and it's expired
-    // (Session timeout exceeded)
-    if (voucher.firstLoginAt && voucher.expiresAt) {
-      const activeSession = await prisma.radacct.findFirst({
-        where: {
-          username: voucher.code,
-          acctstoptime: null, // Still active
-        },
-        orderBy: { acctstarttime: 'desc' }
-      });
-
-      if (activeSession && now > voucher.expiresAt) {
-        console.log(`[AUTHORIZE] REJECT: Session for ${username} exceeded time limit`);
-        
-        // Log rejection to radpostauth
-        await logRejection(username, 'Waktu Habis - Voucher Kadaluarsa');
-        
-        return NextResponse.json({
-          "control:Auth-Type": "Reject",
-          "reply:Reply-Message": "Waktu Habis - Voucher Kadaluarsa"
-        }, { status: 200 });
-      }
-    }
-
-    // Voucher is valid, allow authentication to proceed
-    // Set Cleartext-Password = username so FreeRADIUS PAP/CHAP can verify
-    // (hotspot voucher code is used as BOTH username and password)
-    //
-    // Also send dynamic Session-Timeout based on remaining timeleft.
-    // This ensures that when a voucher reconnects (re-authenticates), RADIUS
-    // sends the correct remaining time — not a reset full validity duration.
-    // The radgroupreply Session-Timeout is also updated by hotspot_sync cronjob,
-    // but this REST response provides a real-time override at auth time.
-    console.log(`[AUTHORIZE] ALLOW: Voucher ${username} is valid (status: ${voucher.status})`);
-
-    const response: any = {
-      "control:Cleartext-Password": username,
-    };
-
-    if (voucher.expiresAt) {
-      const remainingMs = voucher.expiresAt.getTime() - now.getTime();
-      const remainingSec = Math.max(0, Math.floor(remainingMs / 1000));
-      if (remainingSec > 0) {
-        response["reply:Session-Timeout"] = remainingSec.toString();
-      }
-    }
-
-    return NextResponse.json(response);
+    const decision=await prisma.$transaction(tx=>readCentralVoucherPolicy(tx,username!,body),{isolationLevel:'RepeatableRead'});
+    return NextResponse.json(decision.attributes);
 
   } catch (error: any) {
-    console.error("[AUTHORIZE] Error:", error);
+    console.error('[AUTHORIZE] Policy verification failed');
     
-    // On error, allow FreeRADIUS to proceed to SQL/radcheck lookup.
-    // Do NOT set Cleartext-Password here — hotspot voucher passwords are stored
-    // in radcheck (via hotspot-sync), and PPPoE user passwords are in radcheck too.
-    // Setting username as Cleartext-Password would break PPPoE auth when username ≠ password.
-    // HTTP 204: let FreeRADIUS proceed to SQL/radcheck auth normally.
-    return new NextResponse(null, { status: 204 });
+    // Application failure must never deliberately authorize a SQL fallback.
+    return NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':'تعذر التحقق من صلاحية الحساب'});
+
   }
 }
 
