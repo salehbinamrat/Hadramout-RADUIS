@@ -1,5 +1,6 @@
 import 'server-only'
-import { SignJWT, jwtVerify } from 'jose';
+import { SignJWT } from 'jose';
+import { verifyAgentSession } from '@/lib/agent-session-policy';
 import { prisma } from '@/server/db/client';
 
 export type AgentJwtPayload = {
@@ -41,32 +42,9 @@ export async function signAgentToken(agentId: string, phone: string, sessionVers
  */
 export async function verifyAgentToken(token: string): Promise<AgentJwtPayload | null> {
   try {
-    const { payload } = await jwtVerify(token, getSecret());
-    const { agentId, phone, sessionVersion } = payload as Record<string, unknown>;
-    if (typeof agentId !== 'string' || typeof phone !== 'string') return null;
-
-    const tokenSessionVersion = typeof sessionVersion === 'number' ? sessionVersion : 0;
-
-    // Check sessionVersion against database for revocation
-    // This is a single indexed lookup — minimal overhead
-    try {
-      const agent = await prisma.agent.findUnique({
-        where: { id: agentId },
-        select: { sessionVersion: true, isActive: true },
-      });
-
-      // Agent deleted or deactivated → token invalid
-      if (!agent || !agent.isActive) return null;
-
-      // Session version mismatch → token revoked
-      if (agent.sessionVersion !== tokenSessionVersion) return null;
-    } catch {
-      // If database lookup fails (e.g., table not migrated yet), fall back to
-      // signature-only verification for backward compatibility
-      // This is safe because the token signature is still verified
-    }
-
-    return { agentId, phone, sessionVersion: tokenSessionVersion };
+    return await verifyAgentSession(token, getSecret(), agentId =>
+      prisma.agent.findUnique({ where: { id: agentId }, select: { sessionVersion: true, isActive: true } })
+    );
   } catch {
     return null;
   }
