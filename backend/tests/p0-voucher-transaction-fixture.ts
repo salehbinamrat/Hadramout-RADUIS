@@ -7,7 +7,7 @@ async function main(){
  assert.equal(process.env.GITHUB_ACTIONS,'true');
  assert.equal(process.env.DATABASE_URL,'mysql://fixture:fixture@127.0.0.1:3306/hadramout_runtime');
  const db=new PrismaClient(), profileId='ci-p0-profile', local='ci-p0-local', radius='ci-p0-radius';
- const codes=['ci-p0-central','ci-p0-local-card','ci-p0-collision','ci-p0-rollback','ci-p0-radius-card'];
+ const codes=['ci-p0-central','ci-p0-local-card','ci-p0-collision','ci-p0-rollback','ci-p0-radius-card','ci-p0-quota'];
  try{
    const profile=await db.hotspotProfile.create({data:{id:profileId,name:profileId,costPrice:1,sellingPrice:2,speed:'',validityValue:1,validityUnit:'DAYS'}});
    for(const [id,authMode,nasname] of [[local,'local','192.0.2.41'],[radius,'radius','192.0.2.42']])await db.router.create({data:{id,name:id,shortname:id,authMode,nasname,ipAddress:nasname,isActive:true}});
@@ -35,7 +35,27 @@ async function main(){
    assert.equal(await db.radusergroup.count({where:{username:codes[3]}}),0);
    assert.equal(await db.radgroupreply.count({where:{groupname:hotspotVoucherGroup(profile.name,codes[3])}}),0);
    console.log('PASS: actual MariaDB central/local provisioning separation, credential collision rollback and atomic rollback after RADIUS writes.');
+   const GiB=BigInt(1073741824);
+   await db.hotspotProfile.update({where:{id:profileId},data:{usageQuota:BigInt(25)*GiB,usageDuration:30,usageDurationUnit:'DAYS',validityValue:30}});
+   await create(codes[5],radius);
+   const hook=async(code:string,nasIp='192.0.2.42')=>{
+     const res=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:code,nasIp}),signal:AbortSignal.timeout(15000)});
+     assert.equal(res.status,200);return res.json();
+   };
+   const remaining=(reply:Record<string,string>)=>BigInt(reply['reply:Mikrotik-Total-Limit'])+BigInt(reply['reply:Mikrotik-Total-Limit-Gigawords']||'0')*BigInt(4294967296);
+   const first=await hook(codes[5]);assert.equal(remaining(first),BigInt(25)*GiB);assert.equal(first['reply:Session-Timeout'],'2592000');
+   assert.equal((await hook(codes[5],'192.0.2.41'))['control:Auth-Type'],'Reject');
+   assert.equal((await hook(codes[1],'192.0.2.41'))['control:Auth-Type'],'Reject');
+   const now=new Date(),activated=new Date(now.getTime()-86400000);
+   await db.hotspotVoucher.update({where:{code:codes[5]},data:{status:'ACTIVE',firstLoginAt:activated,expiresAt:new Date(activated.getTime()+30*86400000)}});
+   const acct=(id:string,input:bigint,output:bigint,time:number)=>({username:codes[5],acctsessionid:id,acctuniqueid:id,nasipaddress:'192.0.2.42',acctstarttime:activated,acctstoptime:now,acctsessiontime:time,acctinputoctets:input,acctoutputoctets:output,calledstationid:'',callingstationid:'ci-device',acctterminatecause:'User-Request',framedipaddress:'192.0.2.43'});
+   await db.radacct.createMany({data:[acct('ci-p0-acct-1',BigInt(2)*GiB,BigInt(3)*GiB,7200),acct('ci-p0-acct-2',BigInt(4)*GiB,GiB,3600)]});
+   const after=await hook(codes[5]);assert.equal(remaining(after),BigInt(15)*GiB);
+   await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctoutputoctets:BigInt(16)*GiB}});
+   assert.equal((await hook(codes[5]))['control:Auth-Type'],'Reject');
+   console.log('PASS: actual backend + MariaDB cumulative 25 GiB quota, assigned NAS refusal, remaining 15 GiB and exhausted voucher refusal. No RouterOS packet assertion.');
  }finally{
+   await db.radacct.deleteMany({where:{acctuniqueid:{in:['ci-p0-acct-1','ci-p0-acct-2']}}});
    await db.radgroupreply.deleteMany({where:{groupname:{in:codes.map(c=>hotspotVoucherGroup(profileId,c))}}});
    await db.radusergroup.deleteMany({where:{username:{in:codes}}});
    await db.radcheck.deleteMany({where:{username:{in:codes}}});

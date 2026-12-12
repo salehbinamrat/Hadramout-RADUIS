@@ -42,6 +42,8 @@ try {
   // Exercise generation and the real internal authorization hook for all three
   // supported input modes using only synthetic cards on the disposable database.
   const loginBatch='CI-VOUCHER-AUTH-MODES';
+  const authRouter='ci-p0-auth-nas';
+  await prisma.router.create({data:{id:authRouter,name:authRouter,shortname:authRouter,nasname:'192.0.2.51',ipAddress:'192.0.2.51',authMode:'radius',isActive:true}});
   function radiusResult(mode, username, password, expected) {
     const result=spawnSync('radtest',['-t',mode,username,password,'127.0.0.1:18129','0','testing123'],{encoding:'utf8',timeout:15000,maxBuffer:65536});
     assert.ok(!result.error,'RADIUS fixture invocation failed');
@@ -70,8 +72,11 @@ try {
       const replies=await prisma.radgroupreply.findMany({where:{groupname:membership[0].groupname}});
       assert.ok(replies.some(v=>v.attribute==='Mikrotik-Group'));
       assert.ok(replies.some(v=>v.attribute==='Session-Timeout'));
-      const hook=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:card.code}),signal:AbortSignal.timeout(10000)});
-      assert.equal(hook.status,204,'status hook must leave stored credentials authoritative');
+      const hook=await fetch('http://127.0.0.1:3001/api/radius/authorize',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({username:card.code,nasIp:'192.0.2.51'}),signal:AbortSignal.timeout(10000)});
+      assert.equal(hook.status,200);
+      const policy=await hook.json();assert.equal(policy['reply:Session-Timeout'],'259200');
+      assert.equal(policy['reply:Port-Limit'],'1');
+      assert.ok(!Object.hasOwn(policy,'control:Cleartext-Password')&&!Object.hasOwn(policy,'control:Auth-Type'));
       for(const method of ['pap','chap']) {
         radiusResult(method,card.code,card.password||card.code,'Accept');
         radiusResult(method,card.code,'incorrect-ci-only','Reject');
@@ -87,6 +92,7 @@ try {
     await prisma.radusergroup.deleteMany({where:{username:{in:names}}});
     await prisma.radcheck.deleteMany({where:{username:{in:names}}});
     await prisma.hotspotVoucher.deleteMany({where:{batchCode:loginBatch}});
+    await prisma.router.deleteMany({where:{id:authRouter}});
   }
   const all=await get('/api/hotspot/voucher?batchCode='+batch);
   assert.equal(all.total,5);

@@ -2,7 +2,7 @@ import 'server-only'
 import { RouterOSAPI } from 'node-routeros'
 import { prisma } from '@/server/db/client'
 import { nowWIB } from '@/lib/timezone'
-import { canMirrorVoucher, isExplicitLocal, radiusVoucherPassword } from '@/lib/hotspot-auth-mode'
+import { canMirrorVoucher, isExplicitLocal } from '@/lib/hotspot-auth-mode'
 
 export interface VoucherSyncResult {
   success: boolean
@@ -196,7 +196,7 @@ export async function syncVoucherToMikrotik(
     api = a
 
     const profileName = voucher.profile.name
-    const password = radiusVoucherPassword(voucher)
+    const password = voucher.password || voucher.code // preserve explicit legacy Local credentials
     const comment = voucher.agent
       ? `salfanet:${voucher.agent.phone}-${voucher.agent.name}`
       : 'salfanet:admin'

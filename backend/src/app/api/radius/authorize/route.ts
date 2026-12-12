@@ -3,6 +3,7 @@ import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nowWIB } from "@/lib/timezone";
 import { radiusVoucherPassword } from '@/lib/hotspot-auth-mode';
+import { evaluateVoucherPolicy } from '@/lib/hotspot-voucher-policy';
 
 /**
  * RADIUS Authorize Hook
@@ -126,88 +127,35 @@ export async function POST(request: NextRequest) {
 
     const now = new Date();
     const rejectVoucher=(reason:string)=>NextResponse.json({'control:Auth-Type':'Reject','reply:Reply-Message':reason});
-    if(voucher.routerId && (!voucher.router || !voucher.router.isActive || voucher.router.authMode!=='radius' || body.nasIp!==voucher.router.nasname))return rejectVoucher('الكرت غير مصرح له على هذه الشبكة');
+    // Central cards may authenticate only on a uniquely identified registered RADIUS NAS.
+    // Packet-source binding at the actual FreeRADIUS policy is a separate mandatory gate.
+    if(typeof body.nasIp!=='string'||!body.nasIp)return rejectVoucher('تعذر تحديد الشبكة');
+    const targets=await prisma.router.findMany({where:{nasname:body.nasIp},select:{id:true,authMode:true,isActive:true}});
+    if(targets.length!==1||!targets[0].isActive||targets[0].authMode!=='radius'||(voucher.routerId&&voucher.routerId!==targets[0].id))return rejectVoucher('الكرت غير مصرح له على هذه الشبكة');
     try{radiusVoucherPassword(voucher);}catch{return rejectVoucher('بيانات الكرت غير صالحة');}
-    if(!['WAITING','ACTIVE'].includes(voucher.status))return rejectVoucher('الكرت غير متاح');
-
-    // Check 1: Voucher status is EXPIRED
-    if (voucher.status === 'EXPIRED') {
-      console.log(`[AUTHORIZE] REJECT: Voucher ${username} is EXPIRED (status)`);
-      
-      // Log rejection to radpostauth with descriptive reply
-      await logRejection(username, 'Kode Voucher Kadaluarsa');
-      
-      return NextResponse.json({
-        "control:Auth-Type": "Reject",
-        "reply:Reply-Message": "Kode Voucher Kadaluarsa"
-      }, { status: 200 }); // Return 200 but with Reject auth type
+    if(voucher.status==='EXPIRED')return rejectVoucher('صلاحية الكرت منتهية');
+    if(!['WAITING','ACTIVE'].includes(voucher.status)||!voucher.profile.isActive)return rejectVoucher('الكرت غير متاح');
+    // Verify the SQL credential row agrees with the central record. Never set
+    // Cleartext-Password in the REST response, and never hide duplicates.
+    const checks=await prisma.radcheck.findMany({where:{username:voucher.code,attribute:'Cleartext-Password'},select:{value:true,nas_identifier:true,op:true}});
+    if(checks.length!==1||checks[0].nas_identifier!==null||checks[0].op!==':='||checks[0].value!==radiusVoucherPassword(voucher))return rejectVoucher('بيانات المصادقة غير مؤكدة');
+    const accounting=await prisma.radacct.aggregate({where:{username:voucher.code},_sum:{acctinputoctets:true,acctoutputoctets:true,acctsessiontime:true},_count:{_all:true,acctinputoctets:true,acctoutputoctets:true,acctsessiontime:true}});
+    const count=accounting._count._all;
+    if((voucher.status==='WAITING'&&count>0)||(voucher.status==='ACTIVE'&&count===0))return rejectVoucher('سجل استخدام الكرت غير مؤكد');
+    if(voucher.profile.usageQuota!==null&&(accounting._count.acctinputoctets!==count||accounting._count.acctoutputoctets!==count))return rejectVoucher('تعذر التحقق من استهلاك البيانات');
+    if(voucher.profile.usageDuration!==null&&accounting._count.acctsessiontime!==count)return rejectVoucher('تعذر التحقق من وقت الاستخدام');
+    const policy=evaluateVoucherPolicy({validityValue:voucher.profile.validityValue,validityUnit:voucher.profile.validityUnit,usageQuota:voucher.profile.usageQuota,usageDuration:voucher.profile.usageDuration,usageDurationUnit:voucher.profile.usageDurationUnit,firstLoginAt:voucher.firstLoginAt,expiresAt:voucher.expiresAt,now,consumedInputBytes:accounting._sum.acctinputoctets??BigInt(0),consumedOutputBytes:accounting._sum.acctoutputoctets??BigInt(0),consumedSessionSeconds:BigInt(accounting._sum.acctsessiontime??0),sharedUsers:voucher.profile.sharedUsers});
+    if(!policy.allowed){
+      const reasons={'validity-expired':'صلاحية الكرت منتهية','quota-exhausted':'رصيد البيانات منتهٍ','usage-exhausted':'وقت الاستخدام منتهٍ'};
+      return rejectVoucher(reasons[policy.reason!]||'الكرت غير متاح');
     }
-
-    // Check 2: Voucher has expiresAt in the past
-    if (voucher.expiresAt && now > voucher.expiresAt) {
-      console.log(`[AUTHORIZE] REJECT: Voucher ${username} expired at ${voucher.expiresAt.toISOString()}`);
-      
-      // Auto-update status to EXPIRED
-      await prisma.hotspotVoucher.update({
-        where: { id: voucher.id },
-        data: { status: "EXPIRED" },
-      });
-
-      // Log rejection to radpostauth with time info
-      await logRejection(username, 'Kode Voucher Kadaluarsa');
-      
-      return NextResponse.json({
-        "control:Auth-Type": "Reject",
-        "reply:Reply-Message": "Kode Voucher Kadaluarsa"
-      }, { status: 200 });
-    }
-
-    // Check 3: If voucher has active session and it's expired
-    // (Session timeout exceeded)
-    if (voucher.firstLoginAt && voucher.expiresAt) {
-      const activeSession = await prisma.radacct.findFirst({
-        where: {
-          username: voucher.code,
-          acctstoptime: null, // Still active
-        },
-        orderBy: { acctstarttime: 'desc' }
-      });
-
-      if (activeSession && now > voucher.expiresAt) {
-        console.log(`[AUTHORIZE] REJECT: Session for ${username} exceeded time limit`);
-        
-        // Log rejection to radpostauth
-        await logRejection(username, 'Waktu Habis - Voucher Kadaluarsa');
-        
-        return NextResponse.json({
-          "control:Auth-Type": "Reject",
-          "reply:Reply-Message": "Waktu Habis - Voucher Kadaluarsa"
-        }, { status: 200 });
-      }
-    }
-
-    // Voucher status is valid. SQL is the authoritative credential source for all
-    // voucher modes; this hook must never replace the stored authentication data.
-    // Also send dynamic Session-Timeout based on remaining timeleft.
-    // This ensures that when a voucher reconnects (re-authenticates), RADIUS
-    // sends the correct remaining time — not a reset full validity duration.
-    // The radgroupreply Session-Timeout is also updated by hotspot_sync cronjob,
-    // but this REST response provides a real-time override at auth time.
-    console.log(`[AUTHORIZE] ALLOW: Voucher ${username} is valid (status: ${voucher.status})`);
-
-    const response: Record<string, string> = {};
-
-    if (voucher.expiresAt) {
-      const remainingMs = voucher.expiresAt.getTime() - now.getTime();
-      const remainingSec = Math.max(0, Math.floor(remainingMs / 1000));
-      if (remainingSec > 0) {
-        response["reply:Session-Timeout"] = remainingSec.toString();
-      }
-    }
-
-    return Object.keys(response).length
-      ? NextResponse.json(response)
-      : new NextResponse(null, { status: 204 });
+    // Preliminary central policy: final FreeRADIUS attribute precedence,
+    // actual packet-source proof, accounting reservations and active session
+    // enforcement are still mandatory acceptance gates for this draft.
+    const response:Record<string,string>={};
+    for(const [attribute,value] of Object.entries(policy.replies))response['reply:'+attribute]=value;
+    if(voucher.profile.speed.trim())response['reply:Mikrotik-Rate-Limit']=voucher.profile.speed;
+    return NextResponse.json(response);
 
   } catch (error: any) {
     console.error('[AUTHORIZE] Policy verification failed');

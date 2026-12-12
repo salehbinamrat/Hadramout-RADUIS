@@ -198,7 +198,7 @@ export async function syncVoucherToRadius(
     })
 
     return { success: true, groupName: uniqueGroupName }
-    }, {timeout:30000})
+    }, {timeout:30000,isolationLevel:'ReadCommitted'})
   } catch (error) {
     console.error('Sync voucher to RADIUS error:', error)
     throw error

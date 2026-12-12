@@ -2,7 +2,7 @@
 import { rejectNonLocal } from '@/server/middleware/internal-only';
 import { prisma } from "@/server/db/client";
 import { nanoid } from "nanoid";
-import { nowWIB } from "@/lib/timezone";
+
 
 /**
  * RADIUS Post-Auth Hook
@@ -44,11 +44,11 @@ export async function POST(request: NextRequest) {
       return new NextResponse(null, { status: 204 });
     }
 
-    // Get current time in WIB-as-UTC format (consistent with createdAt and hotspot_sync cron)
-    const now = nowWIB();
+    // Store new activation instants in UTC. Never shift historical records.
+    const now = new Date();
     
     // Check if voucher is already expired (compare in same timezone)
-    if (voucher.expiresAt && now > voucher.expiresAt) {
+    if (voucher.expiresAt && now >= voucher.expiresAt) {
       // Mark as expired and reject
       await prisma.hotspotVoucher.update({
         where: { id: voucher.id },
@@ -66,7 +66,9 @@ export async function POST(request: NextRequest) {
     }
 
     // First login: set firstLoginAt and calculate expiresAt
-    if (!voucher.firstLoginAt) {
+    // Never overwrite an existing absolute expiry or reactivate an expired card.
+    // Inconsistent historical rows require a separate audited repair.
+    if (!voucher.firstLoginAt && !voucher.expiresAt && voucher.status === "WAITING") {
       const { validityValue, validityUnit } = voucher.profile;
 
       let intervalMs = 0;
@@ -86,19 +88,23 @@ export async function POST(request: NextRequest) {
           break;
       }
 
-      // Calculate expiresAt in WIB-as-UTC format
+      // Calculate absolute expiry from first successful authentication.
       const expiresAt = new Date(now.getTime() + intervalMs);
 
-      // Update using Prisma - store as server local time (WIB)
-      const _updated = await prisma.hotspotVoucher.update({
-        where: { id: voucher.id },
+      // Compare-and-set in SQL: simultaneous first-login callbacks cannot
+      // overwrite the winning activation timestamp or restart validity.
+      if (!Number.isSafeInteger(intervalMs) || intervalMs <= 0 || !Number.isFinite(expiresAt.getTime())) {
+        throw new Error("Invalid hotspot validity duration");
+      }
+      const activated = await prisma.hotspotVoucher.updateMany({
+        where: { id: voucher.id, firstLoginAt: null, expiresAt: null, status: "WAITING" },
         data: {
           firstLoginAt: now,
           expiresAt: expiresAt,
           status: "ACTIVE",
         },
-        select: { firstLoginAt: true, expiresAt: true },
       });
+      if (activated.count !== 1) return new NextResponse(null, { status: 204 });
 
       // Auto-sync to Keuangan (realtime for manual/agent vouchers)
       if (!voucher.orderId) {
