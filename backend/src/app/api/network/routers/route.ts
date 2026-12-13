@@ -7,6 +7,7 @@ import crypto from 'crypto';
 import os from 'os';
 const RouterOSAPI = require('node-routeros').RouterOSAPI;
 import { prisma } from '@/server/db/client';
+import {assertRouterBoundaryChange} from '@/server/services/radius/hotspot-router-boundary';
 import { cacheAside, invalidateKey, CACHE_KEYS, CACHE_TTL } from '@/server/cache/redis';
 
 // Auto-detect server IP from network interfaces
@@ -130,6 +131,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, ipAddress, nasIpAddress, username, password, port, secret, latitude, longitude, vpnClientId, type, authMode } = body;
 
+    if(authMode!==undefined&&authMode!=='local'&&authMode!=='radius')return NextResponse.json({error:'وضع المصادقة غير صالح'},{status:400});
     // Basic validation
     if (!name || !ipAddress) {
       return NextResponse.json(
@@ -273,6 +275,7 @@ export async function PUT(request: NextRequest) {
     const body = await request.json();
     const { id, name, type, authMode, ipAddress, nasIpAddress, nasname: nasnameFromBody, username, password, port, secret, isActive, latitude, longitude, vpnClientId } = body;
 
+    if(authMode!==undefined&&authMode!=='local'&&authMode!=='radius')return NextResponse.json({error:'وضع المصادقة غير صالح'},{status:400});
     if (!id) {
       return NextResponse.json({ error: 'Router ID is required' }, { status: 400 });
     }
@@ -317,7 +320,9 @@ export async function PUT(request: NextRequest) {
       }
     }
 
-    const router = await prisma.router.update({
+    const router = await prisma.$transaction(async tx=>{
+      if(!await assertRouterBoundaryChange(tx,id,authMode??currentRouter.authMode,currentRouter.authMode))return null;
+      return tx.router.update({
       where: { id },
       data: {
         ...(name && { name }),
@@ -337,7 +342,11 @@ export async function PUT(request: NextRequest) {
         // server: NULL - untuk FreeRADIUS virtual_server name
       },
     });
+    },{isolationLevel:'ReadCommitted'});
+    if(!router)return NextResponse.json({error:'لا يمكن تغيير وضع راوتر مرتبط بكروت أو تغير وضعه بالتزامن. يلزم إجراء ترحيل معتمد.'},{status:409});
 
+    // No automatic conversion of assigned hotspot cards during a mode edit.
+    // The transaction must commit before existing PPPoE task scheduling.
     // Detect authMode change for MikroTik routers — trigger bulk sync of existing customers
     const authModeChanged = isMikrotik && authMode && currentRouter.authMode && authMode !== currentRouter.authMode;
     let migrationSummary: { triggered: boolean; mode: string; usersAffected: number } | null = null;
@@ -476,9 +485,11 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Router not found' }, { status: 404 });
     }
 
-    await prisma.router.delete({
-      where: { id },
-    });
+    const deleted=await prisma.$transaction(async tx=>{
+      if(!await assertRouterBoundaryChange(tx,id,null))return false;
+      await tx.router.delete({where:{id}});return true;
+    },{isolationLevel:'ReadCommitted'});
+    if(!deleted)return NextResponse.json({error:'لا يمكن حذف راوتر مرتبط بكروت قبل تسوية الارتباطات بصورة آمنة.'},{status:409});
 
     // Restart FreeRADIUS to reload NAS table
     await reloadFreeRadius();

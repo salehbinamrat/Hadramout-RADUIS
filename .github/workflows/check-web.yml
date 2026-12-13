@@ -33,6 +33,8 @@ jobs:
         run: node --test frontend/scripts/collector-settlements.test.mjs
       - name: Test isolated VM SSH readiness before starting the VM
         run: bash frontend/vps-install/safe-update/lab-guest-readiness-test.sh
+      - name: Test safe build diagnostic classification before VM execution
+        run: bash frontend/vps-install/safe-update/lab-build-diagnostics.sh self-test
       - name: Validate read-only host readiness checks
         run: bash frontend/vps-install/safe-update/host-readiness-test.sh
   debian-update-lab:
@@ -53,7 +55,7 @@ jobs:
     timeout-minutes: 55
     steps:
       - name: Install disposable Debian service dependencies
-        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client nginx curl openssl freeradius freeradius-utils
+        run: apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y git ca-certificates mariadb-server mariadb-client nginx curl openssl freeradius freeradius-utils freeradius-mysql freeradius-rest python3
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
@@ -159,7 +161,7 @@ jobs:
       - name: Generate Prisma client
         run: pnpm --filter @salfanet/backend exec prisma generate
       - name: Test Starlink diagnostics and voucher JSON contracts
-        run: pnpm --filter @salfanet/backend exec tsx --test tests/starlink-diagnostics.test.ts tests/voucher-list-row.test.ts tests/voucher-design-validation.test.ts tests/radtest-response.test.ts tests/session-export-policy.test.ts
+        run: pnpm --filter @salfanet/backend exec tsx --test tests/starlink-diagnostics.test.ts tests/voucher-list-row.test.ts tests/voucher-design-validation.test.ts tests/hotspot-auth-mode.test.ts tests/hotspot-voucher-policy.test.ts tests/hotspot-disconnect-policy.test.ts tests/radtest-response.test.ts tests/session-export-policy.test.ts
       - name: Build backend
         run: pnpm --filter @salfanet/backend build
 

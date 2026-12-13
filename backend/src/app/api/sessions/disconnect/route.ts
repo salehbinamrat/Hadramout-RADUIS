@@ -1,6 +1,7 @@
 ﻿import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/server/db/client';
 import { RouterOSAPI } from 'node-routeros';
+import { disconnectCentralHotspot } from '@/server/services/radius/central-hotspot-disconnect.service';
 import { sendDisconnectRequest, isRadclientAvailable } from '@/server/services/radius/coa.service';
 import { logActivity } from '@/server/services/activity-log.service';
 import { requireAnyPermission } from '@/server/middleware/api-auth';
@@ -247,13 +248,14 @@ export async function POST(request: NextRequest) {
       for (const sessionId of sessionIds) {
         try {
           // Look up session in radacct by acctsessionid
-          const session = await prisma.radacct.findFirst({
+          const matches = await prisma.radacct.findMany({take:2,
             where: {
               acctsessionid: sessionId,
               acctstoptime: null, // Only active sessions
             },
           });
 
+          const session=matches.length===1?matches[0]:null;
           if (!session) {
             results.push({
               sessionId,
@@ -264,6 +266,12 @@ export async function POST(request: NextRequest) {
           }
 
           const username = session.username;
+          const voucher=await prisma.hotspotVoucher.findUnique({where:{code:username},include:{router:{select:{authMode:true}}}});
+          if(voucher&&voucher.router?.authMode!=='local'){
+            const result=await disconnectCentralHotspot(username,session.nasipaddress);
+            results.push({sessionId,username,type:'hotspot',method:'verified-active',...result,accounting:'awaiting-stop'});
+            continue;
+          }
 
           // Determine session type by checking if user exists in pppoeUser
           const pppoeUser = await prisma.pppoeUser.findUnique({
@@ -353,6 +361,14 @@ export async function POST(request: NextRequest) {
     if (usernames && Array.isArray(usernames)) {
       for (const username of usernames) {
         try {
+          const voucher=await prisma.hotspotVoucher.findUnique({where:{code:username},include:{router:{select:{authMode:true}}}});
+          if(voucher&&voucher.router?.authMode!=='local'){
+            const sessions=await prisma.radacct.findMany({where:{username,acctstoptime:null},select:{nasipaddress:true},distinct:['nasipaddress']});
+            if(!sessions.length){results.push({username,type:'hotspot',success:false,error:'لا توجد جلسة محاسبة مؤكدة لتحديد الراوتر'});continue;}
+            const outcomes=await Promise.all(sessions.map(s=>disconnectCentralHotspot(username,s.nasipaddress)));
+            results.push({username,type:'hotspot',method:'verified-active',success:outcomes.every(r=>r.success),outcomes,accounting:'awaiting-stop'});
+            continue;
+          }
           // Determine session type
           const pppoeUser = await prisma.pppoeUser.findUnique({
             where: { username },
@@ -461,7 +477,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      success: true,
+      success: successful>0&&failed===0,
       summary: {
         total: results.length,
         successful,

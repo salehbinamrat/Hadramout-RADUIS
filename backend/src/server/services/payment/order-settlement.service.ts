@@ -1,6 +1,6 @@
 import 'server-only'
 import { prisma } from '@/server/db/client';
-import { syncVoucherToRadius } from '@/server/services/radius/hotspot-sync.service';
+import { initializeNewVoucherRadius } from '@/server/services/radius/new-voucher-radius.service';
 import { sendPaymentSuccess } from '@/server/services/notifications/whatsapp-templates.service';
 import { sendVoucherOrderMessage } from '@/server/services/notifications/voucher-order-notify.service';
 import { WhatsAppService } from '@/server/services/notifications/whatsapp.service';
@@ -8,7 +8,6 @@ import { nowWIB } from '@/lib/timezone';
 import { createAgentNotificationAndPush } from '@/server/services/agent-notification.service';
 import { createAdminNotification } from '@/server/services/notifications/admin-notification.service';
 import { logActivity } from '@/server/services/activity-log.service';
-import { syncVoucherToAssignedRouter } from '@/server/services/mikrotik/hotspot-voucher.service';
 import { handleInvoicePayment } from '@/server/services/payment/invoice-payment.service';
 import crypto from 'crypto';
 import { nanoid } from 'nanoid';
@@ -123,15 +122,26 @@ async function handleVoucherOrder(
     // ─── ATOMIC IDEMPOTENCY GUARD ────────────────────────────────────────────
     // Use updateMany with status condition — only one concurrent webhook
     // will get count > 0 and proceed to settlement + voucher generation.
-    const markPaid = await prisma.voucherOrder.updateMany({
-      where: { id: order.id, status: { not: 'PAID' } },
-      data: {
-        status: 'PAID',
-        paidAt: paidAt || new Date(),
-      },
-    });
-
-    if (markPaid.count === 0) {
+    const fulfilled=await prisma.$transaction(async tx=>{
+      const markPaid=await tx.voucherOrder.updateMany({where:{id:order.id,status:{not:'PAID'}},data:{status:'PAID',paidAt:paidAt||new Date()}});
+      if(!markPaid.count)return null;
+      if(await tx.hotspotVoucher.count({where:{orderId:order.id}}))throw new Error('Existing order cards need reconciliation');
+      const profile=await tx.hotspotProfile.findUniqueOrThrow({where:{id:order.profileId}});
+      const vouchers:{id:string;code:string}[]=[];
+      for(let i=0;i<order.quantity;i++){
+        let code='';
+        for(let attempt=0;attempt<100;attempt++){
+          const candidate=generateVoucherCode(8);
+          if(!await tx.hotspotVoucher.findUnique({where:{code:candidate},select:{id:true}})){code=candidate;break;}
+        }
+        if(!code)throw new Error('Unable to allocate voucher code');
+        const voucher=await tx.hotspotVoucher.create({data:{id:crypto.randomUUID(),code,batchCode:order.orderNumber,profileId:order.profileId,orderId:order.id,status:'WAITING'}});
+        await initializeNewVoucherRadius(tx,voucher,profile);
+        vouchers.push({id:voucher.id,code:voucher.code});
+      }
+      return vouchers;
+    },{timeout:120000});
+    if (fulfilled===null) {
       console.log(`[Voucher Order] ⏭️  Order ${order.orderNumber} already PAID — skipping duplicate settlement`);
       try {
         const { logPaymentIdempotencyHit } = await import('@/server/services/monitoring.service');
@@ -158,73 +168,8 @@ async function handleVoucherOrder(
     }
 
     // ============================================
-    // AUTO-GENERATE VOUCHERS
-    // ============================================
-    // Secondary idempotency check: if vouchers already exist for this order
-    // (e.g., from a race that somehow passed the guard), skip generation.
-    const existingVouchers = await prisma.hotspotVoucher.findMany({
-      where: { orderId: order.id },
-      select: { id: true, code: true },
-    });
-
-    const vouchers: { id: string; code: string }[] = [];
-
-    if (existingVouchers.length > 0) {
-      console.log(`[Voucher Order] ⏭️  ${existingVouchers.length} vouchers already exist for ${order.orderNumber} — skipping generation`);
-      vouchers.push(...existingVouchers);
-    } else {
-      for (let i = 0; i < order.quantity; i++) {
-        // Generate unique voucher code
-        let voucherCode = '';
-        let isUnique = false;
-
-        while (!isUnique) {
-          voucherCode = generateVoucherCode(8);
-          const existing = await prisma.hotspotVoucher.findUnique({
-            where: { code: voucherCode }
-          });
-          if (!existing) {
-            isUnique = true;
-          }
-        }
-
-        const voucher = await prisma.hotspotVoucher.create({
-          data: {
-            id: crypto.randomUUID(),
-            code: voucherCode,
-            batchCode: order.orderNumber,
-            profileId: order.profileId,
-            orderId: order.id,
-            status: 'WAITING'
-          }
-        });
-
-        vouchers.push(voucher);
-
-        // Sync to RADIUS using proper sync function
-        try {
-          await syncVoucherToRadius(voucher.id);
-          console.log(`✅ Voucher ${voucherCode} synced to RADIUS`);
-        } catch (radiusError) {
-          console.error(`RADIUS sync error for ${voucherCode}:`, radiusError);
-        }
-
-        // Sync to MikroTik local NAS (creates /ip/hotspot/user via API)
-        // If voucher has no routerId, syncs to ALL active local-mode routers (multi-NAS support)
-        try {
-          const mtResult = await syncVoucherToAssignedRouter(voucher.id);
-          if (mtResult.success > 0) {
-            console.log(`✅ Voucher ${voucherCode} synced to MikroTik (${mtResult.success}/${mtResult.total} routers)`);
-          } else if (mtResult.total > 0) {
-            console.error(`❌ Voucher ${voucherCode} failed to sync to MikroTik (${mtResult.failed}/${mtResult.total} failed)`);
-          }
-        } catch (mtError) {
-          console.error(`MikroTik sync error for ${voucherCode}:`, mtError);
-        }
-      }
-
-      console.log(`✅ Generated ${vouchers.length} vouchers for order ${order.orderNumber}`);
-    }
+    // Cards and RADIUS credentials were committed with the order state.
+    const vouchers=fulfilled;
 
       // ============================================
       // AUTO-SYNC TO KEUANGAN TRANSACTIONS
@@ -259,7 +204,7 @@ function generateVoucherCode(length: number = 8): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
   for (let i = 0; i < length; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
+    code += chars.charAt(crypto.randomInt(chars.length));
   }
   return code;
 }

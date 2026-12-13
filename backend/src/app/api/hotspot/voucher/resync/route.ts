@@ -23,11 +23,11 @@ export async function POST() {
 
     for (const voucher of vouchers) {
       try {
-        await syncVoucherToRadius(voucher.id)
-        // Also sync to MikroTik local-only routers
-        await syncVoucherToAssignedRouter(voucher.id).catch(err => {
-          console.error(`MikroTik local resync error for ${voucher.code}:`, err)
-        })
+        const central=await syncVoucherToRadius(voucher.id)
+        if(central.skippedLocal){
+          const local=await syncVoucherToAssignedRouter(voucher.id)
+          if(local.total!==1||local.success!==1)throw new Error('لم تؤكد المزامنة المحلية')
+        }
         successCount++
       } catch (error: any) {
         errors.push({
@@ -38,7 +38,7 @@ export async function POST() {
     }
 
     return NextResponse.json({
-      success: true,
+      success: errors.length===0,
       total: vouchers.length,
       synced: successCount,
       failed: errors.length,

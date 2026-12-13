@@ -45,7 +45,7 @@ interface VoucherListResponse {
   total: number;
   stats: { total: number; waiting: number; active: number; expired: number; totalValue: number };
 }
-interface VoucherGenerateResponse { count: number; batchCode: string }
+interface VoucherGenerateResponse { count: number; batchCode: string; syncCount?: number }
 interface VoucherDeleteResponse { count: number }
 interface VoucherDeleteMultipleResponse { deleted: number }
 interface VoucherWhatsAppResponse { success: boolean; error?: string }
@@ -270,6 +270,9 @@ export default function HotspotVoucherPage() {
         lastBatchCode = data.batchCode || lastBatchCode;
         remaining -= chunkQty;
         setGenOverlay(prev => ({ ...prev, current: totalGenerated, batchCode: lastBatchCode }));
+        if (data.syncCount !== data.count || data.count !== chunkQty) {
+          throw new Error('تم إنشاء ' + totalGenerated + ' من ' + totalQty + ' كرت. لم يكتمل العدد أو تأكيد مزامنة RADIUS؛ راجع الدفعة قبل إعادة المحاولة.');
+        }
       }
 
       if (lastBatchCode && totalGenerated > 0) { clearFilters(); setFilterBatch(lastBatchCode); }
@@ -280,7 +283,10 @@ export default function HotspotVoucherPage() {
     } catch (err: unknown) {
       console.error(err);
       setGenOverlay(prev => ({ ...prev, phase: 'error', errorMsg: (err instanceof Error ? err.message : String(err)) || t('common.failed') }));
-      if (totalGenerated > 0) queryClient.invalidateQueries({ queryKey: ['/api/hotspot/voucher'] });
+      if (totalGenerated > 0) {
+        if (lastBatchCode) { clearFilters(); setFilterBatch(lastBatchCode); }
+        queryClient.invalidateQueries({ queryKey: ['/api/hotspot/voucher'] });
+      }
     } finally {
       setGenerating(false);
     }

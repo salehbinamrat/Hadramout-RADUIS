@@ -5,7 +5,7 @@ import { createHotspotLoginHtml, type HotspotLoginMode } from '@/lib/hotspot-log
 
 export default function HotspotLoginExport() {
   const [mode, setMode] = useState<HotspotLoginMode>('username-only');
-  const [allowChoice, setAllowChoice] = useState(true);
+  const [allowChoice, setAllowChoice] = useState(false);
   const download = () => {
     const blob = new Blob([createHotspotLoginHtml(mode, allowChoice)], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -28,8 +28,8 @@ export default function HotspotLoginExport() {
           <option value="different">اسم مستخدم وكلمة مرور مختلفان</option>
         </select>
       </label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allowChoice} onChange={e => setAllowChoice(e.target.checked)} /> إتاحة الأنماط الثلاثة للمشترك</label>
-      <p className="text-xs text-muted-foreground">النمط الأول يستخدم الرمز نفسه للمصادقة دون إظهار حقل كلمة المرور، وفق كروت النوع المتشابه الموجودة. النمط المختلف يتطلب بيانات منفصلة. يدعم التصميم الوضع النهاري والليلي.</p>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={allowChoice} onChange={e => setAllowChoice(e.target.checked)} /> السماح للمشترك بتغيير نمط الدخول (اختياري)</label>
+      <p className="text-xs text-muted-foreground">النمط الأول يرسل رمز الكرت تلقائيًا كبيانات الاعتماد دون طلب كلمة مرور من المشترك. يجب استخدام صفحة الدخول المصدّرة أو صفحة قديمة تدعم السلوك نفسه؛ اختيار نمط إنشاء الكرت وحده لا يغيّر صفحة الراوتر. النمط المختلف يتطلب بيانات منفصلة. يدعم التصميم الوضع النهاري والليلي.</p>
       <button type="button" onClick={download} className="ao-gradient-primary rounded-xl px-4 py-3 font-semibold text-white">تنزيل login.html</button>
       <p className="text-xs text-muted-foreground">احتفظ بنسخة من مجلد الهوتسبوت الأصلي. استبدل login.html داخل نسخة اختبار من المجلد مع الإبقاء على md5.js وبقية صفحات الحالة والخروج. يلزم HTTPS أو HTTP-CHAP. اختبر قبل الاعتماد.</p>
     </section>

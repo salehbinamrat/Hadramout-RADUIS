@@ -2,6 +2,7 @@ import 'server-only'
 import { RouterOSAPI } from 'node-routeros'
 import { prisma } from '@/server/db/client'
 import { nowWIB } from '@/lib/timezone'
+import { canMirrorVoucher, isExplicitLocal } from '@/lib/hotspot-auth-mode'
 
 export interface VoucherSyncResult {
   success: boolean
@@ -28,8 +29,7 @@ export interface VoucherStatusSyncResult {
 /**
  * Get MikroTik connection config from router record.
  * Returns null if router not found, missing credentials, or inactive.
- * Works for BOTH local and radius auth modes — MikroTik API is accessible
- * regardless of user authentication mode.
+ * This credential/status/cleanup service is strictly local-only. Use separate API services for monitoring and disconnect.
  */
 async function getLocalRouterConfig(routerId: string) {
   const router = await prisma.router.findUnique({
@@ -47,7 +47,7 @@ async function getLocalRouterConfig(routerId: string) {
     },
   })
   if (!router) return null
-  if (!router.isActive) return null
+  if (!router.isActive || !isExplicitLocal(router.authMode)) return null
   const host = router.ipAddress || router.nasname
   if (!host || !router.username || !router.password) return null
   return router
@@ -55,12 +55,13 @@ async function getLocalRouterConfig(routerId: string) {
 
 /**
  * Get all active routers with MikroTik API credentials.
- * Works for BOTH local and radius auth modes.
+ * Only explicitly local routers are eligible.
  */
 async function getLocalRouters() {
   const routers = await prisma.router.findMany({
     where: {
       isActive: true,
+      authMode: 'local',
       username: { not: null },
       password: { not: null },
     },
@@ -76,14 +77,14 @@ async function getLocalRouters() {
       isActive: true,
     },
   })
-  return routers.filter(r => (r.ipAddress || r.nasname) && r.username && r.password)
+  return routers.filter(r => isExplicitLocal(r.authMode) && (r.ipAddress || r.nasname) && r.username && r.password)
 }
 
 /**
  * Create a MikroTik API connection with timeout.
  */
 async function connectMikrotik(router: Awaited<ReturnType<typeof getLocalRouterConfig>>): Promise<{ api: any; menu: any }> {
-  if (!router) throw new Error('Router config not available')
+  if (!router || !await getLocalRouterConfig(router.id)) throw new Error('Local router config not available')
 
   const host = router.ipAddress || router.nasname
   const apiPort = router.port || 8728
@@ -178,7 +179,7 @@ export async function syncVoucherToMikrotik(
     include: { profile: true, agent: true },
   })
 
-  if (!voucher) {
+  if (!voucher || !canMirrorVoucher(voucher.routerId, router)) {
     return {
       success: false,
       routerId,
@@ -195,7 +196,7 @@ export async function syncVoucherToMikrotik(
     api = a
 
     const profileName = voucher.profile.name
-    const password = voucher.password || voucher.code
+    const password = voucher.password || voucher.code // preserve explicit legacy Local credentials
     const comment = voucher.agent
       ? `salfanet:${voucher.agent.phone}-${voucher.agent.name}`
       : 'salfanet:admin'
@@ -254,7 +255,7 @@ export async function syncVoucherToMikrotik(
 
 /**
  * Sync a voucher to its assigned router (if local-only).
- * If voucher has no routerId, syncs to all local-only routers.
+ * If voucher has no routerId, it remains central-only.
  */
 export async function syncVoucherToAssignedRouter(voucherId: string): Promise<BatchVoucherSyncResult> {
   const voucher = await prisma.hotspotVoucher.findUnique({
@@ -268,6 +269,8 @@ export async function syncVoucherToAssignedRouter(voucherId: string): Promise<Ba
 
   // If voucher has a specific router, sync to that router only
   if (voucher.routerId) {
+    const target=await prisma.router.findUnique({where:{id:voucher.routerId},select:{authMode:true}})
+    if (target?.authMode==='radius') return {total:0,success:0,failed:0,results:[]}
     const result = await syncVoucherToMikrotik(voucher.routerId, voucherId)
     return {
       total: 1,
@@ -277,21 +280,8 @@ export async function syncVoucherToAssignedRouter(voucherId: string): Promise<Ba
     }
   }
 
-  // No specific router — sync to all local-only routers
-  const routers = await getLocalRouters()
-  const results: VoucherSyncResult[] = []
-
-  for (const router of routers) {
-    const result = await syncVoucherToMikrotik(router.id, voucherId)
-    results.push(result)
-  }
-
-  return {
-    total: routers.length,
-    success: results.filter(r => r.success).length,
-    failed: results.filter(r => !r.success).length,
-    results,
-  }
+  // Unassigned vouchers are central RADIUS cards, never broadcast locally.
+  return { total: 0, success: 0, failed: 0, results: [] }
 }
 
 /**
@@ -426,20 +416,8 @@ export async function removeVoucherFromAllMikrotik(voucherCode: string, routerId
     }
   }
 
-  const routers = await getLocalRouters()
-  const results: VoucherSyncResult[] = []
-
-  for (const router of routers) {
-    const result = await removeVoucherFromMikrotik(router.id, voucherCode)
-    results.push(result)
-  }
-
-  return {
-    total: routers.length,
-    success: results.filter(r => r.success).length,
-    failed: results.filter(r => !r.success).length,
-    results,
-  }
+  // Never broadcast deletion of an unassigned central card to local routers.
+  return {total:0,success:0,failed:0,results:[]}
 }
 
 /**
@@ -734,7 +712,7 @@ export async function fetchVoucherStatusFromMikrotik(routerId: string): Promise<
           select: { id: true, status: true, firstLoginAt: true },
         })
 
-        if (voucher && !voucher.firstLoginAt) {
+        if (voucher && !voucher.firstLoginAt && await prisma.hotspotVoucher.count({where:{id:voucher.id,routerId}})===1) {
           const loginDate = new Date(`${tx.saleDate}T${tx.saleTime}Z`)
           await prisma.hotspotVoucher.update({
             where: { id: voucher.id },

@@ -5,6 +5,7 @@
  */
 import { prisma } from '@/server/db/client';
 import { nowWIB } from '@/lib/timezone';
+import { enforceCentralHotspotLimits } from '@/server/services/radius/central-hotspot-disconnect.service';
 import { listPppActive } from '@/server/services/mikrotik/ppp-secret.service';
 import { listPppActiveDetailed, parseUptime, type MikrotikActiveSession } from '@/server/services/mikrotik/active-sessions.service';
 import { fetchAllVoucherStatusesFromMikrotik } from '@/server/services/mikrotik/hotspot-voucher.service';
@@ -23,7 +24,7 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
   const now = nowWIB();
 
   try {
-    // 1. Sync voucher statuses from MikroTik API (works for ALL routers with API creds)
+    // 1. Sync voucher statuses from explicitly Local MikroTik routers
     let mikrotikUpdated = 0;
     try {
       const mtResult = await fetchAllVoucherStatusesFromMikrotik();
@@ -54,14 +55,18 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
       data: { status: 'EXPIRED' },
     });
 
-    // 3a. Close open radacct entries for EXPIRED vouchers
-    // Vouchers that just expired (or were already expired) may still have
-    // open synthetic or real radacct entries. Close them so monitoring,
-    // dashboard, and sessions page no longer show them as online.
+    // Enforce central expiry/quota against the actual registered NAS; never
+    // fabricate a central Accounting-Stop. Local legacy path remains separate.
+    try {const enforcement=await enforceCentralHotspotLimits();errors.push(...enforcement.errors);}
+    catch {errors.push('Central Hotspot limit enforcement not confirmed');}
+
+    // 3a. Close only explicit Local synthetic entries for expired vouchers.
+    // Central sessions are not marked disconnected until confirmed by the NAS.
+    // Actual central disconnect enforcement remains a separate mandatory gate.
     let expiredSessionsClosed = 0;
     try {
       const expiredVouchers = await prisma.hotspotVoucher.findMany({
-        where: { status: 'EXPIRED' },
+        where: { status: 'EXPIRED', router: { is: {authMode:'local'} } },
         select: { code: true },
       });
       const expiredCodes = expiredVouchers.map(v => v.code);
@@ -69,6 +74,7 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
         const closeResult = await prisma.radacct.updateMany({
           where: {
             username: { in: expiredCodes },
+            acctsessionid: {startsWith:'hs-sync-'},
             acctstoptime: null,
           },
           data: {
@@ -83,11 +89,9 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
       errors.push(`Close expired sessions: ${e?.message || 'Unknown'}`);
     }
 
-    // 4. Create synthetic radacct entries for ACTIVE vouchers not in radacct
-    // When MikroTik hotspot accounting is not configured (or just migrated to
-    // RADIUS mode), radacct is empty but vouchers are actually active.
-    // Create synthetic radacct rows so dashboard, sessions page, and billing
-    // can display them with proper status.
+    // 4. Compatibility-only synthetic records for explicitly Local vouchers.
+    // Central accounting must originate from actual RADIUS accounting packets.
+    // Existing historical rows are retained for audit, not silently discarded.
     let syntheticCreated = 0;
     let syntheticClosed = 0;
     try {
@@ -95,6 +99,7 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
         where: {
           status: 'ACTIVE',
           firstLoginAt: { not: null },
+          router: {is:{authMode:'local',isActive:true}},
         },
         select: {
           id: true,
@@ -118,7 +123,7 @@ export async function runHotspotSync(): Promise<{ expired: number; expiredSessio
         // Fetch routers with API credentials for MikroTik live check
         const routerIds = [...new Set(activeVouchers.map(v => v.routerId).filter(Boolean))] as string[];
         const routers = await prisma.router.findMany({
-          where: { id: { in: routerIds }, isActive: true, username: { not: '' }, password: { not: '' } },
+          where: { id: { in: routerIds }, authMode:'local', isActive: true, username: { not: '' }, password: { not: '' } },
           select: { id: true, name: true, nasname: true, ipAddress: true, port: true, username: true, password: true },
         });
 
@@ -451,53 +456,24 @@ export async function runSessionMonitor(): Promise<{ suspicious: number; stale: 
         });
         orphanedSessions.push(...orphanDb.map(s => ({ radacctid: s.radacctid, username: s.username })));
 
-        // Auto-close orphaned sessions
-        for (let i = 0; i < orphanedSessions.length; i += 50) {
-          const batch = orphanedSessions.slice(i, i + 50);
-          try {
-            await prisma.radacct.updateMany({
-              where: { radacctid: { in: batch.map(b => b.radacctid.toString()) as any } },
-              data: {
-                acctstoptime: now,
-                acctupdatetime: now,
-                acctterminatecause: 'Orphaned-Session-Cleanup',
-              },
-            });
-          } catch (err: any) {
-            errors.push(`Orphan auto-close error: ${err?.message || 'Unknown'}`);
-          }
-        }
+        // Unregistered may be a deleted central voucher. Report, never invent Stop.
+        errors.push('Unregistered open sessions require NAS verification.');
+
       }
     }
 
-    // Auto-close stale sessions (>30 days without stop)
-    if (staleSessions.length > 0) {
-      for (let i = 0; i < staleSessions.length; i += 50) {
-        const batch = staleSessions.slice(i, i + 50);
-        try {
-          await prisma.radacct.updateMany({
-            where: { radacctid: { in: batch.map(b => b.radacctid.toString()) as any } },
-            data: {
-              acctstoptime: now,
-              acctupdatetime: now,
-              acctterminatecause: 'Stale-Session-Cleanup',
-            },
-          });
-        } catch (err: any) {
-          errors.push(`Stale auto-close error: ${err?.message || 'Unknown'}`);
-        }
-      }
-    }
+    // Age alone is not evidence of a disconnected subscriber.
+    if(staleSessions.length)errors.push('Long-running sessions require NAS verification.');
 
     // Log summary
     if (suspiciousSessions.length > 0) {
       console.log(`[SESSION_MONITOR] ${suspiciousSessions.length} suspicious sessions (user isolated/suspended but still active)`);
     }
     if (staleSessions.length > 0) {
-      console.log(`[SESSION_MONITOR] ${staleSessions.length} stale sessions (>30 days) — auto-closed`);
+      console.log(`[SESSION_MONITOR] ${staleSessions.length} stale sessions (>30 days) — verification pending`);
     }
     if (orphanedSessions.length > 0) {
-      console.log(`[SESSION_MONITOR] ${orphanedSessions.length} orphaned sessions (not registered) — auto-closed`);
+      console.log(`[SESSION_MONITOR] ${orphanedSessions.length} orphaned sessions (not registered) — verification pending`);
     }
 
     return {
@@ -610,10 +586,10 @@ export async function runPppoeSessionSync(): Promise<{ synced: number; closed: n
       const isOnMikrotik = routerSucceeded && routerActive.has(session.username);
 
       if (!isRegistered) {
-        // Orphaned — username tidak terdaftar di pppoe_users maupun hotspot_vouchers
-        // Aman untuk close terlepas dari MikroTik API status
-        toCloseOrphaned.push(session.radacctid);
-      } else if (isHotspotVoucher && !isPppoeUser) {
+        // Unknown identity may be a deleted central card. Preserve accounting.
+        orphaned++;
+        errors.push('Unregistered open session requires verification.');
+      } else if (isHotspotVoucher) {
         // Hotspot voucher — skip stale-close entirely.
         // Hotspot vouchers use /ip/hotspot/active (not /ppp/active), so
         // checking PPP active would incorrectly mark them as stale.

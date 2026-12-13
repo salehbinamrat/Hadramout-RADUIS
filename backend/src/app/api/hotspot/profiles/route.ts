@@ -1,6 +1,7 @@
 ﻿import { NextResponse } from 'next/server'
 import { prisma } from '@/server/db/client'
 import { parseHotspotSpeed } from '@/lib/hotspot-speed'
+import { parseProfileQuota } from '@/lib/hotspot-profile-quota'
 import { syncProfileToRadius, syncExistingHotspotVoucherRates } from '@/server/services/radius/hotspot-sync.service'
 import { syncHotspotProfileToAllLocalRouters, deleteHotspotProfileFromAllLocalRouters } from '@/server/services/mikrotik/hotspot-profile.service'
 import { requirePermission } from '@/server/middleware/api-auth'
@@ -53,6 +54,8 @@ export async function POST(request: Request) {
       eVoucherAccess,
     } = body
 
+    const parsedQuota = parseProfileQuota(usageQuota)
+    if (parsedQuota === undefined) return NextResponse.json({ error: 'حصة البيانات يجب أن تكون عدد بايتات صحيحًا غير سالب وضمن مجال الدقة' }, { status: 400 })
     const speed = parseHotspotSpeed(speedMode, requestedSpeed)
     // Validation
     if (speed === null || !name || !costPrice || !validityValue || !validityUnit) {
@@ -76,7 +79,7 @@ export async function POST(request: Request) {
         sharedUsers: parseInt(sharedUsers) || 1,
         validityValue: parseInt(validityValue),
         validityUnit,
-        usageQuota: usageQuota ? BigInt(usageQuota) : null,
+        usageQuota: parsedQuota,
         usageDuration: usageDuration ? parseInt(usageDuration) : null,
         usageDurationUnit: usageDurationUnit || 'HOURS',
         agentAccess: agentAccess ?? true,
@@ -152,6 +155,8 @@ export async function PUT(request: Request) {
 
     const sellingPrice = parseInt(costPrice) + (parseInt(resellerFee) || 0)
 
+    const parsedQuota = parseProfileQuota(usageQuota)
+    if (parsedQuota === undefined) return NextResponse.json({ error: 'حصة البيانات يجب أن تكون عدد بايتات صحيحًا غير سالب وضمن مجال الدقة' }, { status: 400 })
     const speed = parseHotspotSpeed(speedMode, requestedSpeed)
     if (speed === null) return NextResponse.json({ error: 'إعدادات السرعة غير صالحة؛ اختر سرعة مفتوحة أو حدد الرفع والتنزيل' }, { status: 400 })
     const previous = await prisma.hotspotProfile.findUnique({ where: { id }, select: { name: true, speed: true } })
@@ -168,7 +173,7 @@ export async function PUT(request: Request) {
         sharedUsers: parseInt(sharedUsers) || 1,
         validityValue: parseInt(validityValue),
         validityUnit,
-        usageQuota: usageQuota ? BigInt(usageQuota) : null,
+        usageQuota: parsedQuota,
         usageDuration: usageDuration ? parseInt(usageDuration) : null,
         usageDurationUnit: usageDurationUnit || 'HOURS',
         agentAccess,

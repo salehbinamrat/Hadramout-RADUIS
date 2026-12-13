@@ -1,6 +1,7 @@
 import 'server-only'
 import { prisma } from '@/server/db/client'
 import { hotspotRateReply, hotspotVoucherGroup } from '@/lib/hotspot-speed'
+import { radiusVoucherPassword } from '@/lib/hotspot-auth-mode'
 
 /**
  * Sync hotspot profile to RADIUS radgroupreply table
@@ -61,14 +62,15 @@ export async function syncVoucherToRadius(
   _options?: { nasIpAddress?: string; lockMac?: boolean }
 ) {
   try {
+    return await prisma.$transaction(async tx=>{
     // Try to find by ID first, then by code
-    let voucher = await prisma.hotspotVoucher.findUnique({
+    let voucher = await tx.hotspotVoucher.findUnique({
       where: { id: voucherIdOrCode },
       include: { profile: true, router: true }
     })
 
     if (!voucher) {
-      voucher = await prisma.hotspotVoucher.findUnique({
+      voucher = await tx.hotspotVoucher.findUnique({
         where: { code: voucherIdOrCode },
         include: { profile: true, router: true }
       })
@@ -78,6 +80,12 @@ export async function syncVoucherToRadius(
       throw new Error('Voucher not found')
     }
 
+    // Serialize resync of the same voucher; re-read after acquiring row lock.
+    await tx.$queryRaw`SELECT id FROM hotspot_vouchers WHERE id=${voucher.id} FOR UPDATE`
+    voucher=await tx.hotspotVoucher.findUniqueOrThrow({where:{id:voucher.id},include:{profile:true,router:true}})
+    if(await tx.pppoeUser.count({where:{username:voucher.code}}))throw new Error('Voucher conflicts with PPPoE identity')
+    if(voucher.routerId && (!voucher.router || !voucher.router.isActive || !['local','radius'].includes(voucher.router.authMode)))throw new Error('Invalid voucher router mode');
+    if(voucher.router?.authMode==='local')return {success:true,groupName:null,skippedLocal:true};
     // Generate unique group name per voucher: hotspot-{profileName}-{voucherCode}
     const profileName = voucher.profile.name.toLowerCase().replace(/[^a-z0-9]/g, '')
     const uniqueGroupName = `hotspot-${profileName}-${voucher.code}`
@@ -86,21 +94,24 @@ export async function syncVoucherToRadius(
     const mikrotikProfile = customGroupProfile || voucher.profile.groupProfile || 'SALFANET'
 
     // Determine password: custom, voucher's separate password, or same as code
-    const password = customPassword || voucher.password || voucher.code
+    const password = radiusVoucherPassword(voucher)
+    if(customPassword!==undefined && customPassword!==password)throw new Error('Credential override refused')
 
     // 1. Add to radcheck (password only)
     // Note: NAS-IP-Address restriction via radcheck doesn't work in standard FreeRADIUS
     // Router restriction is stored in database for reference/filtering but not enforced at RADIUS level
-    const existingRadcheck = await prisma.radcheck.findFirst({
+    const existingChecks=await tx.radcheck.findMany({where:{username:voucher.code,attribute:'Cleartext-Password'}})
+    if(existingChecks.length>1||existingChecks.some(r=>r.nas_identifier!==null))throw new Error('Ambiguous voucher credentials; reconcile before resync')
+    const existingRadcheck = await tx.radcheck.findFirst({
       where: { username: voucher.code, attribute: 'Cleartext-Password', nas_identifier: null }
     })
     if (existingRadcheck) {
-      await prisma.radcheck.update({
+      await tx.radcheck.update({
         where: { id: existingRadcheck.id },
         data: { value: password }
       })
     } else {
-      await prisma.radcheck.create({
+      await tx.radcheck.create({
         data: {
           username: voucher.code,
           attribute: 'Cleartext-Password',
@@ -111,16 +122,16 @@ export async function syncVoucherToRadius(
     }
 
     // 2. Add to radusergroup (unique group per voucher)
-    const existingRadusergroup = await prisma.radusergroup.findFirst({
+    const existingRadusergroup = await tx.radusergroup.findFirst({
       where: { username: voucher.code, groupname: uniqueGroupName, nas_identifier: null }
     })
     if (existingRadusergroup) {
-      await prisma.radusergroup.update({
+      await tx.radusergroup.update({
         where: { id: existingRadusergroup.id },
         data: { priority: 1 }
       })
     } else {
-      await prisma.radusergroup.create({
+      await tx.radusergroup.create({
         data: {
           username: voucher.code,
           groupname: uniqueGroupName,
@@ -130,7 +141,7 @@ export async function syncVoucherToRadius(
     }
 
     // 3. Create radgroupreply entries for this unique group
-    await prisma.radgroupreply.deleteMany({
+    await tx.radgroupreply.deleteMany({
       where: { groupname: uniqueGroupName }
     })
 
@@ -163,7 +174,7 @@ export async function syncVoucherToRadius(
     }
 
     // Add Mikrotik-Group (profile name in MikroTik)
-    await prisma.radgroupreply.create({
+    await tx.radgroupreply.create({
       data: {
         groupname: uniqueGroupName,
         attribute: 'Mikrotik-Group',
@@ -174,10 +185,10 @@ export async function syncVoucherToRadius(
 
     // Open speed has no rate attribute; group replacement above removes old limits.
     const rateRows = hotspotRateReply(uniqueGroupName, voucher.profile.speed)
-    if (rateRows.length) await prisma.radgroupreply.createMany({ data: rateRows })
+    if (rateRows.length) await tx.radgroupreply.createMany({ data: rateRows })
 
     // Add Session-Timeout
-    await prisma.radgroupreply.create({
+    await tx.radgroupreply.create({
       data: {
         groupname: uniqueGroupName,
         attribute: 'Session-Timeout',
@@ -187,6 +198,7 @@ export async function syncVoucherToRadius(
     })
 
     return { success: true, groupName: uniqueGroupName }
+    }, {timeout:30000,isolationLevel:'ReadCommitted'})
   } catch (error) {
     console.error('Sync voucher to RADIUS error:', error)
     throw error
@@ -246,111 +258,17 @@ export async function syncVoucherStatusFromRadius(): Promise<{
   const now = new Date();
 
   try {
-    // 1. Find all active radacct sessions (acctstoptime IS NULL) whose username
-    //    matches a hotspot voucher code
-    const activeRadacct = await prisma.radacct.findMany({
-      where: {
-        acctstoptime: null,
-      },
-      select: {
-        username: true,
-        acctstarttime: true,
-        nasipaddress: true,
-      },
-    });
-
-    if (activeRadacct.length === 0) {
-      // No active RADIUS sessions — just expire old ACTIVE vouchers
-      const expired = await prisma.hotspotVoucher.updateMany({
-        where: {
-          status: 'ACTIVE',
-          expiresAt: { lt: now, not: null },
-        },
-        data: { status: 'EXPIRED' },
-      });
-      return { activated: 0, expired: expired.count, total: 0, errors };
+    const central={OR:[{routerId:null},{router:{is:{authMode:'radius'}}}]};
+    // First successful post-auth is authoritative. Never infer first activation
+    // from a synthetic/late/foreign accounting record or reset an expiry.
+    const waiting=await prisma.hotspotVoucher.findMany({where:{status:'WAITING',...central},select:{code:true}});
+    const codes=waiting.map(v=>v.code);
+    if(codes.length){
+      const ambiguous=await prisma.radacct.count({where:{username:{in:codes}}});
+      if(ambiguous)errors.push('Central waiting vouchers have accounting history; reconciliation required.');
     }
-
-    const activeUsernames = new Set(activeRadacct.map((s) => s.username));
-    const activeSessionMap = new Map<string, Date>();
-    for (const s of activeRadacct) {
-      const existing = activeSessionMap.get(s.username);
-      if (!existing || (s.acctstarttime && new Date(s.acctstarttime) < existing)) {
-        if (s.acctstarttime) activeSessionMap.set(s.username, new Date(s.acctstarttime));
-      }
-    }
-
-    // 2. Find vouchers that match active radacct sessions
-    const waitingOrActiveVouchers = await prisma.hotspotVoucher.findMany({
-      where: {
-        status: { in: ['WAITING', 'ACTIVE'] },
-        code: { in: Array.from(activeUsernames) },
-      },
-      select: {
-        id: true,
-        code: true,
-        status: true,
-        firstLoginAt: true,
-        expiresAt: true,
-        profile: { select: { validityValue: true, validityUnit: true } },
-      },
-    });
-
-    let activated = 0;
-    for (const voucher of waitingOrActiveVouchers) {
-      const sessionStart = activeSessionMap.get(voucher.code);
-      if (!sessionStart) continue;
-
-      const updateData: any = {};
-
-      // Set firstLoginAt from radacct if not already set
-      if (!voucher.firstLoginAt) {
-        updateData.firstLoginAt = sessionStart;
-
-        if (!voucher.expiresAt) {
-          const { validityValue, validityUnit } = voucher.profile;
-          let intervalMs = 0;
-          switch (validityUnit) {
-            case 'MINUTES': intervalMs = validityValue * 60 * 1000; break;
-            case 'HOURS': intervalMs = validityValue * 60 * 60 * 1000; break;
-            case 'DAYS': intervalMs = validityValue * 24 * 60 * 60 * 1000; break;
-            case 'MONTHS': intervalMs = validityValue * 30 * 24 * 60 * 60 * 1000; break;
-          }
-          if (intervalMs > 0) {
-            updateData.expiresAt = new Date(sessionStart.getTime() + intervalMs);
-          }
-        }
-      }
-
-      if (voucher.status !== 'ACTIVE') {
-        updateData.status = 'ACTIVE';
-        activated++;
-      }
-
-      if (Object.keys(updateData).length > 0) {
-        await prisma.hotspotVoucher.update({
-          where: { id: voucher.id },
-          data: updateData,
-        });
-      }
-    }
-
-    // 3. Expire ACTIVE vouchers whose expiresAt has passed and are NOT in active radacct
-    const expired = await prisma.hotspotVoucher.updateMany({
-      where: {
-        status: { in: ['WAITING', 'ACTIVE'] },
-        expiresAt: { lt: now, not: null },
-        code: { notIn: Array.from(activeUsernames) },
-      },
-      data: { status: 'EXPIRED' },
-    });
-
-    return {
-      activated,
-      expired: expired.count,
-      total: waitingOrActiveVouchers.length,
-      errors,
-    };
+    const expired=await prisma.hotspotVoucher.updateMany({where:{...central,status:'ACTIVE',expiresAt:{lte:now,not:null}},data:{status:'EXPIRED'}});
+    return {activated:0,expired:expired.count,total:waiting.length,errors};
   } catch (error: any) {
     errors.push(error?.message || 'Unknown error');
     return { activated: 0, expired: 0, total: 0, errors };
