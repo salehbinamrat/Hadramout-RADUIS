@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import { FileText, Save, RotateCcw, CheckCircle, AlertTriangle, Loader2, Settings, Folder, ChevronRight, ChevronDown, FileCode } from 'lucide-react';
 import { showConfirm } from '@/lib/sweetalert';
@@ -29,6 +29,10 @@ export default function RadiusConfigPage() {
     const [originalContent, setOriginalContent] = useState('');
     const [saving, setSaving] = useState(false);
     const [loadingFile, setLoadingFile] = useState(false);
+    const [loadedFile, setLoadedFile] = useState<string | null>(null);
+    const [readError, setReadError] = useState(false);
+    const readGeneration = useRef(0);
+    const saveLock = useRef(false);
     const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({
         'main': true,
         'sites-enabled': true
@@ -51,24 +55,30 @@ export default function RadiusConfigPage() {
 
     // Fetch file content via POST (useApiQuery is GET-only, so we keep the manual fetch)
     const fetchFileContent = async (filename: string) => {
-        setLoadingFile(true);
+        const generation = ++readGeneration.current;
+        setLoadingFile(true); setLoadedFile(null); setReadError(false);
+        setContent(''); setOriginalContent('');
         try {
             const data = await apiAdmin<{ success: boolean; content: string; error?: string }>('/api/freeradius/config/read', {
                 method: 'POST',
                 body: JSON.stringify({ filename })
             });
 
-            if (data.success) {
+            if (generation !== readGeneration.current) return;
+            if (data.success && typeof data.content === 'string') {
+                setLoadedFile(filename);
                 setContent(data.content);
                 setOriginalContent(data.content);
             } else {
-                throw new Error(data.error || 'Failed to load file');
+                throw new Error(data.error || 'تعذر قراءة الملف.');
             }
         } catch (error: unknown) {
-            addToast({ type: 'error', title: t('common.error'), description: error instanceof Error ? error.message : String(error) });
+            if (generation !== readGeneration.current) return;
+            setReadError(true);
+            addToast({ type: 'error', title: t('common.error'), description: 'تعذر قراءة ملف الإعدادات.' });
             setContent('');
         } finally {
-            setLoadingFile(false);
+            if (generation === readGeneration.current) setLoadingFile(false);
         }
     };
 
@@ -87,8 +97,10 @@ export default function RadiusConfigPage() {
     };
 
     const handleSave = async () => {
-        if (!selectedFile) return;
-
+        if (!selectedFile || loadedFile !== selectedFile || loadingFile || readError || saveLock.current) return;
+        saveLock.current = true;
+        setSaving(true);
+        try {
         if (!await confirm({
             title: t('radius.saveChanges'),
             message: t('radius.saveConfirm', { file: selectedFile }),
@@ -96,7 +108,6 @@ export default function RadiusConfigPage() {
             cancelText: t('common.cancel'),
             variant: 'warning',
         })) return;
-        setSaving(true);
         try {
             const data = await apiAdmin<{ success: boolean; error?: string }>('/api/freeradius/config/save', {
                 method: 'POST',
@@ -120,17 +131,19 @@ export default function RadiusConfigPage() {
                 })) {
                     const restartData = await apiAdmin<{ success: boolean; error?: string }>('/api/freeradius/restart', { method: 'POST' });
                     if (restartData.success) {
-                        addToast({ type: 'success', title: 'Success', description: t('radius.success') });
+                        addToast({ type: 'success', title: t('common.success'), description: t('radius.success') });
                     } else {
-                        addToast({ type: 'error', title: 'Error', description: restartData.error || 'Failed to restart' });
+                        addToast({ type: 'error', title: t('common.error'), description: restartData.error || 'تعذرت إعادة تشغيل الخدمة.' });
                     }
                 }
             } else {
-                throw new Error(data.error || 'Failed to save');
+                throw new Error(data.error || 'تعذر حفظ الملف.');
             }
         } catch (error: unknown) {
             addToast({ type: 'error', title: t('common.error'), description: error instanceof Error ? error.message : String(error) });
+        }
         } finally {
+            saveLock.current = false;
             setSaving(false);
         }
     };
@@ -152,7 +165,7 @@ export default function RadiusConfigPage() {
     const hasChanges = content !== originalContent;
 
     return (
-        <div className="space-y-6 h-[calc(100vh-8rem)] flex flex-col">
+        <div dir="rtl" className="space-y-6 h-[calc(100vh-8rem)] flex flex-col">
             {/* Header */}
             <div className="flex-shrink-0">
                 <h1 className="text-[1.375rem] sm:text-2xl font-bold text-foreground flex items-center gap-3 tracking-tight">
@@ -193,26 +206,29 @@ export default function RadiusConfigPage() {
                                 </button>
 
                                 {expandedGroups[group.id] && (
-                                    <div className="ml-2 pl-2 border-l border-border space-y-0.5">
+                                    <div className="ms-2 ps-2 border-s border-border space-y-0.5">
                                         {group.files.length === 0 ? (
                                             <div className="px-2 py-1 text-[11px] text-muted-foreground italic">
-                                                Empty
+                                                لا توجد ملفات
                                             </div>
                                         ) : (
                                             group.files.map(file => (
                                                 <button
                                                     key={file.path}
+                                                    disabled={saving}
                                                     onClick={async () => {
-                                                        if (selectedFile !== file.path) {
+                                                        if (!saveLock.current && selectedFile !== file.path) {
                                                             // Prompt if unsaved changes? For now just switch
                                                             if (hasChanges) {
                                                                 const confirmed = await showConfirm(t('radius.unsavedChanges'));
                                                                 if (!confirmed) return;
                                                             }
+                                                            if (saveLock.current) return;
+                                                            ++readGeneration.current;setLoadedFile(null);setLoadingFile(true);
                                                             setSelectedFile(file.path);
                                                         }
                                                     }}
-                                                    className={`w-full flex items-center gap-2 px-2 py-1.5 text-xs rounded-lg transition-colors text-left truncate ${selectedFile === file.path
+                                                    className={`w-full flex items-center gap-2 px-2 py-1.5 text-xs rounded-lg transition-colors text-start truncate ${selectedFile === file.path
                                                             ? 'bg-primary/10 text-primary border border-primary/20'
                                                             : 'text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-transparent'
                                                         }`}
@@ -220,7 +236,7 @@ export default function RadiusConfigPage() {
                                                     <FileCode className="w-3 h-3 flex-shrink-0" />
                                                     <span className="truncate">{file.name}</span>
                                                     {file.type === 'link' && (
-                                                        <span className="ml-auto text-[11px] px-1 bg-muted rounded text-muted-foreground">link</span>
+                                                        <span className="ms-auto text-[11px] px-1 bg-muted rounded text-muted-foreground">رابط</span>
                                                     )}
                                                 </button>
                                             ))
@@ -249,13 +265,13 @@ export default function RadiusConfigPage() {
                                 onClick={handleReset}
                                 disabled={!hasChanges || loadingFile || saving}
                                 className="p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted rounded-lg transition-colors disabled:opacity-50"
-                                title="Revert Changes"
+                                title="التراجع عن التعديلات"
                             >
                                 <RotateCcw className="w-4 h-4" />
                             </button>
                             <button
                                 onClick={handleSave}
-                                disabled={!hasChanges || loadingFile || saving || !selectedFile}
+                                disabled={!hasChanges || loadingFile || saving || !selectedFile || loadedFile !== selectedFile || readError}
                                 className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold uppercase tracking-wide rounded-lg transition-colors disabled:opacity-50 ${hasChanges
                                         ? 'bg-primary text-primary-foreground hover:bg-primary/90 '
                                         : 'bg-muted text-muted-foreground'
@@ -282,8 +298,12 @@ export default function RadiusConfigPage() {
                             <div className="absolute inset-0 flex items-center justify-center bg-background/50 backdrop-blur-sm z-10">
                                 <Loader2 className="w-8 h-8 animate-spin text-primary" />
                             </div>
+                        ) : readError || loadedFile !== selectedFile ? (
+                            <div role="alert" className="p-4">تعذر قراءة الملف. <button type="button" onClick={() => fetchFileContent(selectedFile)} className="underline">إعادة المحاولة</button></div>
                         ) : (
                             <textarea
+                                dir="ltr"
+                                disabled={saving}
                                 value={content}
                                 onChange={(e) => setContent(e.target.value)}
                                 className="w-full h-full p-4 bg-transparent text-foreground resize-none focus:outline-none leading-relaxed custom-scrollbar font-mono"
@@ -296,7 +316,7 @@ export default function RadiusConfigPage() {
                     {/* Footer Status */}
                     <div className="px-3 py-1.5 border-t border-border bg-muted/20 flex items-center justify-between text-[11px] text-muted-foreground">
                         <div className="flex items-center gap-2">
-                            {hasChanges ? (
+                            {readError || loadedFile !== selectedFile ? <span>لم تُؤكد قراءة الملف.</span> : hasChanges ? (
                                 <span className="text-amber-500 flex items-center gap-1 font-bold">
                                     <AlertTriangle className="w-3 h-3" /> {t('radius.unsavedChanges')}
                                 </span>
@@ -307,7 +327,7 @@ export default function RadiusConfigPage() {
                             )}
                         </div>
                         <div>
-                            {selectedFile && `${content.length} chars | ${content.split('\n').length} lines`}
+                            {selectedFile && `${content.length} حرف | ${content.split('\n').length} سطر`}
                         </div>
                     </div>
                 </div>

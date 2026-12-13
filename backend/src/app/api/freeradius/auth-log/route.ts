@@ -19,10 +19,14 @@ export async function GET(request: NextRequest) {
     if (!authCheck.authorized) return authCheck.response;
 
     const { searchParams } = new URL(request.url);
-    const limit = Math.min(parseInt(searchParams.get('limit') || '25'), 100);
-    const offset = parseInt(searchParams.get('offset') || '0');
+    const limitText = searchParams.get('limit') ?? '25';
+    const offsetText = searchParams.get('offset') ?? '0';
+    const limit = Number(limitText), offset = Number(offsetText);
+    if (!/^\d+$/.test(limitText) || !/^\d+$/.test(offsetText) || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(offset) || offset < 0) return NextResponse.json({success:false,error:'معاملات الصفحة غير صالحة.'},{status:400});
     const search = searchParams.get('search') || '';
     const replyFilter = searchParams.get('reply') || 'all'; // all | accept | reject
+
+    if (!['all','accept','reject'].includes(replyFilter) || search.length > 253) return NextResponse.json({success:false,error:'مرشح السجل غير صالح.'},{status:400});
 
     await refreshTimezoneFromDB().catch(() => {});
     const tzOffsetMs = getTimezoneOffsetMs();
@@ -42,7 +46,7 @@ export async function GET(request: NextRequest) {
     const [entries, total] = await Promise.all([
       prisma.radpostauth.findMany({
         where,
-        orderBy: { authdate: 'desc' },
+        orderBy: [{ authdate: 'desc' }, { id: 'desc' }],
         take: limit,
         skip: offset,
         select: {
@@ -78,9 +82,9 @@ export async function GET(request: NextRequest) {
       },
     });
   } catch (error: any) {
-    console.error('Error fetching RADIUS auth log:', error);
+    console.error('RADIUS auth log query failed');
     return NextResponse.json(
-      { success: false, error: error.message || 'Failed to fetch auth log' },
+      { success: false, error: 'تعذر تحميل سجل المصادقة.' },
       { status: 500 }
     );
   }

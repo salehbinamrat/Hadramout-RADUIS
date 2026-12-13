@@ -2578,3 +2578,16 @@ test('image design contract is identical in browser and server; validation is no
  const editor=read('frontend/src/components/hotspot/VoucherVisualEditor.tsx');
  assert.ok(editor.includes('لم يتم حفظ القالب على الخادم'));
 });
+
+
+test('AR22 FreeRADIUS administration uses Arabic labels and honest read states',()=>{
+ const auth=readFileSync(new URL('../src/app/admin/freeradius/auth-log/page.tsx',import.meta.url),'utf8');
+ const backup=readFileSync(new URL('../src/app/admin/freeradius/backup/page.tsx',import.meta.url),'utf8');
+ const config=readFileSync(new URL('../src/app/admin/freeradius/config/page.tsx',import.meta.url),'utf8');
+ const route=readFileSync(new URL('../../backend/src/app/api/freeradius/auth-log/route.ts',import.meta.url),'utf8');
+ for(const x of ['المقبولة اليوم','المرفوضة اليوم','نتيجة غير معروفة','تعذر عرض السجلات','en-US'])assert.ok(auth.includes(x),x);
+ for(const x of ['النسخ الاحتياطي واستعادة إعدادات FreeRADIUS','تعذر تحميل قائمة النسخ الاحتياطية','operationLock.current','res?.success !== true','uploadFile.size > 10 * 1024 * 1024'])assert.ok(backup.includes(x),x);
+ for(const x of ['generation !== readGeneration.current','loadedFile !== selectedFile','saveLock.current','تعذر قراءة الملف','dir="ltr"'])assert.ok(config.includes(x),x);
+ assert.ok(route.includes('Number.isSafeInteger(offset)')&&route.includes("id: 'desc'"));
+ for(const x of ['Accept Hari Ini','Cari username','Buat Backup','Restore berhasil','Revert Changes'])assert.ok(![auth,backup,config].some(s=>s.includes(x)),x);
+});
