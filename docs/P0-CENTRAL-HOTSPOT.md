@@ -60,3 +60,6 @@ Prepared separately from running #164/#165/#166; no PR to main or deployment. Ba
 
 ## P0 negative duration integrity — 2026-12-13
 Exact prior head b198a963 passed run 49036571657. Extend existing negative-octet guard to individual negative session durations, which otherwise could offset positive duration and inflate remaining time. Apply the previously documented OpenWISP ledger-derived metrics and ToughRADIUS session-scoped accounting principles; no upstream code copied. Isolated MariaDB/HTTP regression checks authorize and post-auth refusal, preservation of corrupt row and restored exact quota after fixture repair. No production data mutation, schema change or reservation claim. New tests pending; field hold unchanged.
+
+## P0 duration fixture correction — 2026-12-13
+Run 49060855712 on ee220fc failed with Prisma P2020 at negative acctsessiontime write: actual MariaDB column rejects negative duration. Correct fixture to assert exact rejection and unchanged row, then verify both HTTP authorization decisions retain exact quota. Keep defensive negative-duration query and existing signed-octet corruption tests unchanged. OpenWISP ledger-derived metrics and ToughRADIUS session-scoped accounting remain the design references above. Direct defensive negative-duration branch test remains pending; no schema relaxation or field approval. Fresh CI required.
