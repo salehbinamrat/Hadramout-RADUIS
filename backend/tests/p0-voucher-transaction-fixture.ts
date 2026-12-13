@@ -105,6 +105,15 @@ async function main(){
    }finally{await db.pppoeUser.deleteMany({where:{id:'ci-p0-final-ppp'}});}
    console.log('PASS: historical identity collision, foreign ledger, inconsistent activation and deleted/blocked post-auth refusal; preserved PPPoE pass-through.');
 
+   // Negative duration must not offset valid historical session seconds.
+   const durationBefore=await db.radacct.findUniqueOrThrow({where:{acctuniqueid:'ci-p0-acct-2'},select:{acctsessiontime:true}});
+   await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctsessiontime:-1}});
+   assert.match((await hook(codes[5]))['reply:Reply-Message'],/عدادات/);
+   assert.equal((await finalHook())['control:Auth-Type'],'Reject');
+   assert.equal((await db.radacct.findUniqueOrThrow({where:{acctuniqueid:'ci-p0-acct-2'}})).acctsessiontime,-1);
+   await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctsessiontime:durationBefore.acctsessiontime}});
+   assert.equal(remaining(await finalHook()),15n*GiB);
+
    // Negative counter concealed by a still-positive aggregate must fail closed.
    await db.radacct.update({where:{acctuniqueid:'ci-p0-acct-2'},data:{acctoutputoctets:-BigInt(1)}});
    assert.match((await hook(codes[5]))['reply:Reply-Message'],/عدادات/);

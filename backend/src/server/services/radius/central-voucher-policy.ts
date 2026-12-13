@@ -32,7 +32,7 @@ export async function readCentralVoucherPolicy(tx:Prisma.TransactionClient,usern
     // A positive aggregate can hide an individual negative counter. Refuse
     // corrupt input rather than allowing another session to offset it.
     const invalid=await tx.radacct.count({where:{username:voucher.code,OR:[
-      {acctinputoctets:{lt:BigInt(0)}},{acctoutputoctets:{lt:BigInt(0)}}
+      {acctinputoctets:{lt:BigInt(0)}},{acctoutputoctets:{lt:BigInt(0)}},{acctsessiontime:{lt:0}}
     ]}});
     if(invalid)return rejectVoucher('سجل المحاسبة يحتوي على عدادات غير صالحة');
     // Historical synthetic rows can overlap real sessions. Do not count them,
