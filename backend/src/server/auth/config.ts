@@ -7,6 +7,7 @@ import { getToken } from 'next-auth/jwt';
 import { TOTP } from 'otpauth';
 import { prisma } from '@/server/db/client';
 import { logActivity } from '@/server/services/activity-log.service';
+import { HttpError, publicRouteError } from '@/lib/route-error-policy';
 
 const NEXTAUTH_SECRET = process.env.NEXTAUTH_SECRET ||
   (process.env.NODE_ENV !== 'production' ? 'salfanet-radius-secret-change-in-production' : undefined);
@@ -25,24 +26,11 @@ if (!NEXTAUTH_SECRET) {
  *     return handleRouteError(error);
  *   }
  */
-export class HttpError extends Error {
-  constructor(public readonly status: number, message: string) {
-    super(message);
-    this.name = 'HttpError';
-  }
-}
-
-/**
- * Drop-in catch-block helper.
- * Returns 401/403/500 based on the error type.
- */
+export { HttpError };
 export function handleRouteError(error: unknown): NextResponse {
-  if (error instanceof HttpError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
-  }
-  const msg = error instanceof Error ? error.message : 'Internal server error';
-  console.error('[Route Error]', error);
-  return NextResponse.json({ error: msg }, { status: 500 });
+  const result = publicRouteError(error);
+  if (result.status >= 500) console.error('[Route Error]', error instanceof Error ? error.name : 'Unknown');
+  return NextResponse.json({ error: result.message }, { status: result.status });
 }
 
 export const authOptions: NextAuthOptions = {
