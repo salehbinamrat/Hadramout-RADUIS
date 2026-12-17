@@ -153,7 +153,7 @@ export async function GET(request: NextRequest) {
       if (tpl) {
         const baseUrl = (company?.baseUrl || '').replace(/\/+$/, '');
         const paymentLink = unpaidInvoices.find((i) => i.paymentLink)?.paymentLink || `${baseUrl}/customer`;
-        const vars = buildIsolationVars({
+        const vars = await buildIsolationVars({
           user: { ...user, profileName: user.profile?.name, areaName: (user as any).area?.name ?? null },
           company: company ?? null,
           paymentLink,

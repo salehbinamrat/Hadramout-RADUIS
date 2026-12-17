@@ -156,6 +156,8 @@ jobs:
       - uses: pnpm/action-setup@v4
       - name: Install backend dependencies
         run: pnpm --filter @salfanet/backend... install --frozen-lockfile
+      - name: Test local payment QR and escaped templates
+        run: pnpm --filter @salfanet/backend exec tsx --test tests/isolation-qr-privacy.test.ts
       - name: Generate Prisma client
         run: pnpm --filter @salfanet/backend exec prisma generate
       - name: Test Starlink diagnostics and voucher JSON contracts
