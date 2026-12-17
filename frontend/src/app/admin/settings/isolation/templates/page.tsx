@@ -166,7 +166,7 @@ export default function TemplatesPage() {
       companyWhatsapp: '081234567890',
       companyEmail: `cs@${companyBaseUrl.replace(/https?:\/\//, '').split('/')[0]}`,
       companyWebsite: companyBaseUrl,
-      qrCodeImage: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(companyBaseUrl + '/pay/xxx')}`,
+      qrCodeImage: '', // Preview never sends payment links to a third party.
     };
 
     let preview = editingTemplate.message;
@@ -221,6 +221,8 @@ export default function TemplatesPage() {
           <div className="p-4 bg-muted overflow-auto" style={{ maxHeight: '600px' }}>
             <div style={{ width: containerWidth, margin: '0 auto' }}>
               <iframe
+                sandbox=""
+                referrerPolicy="no-referrer"
                 srcDoc={preview}
                 className="w-full bg-card border-0 rounded"
                 style={{ minHeight: '400px' }}

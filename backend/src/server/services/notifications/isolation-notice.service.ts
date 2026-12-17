@@ -52,7 +52,7 @@ export async function sendIsolationNotice(userId: string): Promise<{ whatsapp: C
     const latestInvoice = unpaid[0];
     const baseUrl = (company?.baseUrl || '').replace(/\/+$/, '');
     const paymentLink = latestInvoice?.paymentLink || `${baseUrl}/customer`;
-    const vars = buildIsolationVars({
+    const vars = await buildIsolationVars({
       user: { ...user, profileName: user.profile?.name, areaName: user.area?.name },
       company: company ?? null,
       paymentLink,

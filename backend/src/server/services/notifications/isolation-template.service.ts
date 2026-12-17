@@ -1,11 +1,10 @@
 import 'server-only';
 import { prisma } from '@/server/db/client';
+import { localPaymentQr, escapeHtml, renderIsolationTemplate } from '@/lib/isolation-template-render';
+export { escapeHtml, renderIsolationTemplate };
 
 export type IsolationTemplateType = 'whatsapp' | 'email' | 'html_page';
 
-export function escapeHtml(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-}
 
 /** 0812-3456 7890 / +62 812... -> 6281234567890, for wa.me links. */
 export function phoneForWaLink(phone: string): string {
@@ -42,7 +41,7 @@ export interface IsolationVarsInput {
 }
 
 /** Every placeholder an isolation template can use (WhatsApp, email and landing page). */
-export function buildIsolationVars({ user, company, paymentLink, totalUnpaid }: IsolationVarsInput): Record<string, string> {
+export async function buildIsolationVars({ user, company, paymentLink, totalUnpaid }: IsolationVarsInput): Promise<Record<string, string>> {
   const baseUrl = (company?.baseUrl || '').replace(/\/+$/, '');
   const fmtDate = (d: Date | string | null) =>
     d ? new Date(d).toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric', timeZone: 'Asia/Jakarta' }) : '-';
@@ -60,8 +59,7 @@ export function buildIsolationVars({ user, company, paymentLink, totalUnpaid }: 
     rateLimit: company?.isolationRateLimit || '-',
     paymentLink,
     qrCode: paymentLink,
-    // Same QR source as the template preview in the admin panel.
-    qrCodeImage: `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(paymentLink)}`,
+    qrCodeImage: await localPaymentQr(paymentLink),
     companyName: company?.name || '',
     companyPhone: company?.phone || '',
     companyWhatsapp: company?.phone || '',
@@ -69,12 +67,4 @@ export function buildIsolationVars({ user, company, paymentLink, totalUnpaid }: 
     companyEmail: company?.email || '',
     companyWebsite: baseUrl,
   };
-}
-
-/** Unknown placeholders are dropped rather than sent as raw {{name}}. */
-export function renderIsolationTemplate(tpl: string, vars: Record<string, string>, escape: boolean): string {
-  return tpl.replace(/\{\{\s*(\w+)\s*\}\}/g, (_m, k: string) => {
-    const v = vars[k] ?? '';
-    return escape && k !== 'qrCodeImage' && k !== 'paymentLink' ? escapeHtml(v) : v;
-  });
 }
