@@ -1,5 +1,6 @@
 import type { NextConfig } from 'next'
 import path from 'path'
+import { buildApiCorsHeaders } from './src/lib/cors-policy'
 
 const nextConfig: NextConfig = {
   output: 'standalone',
@@ -21,18 +22,12 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: false,
   poweredByHeader: false,
   compress: true,
-  // CORS — allow frontend to call this API
+  // CORS — one explicitly trusted origin, never a credentialed wildcard
   async headers() {
     return [
       {
         source: '/api/:path*',
-        headers: [
-          { key: 'Access-Control-Allow-Origin', value: '*' },
-          { key: 'Access-Control-Allow-Methods', value: 'GET,POST,PUT,DELETE,PATCH,OPTIONS' },
-          { key: 'Access-Control-Allow-Headers', value: 'Content-Type, Authorization, x-cron-secret, x-requested-with' },
-          { key: 'Access-Control-Allow-Credentials', value: 'true' },
-          { key: 'Cache-Control', value: 'no-store, no-cache, must-revalidate' },
-        ],
+        headers: buildApiCorsHeaders(),
       },
     ]
   },
