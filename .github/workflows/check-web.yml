@@ -19,6 +19,25 @@ permissions:
   contents: read
 
 jobs:
+  architecture-preflight:
+    name: Architecture preflight (${{ matrix.arch }}, Debian ${{ matrix.debian }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-24.04, debian: '12'}
+          - {arch: amd64, runner: ubuntu-24.04, debian: '13'}
+          - {arch: arm64, runner: ubuntu-24.04-arm, debian: '12'}
+          - {arch: arm64, runner: ubuntu-24.04-arm, debian: '13'}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run native Debian host probes
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/source:ro" "debian:${{ matrix.debian }}" bash /source/frontend/vps-install/architecture-preflight-test.sh "${{ matrix.arch }}"
   update-source:
     runs-on: ubuntu-latest
     timeout-minutes: 5
