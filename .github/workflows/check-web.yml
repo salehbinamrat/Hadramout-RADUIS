@@ -38,6 +38,23 @@ jobs:
       - name: Run native Debian host probes
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/source:ro" "debian:${{ matrix.debian }}" bash /source/frontend/vps-install/architecture-preflight-test.sh "${{ matrix.arch }}"
+  arm64-native-dependencies:
+    name: ARM64 native dependencies (Debian ${{ matrix.debian }})
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {debian: '12', image: 'node:24-bookworm', build: 'smoke'}
+          - {debian: '13', image: 'node:24-trixie', build: 'full'}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install locked dependencies and qualify native runtime
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/source:ro" "${{ matrix.image }}" bash /source/frontend/vps-install/arm64-native-dependencies-test.sh "${{ matrix.debian }}" "${{ matrix.build }}"
   update-source:
     runs-on: ubuntu-latest
     timeout-minutes: 5
