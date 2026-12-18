@@ -48,8 +48,10 @@ pnpm --filter @salfanet/frontend exec node -e '
 const assert = require("node:assert/strict");
 const swc = require("node:module").createRequire(require.resolve("next/package.json"))("@next/swc-linux-arm64-gnu");
 assert.equal(typeof swc.transformSync,"function");
-const result = swc.transformSync("const answer: number = 42;", Buffer.from(JSON.stringify({filename:"fixture.ts",jsc:{parser:{syntax:"typescript"}}})));
+const result = swc.transformSync("const answer: number = 42;", false, Buffer.from(JSON.stringify({filename:"fixture.ts",jsc:{parser:{syntax:"typescript"}}})));
 assert.match(result.code,/42/);
+assert.doesNotMatch(result.code,/:\s*number/);
+assert.equal(require("node:vm").runInNewContext(result.code + "\nanswer"),42);
 '
 if [ "$mode" = full ]; then
     pnpm --filter @salfanet/shared-types build
